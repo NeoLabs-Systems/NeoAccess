@@ -1,0 +1,98 @@
+package schema
+
+import (
+	"context"
+	"database/sql"
+
+	"github.com/NeoLabs-Systems/neolabs-go/dbx"
+)
+
+// Steps returns the ordered SQLite migrations applied via dbx.Migrate.
+func Steps() []dbx.Step {
+	return []dbx.Step{
+		migration001Initial,
+	}
+}
+
+func migration001Initial(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS users (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+			email TEXT NOT NULL DEFAULT '',
+			password_hash TEXT NOT NULL,
+			is_admin INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE TABLE IF NOT EXISTS host_groups (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			name TEXT NOT NULL,
+			icon TEXT NOT NULL DEFAULT 'dns',
+			sort_order INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_host_groups_user ON host_groups(user_id, sort_order)`,
+		`CREATE TABLE IF NOT EXISTS credentials (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			name TEXT NOT NULL,
+			kind TEXT NOT NULL, -- password | ssh_key | api_token
+			username TEXT NOT NULL DEFAULT '',
+			secret_enc TEXT NOT NULL DEFAULT '',
+			passphrase_enc TEXT NOT NULL DEFAULT '',
+			public_key TEXT NOT NULL DEFAULT '',
+			fingerprint TEXT NOT NULL DEFAULT '',
+			notes TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_credentials_user ON credentials(user_id, name)`,
+		`CREATE TABLE IF NOT EXISTS hosts (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			group_id TEXT REFERENCES host_groups(id) ON DELETE SET NULL,
+			name TEXT NOT NULL,
+			hostname TEXT NOT NULL,
+			port INTEGER NOT NULL DEFAULT 22,
+			protocol TEXT NOT NULL DEFAULT 'ssh', -- ssh | vnc | ard | proxmox | jetkvm
+			username TEXT NOT NULL DEFAULT '',
+			credential_id TEXT REFERENCES credentials(id) ON DELETE SET NULL,
+			tags_json TEXT NOT NULL DEFAULT '[]',
+			notes TEXT NOT NULL DEFAULT '',
+			host_key_fingerprint TEXT NOT NULL DEFAULT '',
+			last_connected_at TEXT,
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_hosts_user ON hosts(user_id, name)`,
+		`CREATE TABLE IF NOT EXISTS snippets (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			name TEXT NOT NULL,
+			description TEXT NOT NULL DEFAULT '',
+			command TEXT NOT NULL,
+			tags_json TEXT NOT NULL DEFAULT '[]',
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_snippets_user ON snippets(user_id, name)`,
+		`CREATE TABLE IF NOT EXISTS audit_logs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			host_id TEXT,
+			action TEXT NOT NULL,
+			remote_addr TEXT NOT NULL DEFAULT '',
+			details TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id, created_at DESC)`,
+	}
+
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}

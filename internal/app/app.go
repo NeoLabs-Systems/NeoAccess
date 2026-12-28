@@ -1,0 +1,165 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"path/filepath"
+	"time"
+
+	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
+	"github.com/NeoLabs-Systems/neoaccess/internal/config"
+	"github.com/NeoLabs-Systems/neoaccess/internal/hosts"
+	sshproto "github.com/NeoLabs-Systems/neoaccess/internal/protocols/ssh"
+	"github.com/NeoLabs-Systems/neoaccess/internal/schema"
+	"github.com/NeoLabs-Systems/neoaccess/internal/sessions"
+	"github.com/NeoLabs-Systems/neoaccess/internal/snippets"
+	"github.com/NeoLabs-Systems/neoaccess/internal/vault"
+	"github.com/NeoLabs-Systems/neolabs-go/dbx"
+	"github.com/NeoLabs-Systems/neolabs-go/health"
+	"github.com/NeoLabs-Systems/neolabs-go/httpx"
+	"github.com/NeoLabs-Systems/neolabs-go/secretbox"
+	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
+	"github.com/NeoLabs-Systems/neolabs-go/webclient"
+	"github.com/NeoLabs-Systems/neolabs-go/wsgate"
+)
+
+// App owns the initialized services, HTTP handler, and closable resources.
+type App struct {
+	Config  config.Config
+	Handler http.Handler
+
+	db       *dbx.DB
+	web      *webclient.Handler
+	sshGate  *wsgate.Gate
+	log      *slog.Logger
+	sessions *sessions.Registry
+}
+
+// New initializes SQLite, migrations, secretbox, sessionx, and all NeoAccess modules.
+func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
+	if log == nil {
+		log = slog.Default()
+	}
+
+	dbPath := filepath.Join(cfg.DataDir, "neoaccess.db")
+	db, err := dbx.Open(ctx, dbPath, dbx.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("app: open database: %w", err)
+	}
+	if err := dbx.Migrate(ctx, db.W, schema.Steps()); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("app: migrate database: %w", err)
+	}
+
+	sessStore, err := sessionx.NewStore(ctx, db.W)
+	if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("app: session store: %w", err)
+	}
+	sessMgr, err := sessionx.NewManager(sessStore, sessionx.Options{
+		Name:       "neoaccess.sid",
+		Secrets:    []string{cfg.SessionSecret},
+		MaxAge:     30 * 24 * time.Hour,
+		TrustProxy: cfg.TrustProxy,
+		SameSite:   http.SameSiteLaxMode,
+		Rolling:    true,
+		Path:       "/",
+	})
+	if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("app: session manager: %w", err)
+	}
+
+	box, err := secretbox.New("enc:v1:", cfg.VaultKey)
+	if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("app: secretbox: %w", err)
+	}
+
+	authSvc := auth.New(db, cfg.AllowRegistration)
+	vaultSvc := vault.New(db, box)
+	hostsSvc := hosts.New(db)
+	snippetsSvc := snippets.New(db)
+	sessReg := sessions.NewRegistry(db)
+
+	sshGate := wsgate.New(wsgate.Options{
+		MaxMessage: 256 << 10,
+		TrustProxy: cfg.TrustProxy,
+		SessionKey: "userId",
+	})
+	sshGW := sshproto.NewGateway(sshGate, hostsSvc, vaultSvc, sessReg, log)
+
+	webHandler, err := webclient.New(webclient.Options{
+		AppDir: cfg.AppDir,
+		SignedIn: func(r *http.Request) bool {
+			return auth.CurrentUserID(r) > 0
+		},
+	})
+	if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("app: webclient: %w", err)
+	}
+
+	mux := http.NewServeMux()
+	health.Register(mux, health.Options{
+		Version: cfg.Version,
+		Process: "neoaccess",
+		Checks: map[string]health.Check{
+			"database": func(ctx context.Context) error {
+				return db.R.PingContext(ctx)
+			},
+		},
+	})
+
+	authSvc.Register(mux)
+	vaultSvc.Register(mux, authSvc)
+	hostsSvc.Register(mux, authSvc)
+	snippetsSvc.Register(mux, authSvc)
+	sessReg.Register(mux, authSvc)
+	sshGW.Register(mux)
+
+	// Serve Flutter Web SPA under /app/ and redirect / to /app/.
+	mux.HandleFunc("/app", webHandler.ServeApp)
+	mux.HandleFunc("/app/", webHandler.ServeApp)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/app/", http.StatusFound)
+			return
+		}
+		http.NotFound(w, r)
+	})
+
+	handler := httpx.Chain(
+		mux,
+		httpx.Recover(log),
+		httpx.APICaseGuard(),
+		httpx.MaxBody(4<<20),
+		sessMgr.Middleware,
+	)
+
+	return &App{
+		Config:   cfg,
+		Handler:  handler,
+		db:       db,
+		web:      webHandler,
+		sshGate:  sshGate,
+		log:      log,
+		sessions: sessReg,
+	}, nil
+}
+
+// Close shuts down active WebSockets, static file roots, and SQLite pools.
+func (a *App) Close() error {
+	if a.sshGate != nil {
+		a.sshGate.Close()
+	}
+	if a.web != nil {
+		_ = a.web.Close()
+	}
+	if a.db != nil {
+		return a.db.Close()
+	}
+	return nil
+}

@@ -1,0 +1,190 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:neolabs_flutter/neolabs_flutter.dart';
+
+import '../../app/app_controller.dart';
+import '../../core/widgets.dart';
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key, required this.controller});
+
+  final NeoAccessController controller;
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final _usernameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  bool _registerMode = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _registerMode = widget.controller.needsSetup;
+  }
+
+  @override
+  void dispose() {
+    _usernameCtrl.dispose();
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final username = _usernameCtrl.text.trim();
+    final password = _passwordCtrl.text;
+    if (username.isEmpty || password.isEmpty) {
+      setState(() => _error = 'Bitte Benutzername und Passwort eingeben.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      if (_registerMode) {
+        await widget.controller.register(
+          username: username,
+          email: _emailCtrl.text.trim(),
+          password: password,
+        );
+      } else {
+        await widget.controller.login(username, password);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    final compact = MediaQuery.sizeOf(context).width < NeoBreakpoints.mobile;
+    final needsSetup = widget.controller.needsSetup;
+
+    return NeoAuthPage(
+      palette: p,
+      compact: compact,
+      children: <Widget>[
+        NeoAuthCard(
+          palette: p,
+          compact: compact,
+          mark: const NeoAccessBrandMark(size: 52),
+          markSize: 52,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              NeoAuthHeading(
+                palette: p,
+                title: needsSetup
+                    ? 'NeoAccess einrichten'
+                    : (_registerMode ? 'Account erstellen' : 'Bei NeoAccess anmelden'),
+                subtitle: needsSetup
+                    ? 'Erstelle deinen ersten Admin-Account für deine selbstgehostete Remote-Steuerung.'
+                    : 'SSH, VNC, ARD, Proxmox & KVM – sicher auf deinem eigenen Server.',
+              ),
+              const SizedBox(height: 20),
+              if (_error != null) ...<Widget>[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: p.danger.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(NeoRadius.control),
+                    border: Border.all(color: p.danger.withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(color: p.danger, fontSize: 13),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              NeoLabeledField(
+                palette: p,
+                label: 'Benutzername',
+                field: TextField(
+                  controller: _usernameCtrl,
+                  autofocus: true,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(hintText: 'admin'),
+                ),
+              ),
+              if (_registerMode) ...<Widget>[
+                const SizedBox(height: 14),
+                NeoLabeledField(
+                  palette: p,
+                  label: 'E-Mail (optional)',
+                  field: TextField(
+                    controller: _emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      hintText: 'admin@homelab.local',
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              NeoLabeledField(
+                palette: p,
+                label: 'Passwort',
+                field: TextField(
+                  controller: _passwordCtrl,
+                  obscureText: true,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
+                  decoration: InputDecoration(
+                    hintText: _registerMode ? 'Mindestens 8 Zeichen' : '••••••••',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 22),
+              FilledButton(
+                onPressed: _busy ? null : _submit,
+                child: _busy
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: p.onAccent,
+                        ),
+                      )
+                    : Text(
+                        needsSetup
+                            ? 'Admin-Account erstellen'
+                            : (_registerMode ? 'Registrieren' : 'Anmelden'),
+                      ),
+              ),
+              if (!needsSetup && widget.controller.allowRegistration) ...<Widget>[
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                          _registerMode = !_registerMode;
+                          _error = null;
+                        }),
+                  child: Text(
+                    _registerMode
+                        ? 'Bereits einen Account? Anmelden'
+                        : 'Neuen Account registrieren',
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

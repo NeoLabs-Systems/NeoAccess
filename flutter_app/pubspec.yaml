@@ -1,0 +1,28 @@
+name: neoaccess
+description: Self-hosted remote control workspace for SSH, VNC/ARD, Proxmox and IP-KVM in the NeoLabs ecosystem.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  neolabs_flutter:
+    git:
+      url: https://github.com/NeoLabs-Systems/neolabs-flutter.git
+      ref: d4bb8892fc22964711d378b9ab083c6b615d2303
+  xterm2: ^5.5.0
+  web_socket_channel: ^3.0.3
+  shared_preferences: ^2.5.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
