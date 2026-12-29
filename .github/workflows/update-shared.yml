@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: update-shared-modules
@@ -23,7 +24,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: beta
 
       - name: Set up Go
         uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@abedd3c07f2cf94d4629ad21d992e2be31b4682e
@@ -47,7 +48,9 @@ jobs:
           go vet ./...
           (cd flutter_app && flutter gen-l10n && flutter analyze --no-pub)
 
-      - name: Commit updated shared modules
+      - name: Commit and start the beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git add go.mod go.sum flutter_app/pubspec.lock
           if git diff --cached --quiet; then
@@ -57,4 +60,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(deps): update shared NeoLabs modules"
-          git push origin HEAD:main
+          git push origin HEAD:beta
+          # Pushes made with the workflow token start no workflows, so the
+          # release is started explicitly.
+          gh workflow run release-beta.yml --ref beta

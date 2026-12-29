@@ -41,6 +41,8 @@ jobs:
             fi
             sleep 2
           done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/downloads.html)" = "200"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/app/)" = "200"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/app/main.dart.js)" = "200"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/api/auth/status)" = "200"
