@@ -754,6 +754,53 @@ class AppL10nEn extends AppL10n {
   String get proxmoxOpenSsh => 'SSH';
 
   @override
+  String get hostsUngrouped => 'Ungrouped';
+
+  @override
+  String get hostsSortName => 'Name (A–Z)';
+
+  @override
+  String get hostsSortProtocol => 'Protocol';
+
+  @override
+  String get hostsServerStats => 'Server stats';
+
+  @override
+  String get statsLoading => 'Collecting live server stats…';
+
+  @override
+  String get statsCpu => 'CPU';
+
+  @override
+  String get statsMemory => 'Memory';
+
+  @override
+  String get statsDisk => 'Storage';
+
+  @override
+  String get statsUptime => 'Uptime';
+
+  @override
+  String get statsLoad => 'Load average';
+
+  @override
+  String get statsGuests => 'VMs & LXC';
+
+  @override
+  String statsCores(int count) {
+    return '$count cores';
+  }
+
+  @override
+  String statsGuestsActive(int running, int total) {
+    return '$running / $total running';
+  }
+
+  @override
+  String get statsTcpOnlyNote =>
+      'Host is reachable. Live CPU, memory and storage telemetry is available for SSH and Proxmox VE hosts.';
+
+  @override
   String get paletteHint => 'Jump to a server, snippet or page…';
 
   @override

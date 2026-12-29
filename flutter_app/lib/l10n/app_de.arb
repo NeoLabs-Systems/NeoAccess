@@ -250,6 +250,21 @@
   "proxmoxIgnoreTlsRetry": "TLS-Zertifikat ignorieren & erneut versuchen",
   "proxmoxOpenSsh": "SSH",
 
+  "hostsUngrouped": "Ohne Ordner",
+  "hostsSortName": "Name (A–Z)",
+  "hostsSortProtocol": "Protokoll",
+  "hostsServerStats": "Server-Status",
+  "statsLoading": "Lade Live-Serverdaten…",
+  "statsCpu": "CPU-Auslastung",
+  "statsMemory": "Arbeitsspeicher",
+  "statsDisk": "Speicherbelegung",
+  "statsUptime": "Laufzeit",
+  "statsLoad": "Load Average",
+  "statsGuests": "VMs & LXC",
+  "statsCores": "{count} Kerne",
+  "statsGuestsActive": "{running} / {total} aktiv",
+  "statsTcpOnlyNote": "Host ist erreichbar. Live-Werte für CPU, RAM und Speicher sind für SSH- und Proxmox-VE-Hosts verfügbar.",
+
   "paletteHint": "Zu einem Server, Snippet oder einer Seite springen…",
   "paletteEmpty": "Keine passenden Ergebnisse."
 }

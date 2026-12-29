@@ -1495,6 +1495,90 @@ abstract class AppL10n {
   /// **'SSH'**
   String get proxmoxOpenSsh;
 
+  /// No description provided for @hostsUngrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'Ungrouped'**
+  String get hostsUngrouped;
+
+  /// No description provided for @hostsSortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (A–Z)'**
+  String get hostsSortName;
+
+  /// No description provided for @hostsSortProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get hostsSortProtocol;
+
+  /// No description provided for @hostsServerStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Server stats'**
+  String get hostsServerStats;
+
+  /// No description provided for @statsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Collecting live server stats…'**
+  String get statsLoading;
+
+  /// No description provided for @statsCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU'**
+  String get statsCpu;
+
+  /// No description provided for @statsMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get statsMemory;
+
+  /// No description provided for @statsDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get statsDisk;
+
+  /// No description provided for @statsUptime.
+  ///
+  /// In en, this message translates to:
+  /// **'Uptime'**
+  String get statsUptime;
+
+  /// No description provided for @statsLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Load average'**
+  String get statsLoad;
+
+  /// No description provided for @statsGuests.
+  ///
+  /// In en, this message translates to:
+  /// **'VMs & LXC'**
+  String get statsGuests;
+
+  /// No description provided for @statsCores.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} cores'**
+  String statsCores(int count);
+
+  /// No description provided for @statsGuestsActive.
+  ///
+  /// In en, this message translates to:
+  /// **'{running} / {total} running'**
+  String statsGuestsActive(int running, int total);
+
+  /// No description provided for @statsTcpOnlyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Host is reachable. Live CPU, memory and storage telemetry is available for SSH and Proxmox VE hosts.'**
+  String get statsTcpOnlyNote;
+
   /// No description provided for @paletteHint.
   ///
   /// In en, this message translates to:

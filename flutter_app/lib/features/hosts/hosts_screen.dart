@@ -6,6 +6,9 @@ import '../../core/models.dart';
 import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
 import 'host_editor_dialog.dart';
+import 'host_stats_dialog.dart';
+
+enum _HostSort { name, protocol }
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key, required this.controller});
@@ -18,10 +21,10 @@ class HostsScreen extends StatefulWidget {
 
 class _HostsScreenState extends State<HostsScreen> {
   final _searchCtrl = TextEditingController();
-  String? _selectedGroupId;
   HostCategory? _selectedCategory;
+  _HostSort _sort = _HostSort.name;
   bool _compactList = false;
-  final Set<String> _testingIds = <String>{};
+  final Set<String> _collapsedFolders = <String>{};
 
   @override
   void dispose() {
@@ -29,22 +32,30 @@ class _HostsScreenState extends State<HostsScreen> {
     super.dispose();
   }
 
-  List<HostItem> _filteredHosts() {
+  List<HostItem> _filteredAndSortedHosts() {
     final q = _searchCtrl.text.trim().toLowerCase();
-    return widget.controller.hosts.where((h) {
-      if (_selectedGroupId != null && h.groupId != _selectedGroupId) {
-        return false;
-      }
+    final list = widget.controller.hosts.where((h) {
       if (_selectedCategory != null && h.category != _selectedCategory) {
         return false;
       }
       if (q.isEmpty) return true;
+      final groupName = widget.controller.groupById(h.groupId)?.name ?? '';
       return h.name.toLowerCase().contains(q) ||
           h.hostname.toLowerCase().contains(q) ||
           h.username.toLowerCase().contains(q) ||
           h.protocol.label.toLowerCase().contains(q) ||
-          h.tags.any((t) => t.toLowerCase().contains(q));
+          groupName.toLowerCase().contains(q) ||
+          h.tags.any((tag) => tag.toLowerCase().contains(q));
     }).toList();
+
+    list.sort((a, b) {
+      if (_sort == _HostSort.protocol) {
+        final cmp = a.protocol.label.compareTo(b.protocol.label);
+        if (cmp != 0) return cmp;
+      }
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return list;
   }
 
   Future<void> _openEditor([HostItem? host]) async {
@@ -99,27 +110,6 @@ class _HostsScreenState extends State<HostsScreen> {
     }
   }
 
-  Future<void> _testHost(HostItem host) async {
-    final t = AppL10n.of(context);
-    setState(() => _testingIds.add(host.id));
-    try {
-      final res = await widget.controller.testHostConnection(host.id);
-      if (mounted) {
-        showNeoToast(
-          context,
-          res.reachable
-              ? '${host.name}: ${t.hostsTestOk(res.latencyMs)}'
-              : '${host.name}: ${res.error ?? t.hostsTestFailed}',
-          isError: !res.reachable,
-        );
-      }
-    } catch (e) {
-      if (mounted) showNeoToast(context, e.toString(), isError: true);
-    } finally {
-      if (mounted) setState(() => _testingIds.remove(host.id));
-    }
-  }
-
   Future<void> _deleteHost(HostItem host) async {
     final t = AppL10n.of(context);
     final confirm = await showDialog<bool>(
@@ -149,8 +139,32 @@ class _HostsScreenState extends State<HostsScreen> {
   Widget build(BuildContext context) {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
-    final hosts = _filteredHosts();
-    final groups = widget.controller.groups;
+    final hosts = _filteredAndSortedHosts();
+    final groups = List<HostGroup>.from(widget.controller.groups)
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+    // Organize hosts into folder sections (only non-empty folders shown)
+    final sections = <({String id, String title, bool isFolder, List<HostItem> items})>[];
+    final knownGroupIds = groups.map((g) => g.id).toSet();
+    for (final g in groups) {
+      final items = hosts.where((h) => h.groupId == g.id).toList();
+      if (items.isNotEmpty) {
+        sections.add((id: g.id, title: g.name, isFolder: true, items: items));
+      }
+    }
+    final ungrouped = hosts
+        .where((h) => h.groupId == null || !knownGroupIds.contains(h.groupId))
+        .toList();
+    if (ungrouped.isNotEmpty) {
+      sections.add((
+        id: '__ungrouped__',
+        title: t.hostsUngrouped,
+        isFolder: false,
+        items: ungrouped,
+      ));
+    }
+    final showSectionHeaders =
+        groups.isNotEmpty && (sections.length > 1 || (sections.length == 1 && sections.first.isFolder));
 
     return Align(
       alignment: Alignment.topCenter,
@@ -176,18 +190,24 @@ class _HostsScreenState extends State<HostsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 22),
-            Row(
+            const SizedBox(height: 20),
+            // Unified toolbar: Search + Category Filter + Sort + View Mode
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                Expanded(
+                SizedBox(
+                  width: 320,
                   child: TextField(
                     controller: _searchCtrl,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
+                      isDense: true,
                       prefixIcon: Icon(
                         Icons.search_rounded,
                         color: p.textMuted,
-                        size: 19,
+                        size: 18,
                       ),
                       hintText: t.commonSearch,
                       suffixIcon: _searchCtrl.text.isNotEmpty
@@ -196,14 +216,71 @@ class _HostsScreenState extends State<HostsScreen> {
                                 _searchCtrl.clear();
                                 setState(() {});
                               },
-                              icon: const Icon(Icons.close_rounded, size: 17),
+                              icon: const Icon(Icons.close_rounded, size: 16),
                             )
                           : null,
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                SegmentedButton<HostCategory?>(
+                  showSelectedIcon: false,
+                  segments: <ButtonSegment<HostCategory?>>[
+                    ButtonSegment<HostCategory?>(
+                      value: null,
+                      label: Text('${t.hostsFilterAll} (${widget.controller.hosts.length})'),
+                    ),
+                    ButtonSegment<HostCategory?>(
+                      value: HostCategory.remote,
+                      label: Text(t.hostsFilterRemote),
+                    ),
+                    ButtonSegment<HostCategory?>(
+                      value: HostCategory.platform,
+                      label: Text(t.hostsFilterPlatforms),
+                    ),
+                  ],
+                  selected: <HostCategory?>{_selectedCategory},
+                  onSelectionChanged: (s) =>
+                      setState(() => _selectedCategory = s.first),
+                ),
+                PopupMenuButton<_HostSort>(
+                  tooltip: t.hostsSortName,
+                  initialValue: _sort,
+                  onSelected: (v) => setState(() => _sort = v),
+                  itemBuilder: (_) => <PopupMenuEntry<_HostSort>>[
+                    PopupMenuItem(
+                      value: _HostSort.name,
+                      child: Text(t.hostsSortName),
+                    ),
+                    PopupMenuItem(
+                      value: _HostSort.protocol,
+                      child: Text(t.hostsSortProtocol),
+                    ),
+                  ],
+                  child: Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: p.bgCard,
+                      borderRadius: BorderRadius.circular(NeoRadius.control),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(Icons.sort_rounded, size: 16, color: p.textSecondary),
+                        const SizedBox(width: 6),
+                        Text(
+                          _sort == _HostSort.name
+                              ? t.hostsSortName
+                              : t.hostsSortProtocol,
+                          style: TextStyle(fontSize: 13, color: p.textPrimary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 SegmentedButton<bool>(
+                  showSelectedIcon: false,
                   segments: const <ButtonSegment<bool>>[
                     ButtonSegment<bool>(
                       value: false,
@@ -220,50 +297,7 @@ class _HostsScreenState extends State<HostsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                FilterChip(
-                  label: Text('${t.hostsFilterAll} (${widget.controller.hosts.length})'),
-                  selected:
-                      _selectedGroupId == null && _selectedCategory == null,
-                  onSelected: (_) => setState(() {
-                    _selectedGroupId = null;
-                    _selectedCategory = null;
-                  }),
-                ),
-                FilterChip(
-                  label: Text(t.hostsFilterRemote),
-                  selected: _selectedCategory == HostCategory.remote,
-                  onSelected: (sel) => setState(
-                    () => _selectedCategory = sel ? HostCategory.remote : null,
-                  ),
-                ),
-                FilterChip(
-                  label: Text(t.hostsFilterPlatforms),
-                  selected: _selectedCategory == HostCategory.platform,
-                  onSelected: (sel) => setState(
-                    () =>
-                        _selectedCategory = sel ? HostCategory.platform : null,
-                  ),
-                ),
-                for (final g in groups)
-                  FilterChip(
-                    avatar: Icon(
-                      Icons.folder_outlined,
-                      size: 15,
-                      color: p.textSecondary,
-                    ),
-                    label: Text(g.name),
-                    selected: _selectedGroupId == g.id,
-                    onSelected: (sel) =>
-                        setState(() => _selectedGroupId = sel ? g.id : null),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
             if (hosts.isEmpty)
               NeoAccessEmptyState(
                 icon: Icons.dns_outlined,
@@ -279,50 +313,152 @@ class _HostsScreenState extends State<HostsScreen> {
                       )
                     : null,
               )
-            else if (_compactList)
-              _HostListView(
-                hosts: hosts,
-                controller: widget.controller,
-                testingIds: _testingIds,
-                onConnect: widget.controller.openHostSession,
-                onTest: _testHost,
-                onEdit: _openEditor,
-                onDelete: _deleteHost,
-              )
             else
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final cols = constraints.maxWidth >= 960
-                      ? 3
-                      : (constraints.maxWidth >= 600 ? 2 : 1);
-                  const gap = 14.0;
-                  const cardHeight = 204.0;
-                  final itemWidth =
-                      (constraints.maxWidth - gap * (cols - 1)) / cols;
-                  return Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    children: hosts
-                        .map(
-                          (h) => SizedBox(
-                            width: itemWidth,
-                            height: cardHeight,
-                            child: _HostCard(
-                              host: h,
-                              controller: widget.controller,
-                              testing: _testingIds.contains(h.id),
-                              onConnect: () =>
-                                  widget.controller.openHostSession(h),
-                              onTest: () => _testHost(h),
-                              onEdit: () => _openEditor(h),
-                              onDelete: () => _deleteHost(h),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  );
-                },
+              for (int idx = 0; idx < sections.length; idx++) ...<Widget>[
+                if (idx > 0) const SizedBox(height: 24),
+                if (showSectionHeaders) ...<Widget>[
+                  _FolderHeader(
+                    title: sections[idx].title,
+                    count: sections[idx].items.length,
+                    isFolder: sections[idx].isFolder,
+                    collapsed: _collapsedFolders.contains(sections[idx].id),
+                    onToggle: () => setState(() {
+                      final id = sections[idx].id;
+                      if (_collapsedFolders.contains(id)) {
+                        _collapsedFolders.remove(id);
+                      } else {
+                        _collapsedFolders.add(id);
+                      }
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (!_collapsedFolders.contains(sections[idx].id))
+                  if (_compactList)
+                    _HostListView(
+                      hosts: sections[idx].items,
+                      controller: widget.controller,
+                      onConnect: widget.controller.openHostSession,
+                      onStats: (h) => showHostStatsDialog(
+                        context,
+                        controller: widget.controller,
+                        host: h,
+                      ),
+                      onEdit: _openEditor,
+                      onDelete: _deleteHost,
+                    )
+                  else
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cols = constraints.maxWidth >= 960
+                            ? 3
+                            : (constraints.maxWidth >= 600 ? 2 : 1);
+                        const gap = 14.0;
+                        const cardHeight = 180.0;
+                        final itemWidth =
+                            (constraints.maxWidth - gap * (cols - 1)) / cols;
+                        return Wrap(
+                          spacing: gap,
+                          runSpacing: gap,
+                          children: sections[idx].items
+                              .map(
+                                (h) => SizedBox(
+                                  width: itemWidth,
+                                  height: cardHeight,
+                                  child: _HostCard(
+                                    host: h,
+                                    controller: widget.controller,
+                                    onConnect: () =>
+                                        widget.controller.openHostSession(h),
+                                    onStats: () => showHostStatsDialog(
+                                      context,
+                                      controller: widget.controller,
+                                      host: h,
+                                    ),
+                                    onEdit: () => _openEditor(h),
+                                    onDelete: () => _deleteHost(h),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
+                    ),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FolderHeader extends StatelessWidget {
+  const _FolderHeader({
+    required this.title,
+    required this.count,
+    required this.isFolder,
+    required this.collapsed,
+    required this.onToggle,
+  });
+
+  final String title;
+  final int count;
+  final bool isFolder;
+  final bool collapsed;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    return InkWell(
+      onTap: onToggle,
+      borderRadius: BorderRadius.circular(NeoRadius.control),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              collapsed
+                  ? Icons.chevron_right_rounded
+                  : Icons.expand_more_rounded,
+              size: 18,
+              color: p.textMuted,
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              isFolder ? Icons.folder_outlined : Icons.dns_outlined,
+              size: 16,
+              color: isFolder ? p.accent : p.textMuted,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: p.textPrimary,
               ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+              decoration: BoxDecoration(
+                color: p.bgTertiary,
+                borderRadius: BorderRadius.circular(NeoRadius.pill),
+                border: Border.all(color: p.border),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontFamily: kNeoFontMono,
+                  package: kNeoFontPackage,
+                  fontSize: 11,
+                  color: p.textMuted,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Divider(height: 1, color: p.border)),
           ],
         ),
       ),
@@ -334,18 +470,16 @@ class _HostCard extends StatelessWidget {
   const _HostCard({
     required this.host,
     required this.controller,
-    required this.testing,
     required this.onConnect,
-    required this.onTest,
+    required this.onStats,
     required this.onEdit,
     required this.onDelete,
   });
 
   final HostItem host;
   final NeoAccessController controller;
-  final bool testing;
   final VoidCallback onConnect;
-  final VoidCallback onTest;
+  final VoidCallback onStats;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -353,25 +487,6 @@ class _HostCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
-    final group = controller.groupById(host.groupId);
-    final testRes = controller.testResultFor(host.id);
-
-    final chips = <Widget>[
-      if (group != null) _MetaTag(icon: Icons.folder_outlined, label: group.name),
-      if (host.authType != HostAuthType.none)
-        _MetaTag(
-          icon: host.authType == HostAuthType.sshKey
-              ? Icons.vpn_key_outlined
-              : Icons.lock_outline_rounded,
-          label: switch (host.authType) {
-            HostAuthType.password => t.hostEditorAuthPassword,
-            HostAuthType.sshKey => t.hostEditorAuthKey,
-            HostAuthType.apiToken => t.hostEditorAuthToken,
-            HostAuthType.none => t.hostEditorAuthNone,
-          },
-        ),
-      for (final tag in host.tags.take(2)) _MetaTag(label: '#$tag'),
-    ];
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -387,31 +502,22 @@ class _HostCard extends StatelessWidget {
             children: <Widget>[
               ProtocolBadge(protocol: host.protocol, compact: true),
               const SizedBox(width: 8),
-              if (testRes != null)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: testRes.reachable ? p.success : p.danger,
-                      ),
+              if (host.tags.isNotEmpty)
+                Expanded(
+                  child: Text(
+                    host.tags.take(2).map((tag) => '#$tag').join(' '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: kNeoFontMono,
+                      package: kNeoFontPackage,
+                      fontSize: 11,
+                      color: p.textMuted,
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      testRes.reachable ? '${testRes.latencyMs}ms' : 'offline',
-                      style: TextStyle(
-                        fontFamily: kNeoFontMono,
-                        package: kNeoFontPackage,
-                        fontSize: 11,
-                        color: testRes.reachable ? p.success : p.danger,
-                      ),
-                    ),
-                  ],
-                ),
-              const Spacer(),
+                  ),
+                )
+              else
+                const Spacer(),
               SizedBox(
                 width: 28,
                 height: 28,
@@ -429,7 +535,7 @@ class _HostCard extends StatelessWidget {
                         protocolOverride: HostProtocol.ssh,
                       );
                     }
-                    if (v == 'test') onTest();
+                    if (v == 'stats') onStats();
                     if (v == 'edit') onEdit();
                     if (v == 'delete') onDelete();
                   },
@@ -440,8 +546,8 @@ class _HostCard extends StatelessWidget {
                         child: Text(t.proxmoxOpenSsh),
                       ),
                     PopupMenuItem(
-                      value: 'test',
-                      child: Text(t.hostEditorTestConnection),
+                      value: 'stats',
+                      child: Text(t.hostsServerStats),
                     ),
                     PopupMenuItem(value: 'edit', child: Text(t.commonEdit)),
                     PopupMenuItem(value: 'delete', child: Text(t.commonDelete)),
@@ -450,7 +556,7 @@ class _HostCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(
             host.name,
             maxLines: 1,
@@ -469,17 +575,6 @@ class _HostCard extends StatelessWidget {
               color: p.textSecondary,
             ),
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 24,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: chips.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (_, i) => chips[i],
-            ),
-          ),
           const Spacer(),
           Row(
             children: <Widget>[
@@ -492,15 +587,9 @@ class _HostCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               IconButton.outlined(
-                tooltip: t.hostEditorTestConnection,
-                onPressed: testing ? null : onTest,
-                icon: testing
-                    ? const SizedBox(
-                        width: 15,
-                        height: 15,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.network_check_rounded, size: 17),
+                tooltip: t.hostsServerStats,
+                onPressed: onStats,
+                icon: const Icon(Icons.monitor_heart_outlined, size: 17),
               ),
             ],
           ),
@@ -514,18 +603,16 @@ class _HostListView extends StatelessWidget {
   const _HostListView({
     required this.hosts,
     required this.controller,
-    required this.testingIds,
     required this.onConnect,
-    required this.onTest,
+    required this.onStats,
     required this.onEdit,
     required this.onDelete,
   });
 
   final List<HostItem> hosts;
   final NeoAccessController controller;
-  final Set<String> testingIds;
   final ValueChanged<HostItem> onConnect;
-  final ValueChanged<HostItem> onTest;
+  final ValueChanged<HostItem> onStats;
   final ValueChanged<HostItem> onEdit;
   final ValueChanged<HostItem> onDelete;
 
@@ -568,11 +655,9 @@ class _HostListView extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    tooltip: t.commonTest,
-                    onPressed: testingIds.contains(hosts[i].id)
-                        ? null
-                        : () => onTest(hosts[i]),
-                    icon: const Icon(Icons.network_check_rounded, size: 18),
+                    tooltip: t.hostsServerStats,
+                    onPressed: () => onStats(hosts[i]),
+                    icon: const Icon(Icons.monitor_heart_outlined, size: 18),
                   ),
                   IconButton(
                     tooltip: t.commonEdit,
@@ -592,44 +677,6 @@ class _HostListView extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _MetaTag extends StatelessWidget {
-  const _MetaTag({this.icon, required this.label});
-
-  final IconData? icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = paletteOf(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: p.bgTertiary,
-        borderRadius: BorderRadius.circular(NeoRadius.tag),
-        border: Border.all(color: p.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (icon != null) ...<Widget>[
-            Icon(icon, size: 12, color: p.textMuted),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: kNeoFontSans,
-              package: kNeoFontPackage,
-              fontSize: 11.5,
-              color: p.textSecondary,
-            ),
-          ),
         ],
       ),
     );

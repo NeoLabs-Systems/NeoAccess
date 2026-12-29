@@ -761,6 +761,53 @@ class AppL10nDe extends AppL10n {
   String get proxmoxOpenSsh => 'SSH';
 
   @override
+  String get hostsUngrouped => 'Ohne Ordner';
+
+  @override
+  String get hostsSortName => 'Name (A–Z)';
+
+  @override
+  String get hostsSortProtocol => 'Protokoll';
+
+  @override
+  String get hostsServerStats => 'Server-Status';
+
+  @override
+  String get statsLoading => 'Lade Live-Serverdaten…';
+
+  @override
+  String get statsCpu => 'CPU-Auslastung';
+
+  @override
+  String get statsMemory => 'Arbeitsspeicher';
+
+  @override
+  String get statsDisk => 'Speicherbelegung';
+
+  @override
+  String get statsUptime => 'Laufzeit';
+
+  @override
+  String get statsLoad => 'Load Average';
+
+  @override
+  String get statsGuests => 'VMs & LXC';
+
+  @override
+  String statsCores(int count) {
+    return '$count Kerne';
+  }
+
+  @override
+  String statsGuestsActive(int running, int total) {
+    return '$running / $total aktiv';
+  }
+
+  @override
+  String get statsTcpOnlyNote =>
+      'Host ist erreichbar. Live-Werte für CPU, RAM und Speicher sind für SSH- und Proxmox-VE-Hosts verfügbar.';
+
+  @override
   String get paletteHint =>
       'Zu einem Server, Snippet oder einer Seite springen…';
 

@@ -18,6 +18,7 @@ import (
 	"github.com/NeoLabs-Systems/neoaccess/internal/schema"
 	"github.com/NeoLabs-Systems/neoaccess/internal/sessions"
 	"github.com/NeoLabs-Systems/neoaccess/internal/snippets"
+	"github.com/NeoLabs-Systems/neoaccess/internal/stats"
 	"github.com/NeoLabs-Systems/neoaccess/internal/vault"
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/health"
@@ -97,6 +98,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		SessionKey: "userId",
 	})
 	sshGW := sshproto.NewGateway(sshGate, hostsSvc, vaultSvc, sessReg, log)
+	statsSvc := stats.New(hostsSvc, sshGW)
 
 	vncGate := wsgate.New(wsgate.Options{
 		MaxMessage: 8 << 20,
@@ -135,6 +137,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	sessReg.Register(mux, authSvc)
 	proxmoxSvc.Register(mux, authSvc)
 	sshGW.Register(mux, authSvc)
+	statsSvc.Register(mux, authSvc)
 	vncGW.Register(mux, authSvc)
 
 	mux.HandleFunc("/app", webHandler.ServeApp)

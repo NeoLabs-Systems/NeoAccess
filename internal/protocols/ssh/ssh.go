@@ -395,6 +395,11 @@ func resolveSSHUser(target hosts.ResolvedHost, fallback string) string {
 	return "root"
 }
 
+// Dial establishes an authenticated SSH connection to target.
+func (g *Gateway) Dial(ctx context.Context, userID int64, target hosts.ResolvedHost) (*ssh.Client, string, error) {
+	return g.dialSSH(ctx, userID, target)
+}
+
 func (g *Gateway) dialSSH(ctx context.Context, userID int64, target hosts.ResolvedHost) (*ssh.Client, string, error) {
 	authMethods, username, err := g.buildAuth(ctx, userID, target)
 	if err != nil {

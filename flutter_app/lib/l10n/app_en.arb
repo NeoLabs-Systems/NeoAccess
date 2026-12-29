@@ -281,6 +281,32 @@
   "proxmoxIgnoreTlsRetry": "Ignore TLS certificate & retry",
   "proxmoxOpenSsh": "SSH",
 
+  "hostsUngrouped": "Ungrouped",
+  "hostsSortName": "Name (A–Z)",
+  "hostsSortProtocol": "Protocol",
+  "hostsServerStats": "Server stats",
+  "statsLoading": "Collecting live server stats…",
+  "statsCpu": "CPU",
+  "statsMemory": "Memory",
+  "statsDisk": "Storage",
+  "statsUptime": "Uptime",
+  "statsLoad": "Load average",
+  "statsGuests": "VMs & LXC",
+  "statsCores": "{count} cores",
+  "@statsCores": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "statsGuestsActive": "{running} / {total} running",
+  "@statsGuestsActive": {
+    "placeholders": {
+      "running": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "statsTcpOnlyNote": "Host is reachable. Live CPU, memory and storage telemetry is available for SSH and Proxmox VE hosts.",
+
   "paletteHint": "Jump to a server, snippet or page…",
   "paletteEmpty": "No matching results."
 }

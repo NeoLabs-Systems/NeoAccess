@@ -345,6 +345,11 @@ class NeoAccessApi {
     return HostTestResult.fromJson(data);
   }
 
+  Future<ServerStats> fetchHostStats(String id) async {
+    final data = await _json('GET', '/api/hosts/$id/stats');
+    return ServerStats.fromJson(data);
+  }
+
   Future<HostTestResult> testRawHost({
     required String hostname,
     required int port,

@@ -369,3 +369,70 @@ ParsedTarget parseQuickTarget(String raw) {
     port: port,
   );
 }
+
+class ServerStats {
+  const ServerStats({
+    required this.reachable,
+    required this.latencyMs,
+    this.os = '',
+    this.osVersion = '',
+    this.hostname = '',
+    this.uptime = '',
+    this.cpuPercent,
+    this.cpuCores = 0,
+    this.memUsedBytes = 0,
+    this.memTotalBytes = 0,
+    this.diskUsedBytes = 0,
+    this.diskTotalBytes = 0,
+    this.loadAvg = '',
+    this.guestsRunning = 0,
+    this.guestsTotal = 0,
+    this.note = '',
+    this.error = '',
+  });
+
+  final bool reachable;
+  final int latencyMs;
+  final String os;
+  final String osVersion;
+  final String hostname;
+  final String uptime;
+  final double? cpuPercent;
+  final int cpuCores;
+  final int memUsedBytes;
+  final int memTotalBytes;
+  final int diskUsedBytes;
+  final int diskTotalBytes;
+  final String loadAvg;
+  final int guestsRunning;
+  final int guestsTotal;
+  final String note;
+  final String error;
+
+  double? get memPercent =>
+      memTotalBytes > 0 ? (memUsedBytes * 100.0 / memTotalBytes).clamp(0, 100) : null;
+
+  double? get diskPercent =>
+      diskTotalBytes > 0 ? (diskUsedBytes * 100.0 / diskTotalBytes).clamp(0, 100) : null;
+
+  factory ServerStats.fromJson(Map<String, dynamic> j) => ServerStats(
+    reachable: j['reachable'] == true,
+    latencyMs: (j['latencyMs'] as num?)?.toInt() ?? 0,
+    os: (j['os'] as String?) ?? '',
+    osVersion: (j['osVersion'] as String?) ?? '',
+    hostname: (j['hostname'] as String?) ?? '',
+    uptime: (j['uptime'] as String?) ?? '',
+    cpuPercent: (j['cpuPercent'] as num?)?.toDouble(),
+    cpuCores: (j['cpuCores'] as num?)?.toInt() ?? 0,
+    memUsedBytes: (j['memUsedBytes'] as num?)?.toInt() ?? 0,
+    memTotalBytes: (j['memTotalBytes'] as num?)?.toInt() ?? 0,
+    diskUsedBytes: (j['diskUsedBytes'] as num?)?.toInt() ?? 0,
+    diskTotalBytes: (j['diskTotalBytes'] as num?)?.toInt() ?? 0,
+    loadAvg: (j['loadAvg'] as String?) ?? '',
+    guestsRunning: (j['guestsRunning'] as num?)?.toInt() ?? 0,
+    guestsTotal: (j['guestsTotal'] as num?)?.toInt() ?? 0,
+    note: (j['note'] as String?) ?? '',
+    error: (j['error'] as String?) ?? '',
+  );
+}
+
