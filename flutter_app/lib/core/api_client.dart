@@ -568,6 +568,88 @@ class NeoAccessApi implements NeoAccountTransport {
     await _json('POST', '/api/extensions/wake-on-lan/wake/$hostId');
   }
 
+  // SFTP File Manager extension
+  Future<Map<String, dynamic>> sftpList(
+    String hostId, {
+    String path = '',
+    bool? showHidden,
+  }) {
+    final q = <String>[
+      if (path.isNotEmpty) 'path=${Uri.encodeQueryComponent(path)}',
+      if (showHidden != null) 'hidden=${showHidden ? '1' : '0'}',
+    ];
+    final suffix = q.isEmpty ? '' : '?${q.join('&')}';
+    return _json('GET', '/api/extensions/sftp-manager/$hostId/list$suffix');
+  }
+
+  Future<Map<String, dynamic>> sftpRead(String hostId, String path) => _json(
+    'GET',
+    '/api/extensions/sftp-manager/$hostId/read?path=${Uri.encodeQueryComponent(path)}',
+  );
+
+  Future<void> sftpWrite(String hostId, String path, String content) async {
+    await _json(
+      'PUT',
+      '/api/extensions/sftp-manager/$hostId/write',
+      body: <String, dynamic>{'path': path, 'content': content},
+    );
+  }
+
+  Future<void> sftpMkdir(String hostId, String path) async {
+    await _json(
+      'POST',
+      '/api/extensions/sftp-manager/$hostId/mkdir',
+      body: <String, dynamic>{'path': path},
+    );
+  }
+
+  Future<void> sftpDelete(String hostId, String path) async {
+    await _json(
+      'DELETE',
+      '/api/extensions/sftp-manager/$hostId/delete?path=${Uri.encodeQueryComponent(path)}',
+    );
+  }
+
+  String sftpDownloadUrl(String hostId, String path) =>
+      '$_baseUrl/api/extensions/sftp-manager/$hostId/download?path=${Uri.encodeQueryComponent(path)}';
+
+  // Docker & Compose Manager extension
+  Future<Map<String, dynamic>> dockerOverview(String hostId) =>
+      _json('GET', '/api/extensions/docker-manager/$hostId/overview');
+
+  Future<void> dockerAction(
+    String hostId,
+    String containerId,
+    String action,
+  ) async {
+    await _json(
+      'POST',
+      '/api/extensions/docker-manager/$hostId/containers/${Uri.encodeComponent(containerId)}/$action',
+    );
+  }
+
+  Future<String> dockerLogs(
+    String hostId,
+    String containerId, {
+    int tail = 200,
+  }) async {
+    final data = await _json(
+      'GET',
+      '/api/extensions/docker-manager/$hostId/containers/${Uri.encodeComponent(containerId)}/logs?tail=$tail',
+    );
+    return (data['logs'] as String?) ?? '';
+  }
+
+  // Broadcast Runner extension
+  Future<Map<String, dynamic>> broadcastRun({
+    required List<String> hostIds,
+    required String command,
+  }) => _json(
+    'POST',
+    '/api/extensions/broadcast-runner/run',
+    body: <String, dynamic>{'hostIds': hostIds, 'command': command},
+  );
+
   // Server updates (shared NeoLabs update contract)
   Future<Map<String, dynamic>> updateStatus() => _json('GET', '/api/admin/update');
 

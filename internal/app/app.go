@@ -12,7 +12,10 @@ import (
 	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
 	"github.com/NeoLabs-Systems/neoaccess/internal/config"
 	"github.com/NeoLabs-Systems/neoaccess/internal/extensions"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/broadcast"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/dockerext"
 	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/recorder"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/sftpext"
 	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/wol"
 	"github.com/NeoLabs-Systems/neoaccess/internal/hosts"
 	"github.com/NeoLabs-Systems/neoaccess/internal/integrations/proxmox"
@@ -109,6 +112,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	})
 	sshGW := sshproto.NewGateway(sshGate, hostsSvc, vaultSvc, sessReg, log)
 	sshGW.SetExtensions(extReg)
+	extReg.Register(sftpext.New(hostsSvc, sshGW))
+	extReg.Register(dockerext.New(hostsSvc, sshGW))
+	extReg.Register(broadcast.New(hostsSvc, sshGW))
 	statsSvc := stats.New(hostsSvc, sshGW)
 
 	vncGate := wsgate.New(wsgate.Options{
