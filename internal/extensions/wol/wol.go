@@ -4,7 +4,6 @@
 package wol
 
 import (
-	"context"
 	"fmt"
 	"net"
 	"net/http"
@@ -20,6 +19,7 @@ const ExtensionID = "wake-on-lan"
 
 // Extension implements extensions.Extension for Wake-on-LAN.
 type Extension struct {
+	extensions.BaseExtension
 	hosts *hosts.Service
 }
 
@@ -85,10 +85,6 @@ func (e *Extension) RegisterRoutes(mux *http.ServeMux, authSvc *auth.Service, re
 		})
 	}))
 }
-
-func (e *Extension) OnSessionStart(_ context.Context, _ map[string]any, _ extensions.SessionEvent) {}
-func (e *Extension) OnSessionChunk(_ context.Context, _ map[string]any, _ extensions.ChunkEvent)   {}
-func (e *Extension) OnSessionEnd(_ context.Context, _ map[string]any, _ extensions.SessionEvent)   {}
 
 func sendMagicPacket(broadcastAddr string, mac net.HardwareAddr) error {
 	var packet [102]byte

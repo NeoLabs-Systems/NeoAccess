@@ -144,12 +144,6 @@ class _NeoAccessShellState extends State<NeoAccessShell> {
           label: t.navExtensions,
           icon: Icons.extension_outlined,
           active: controller.activeTab == AppTab.extensions,
-          trailing: controller.enabledExtensionsCount > 0
-              ? _SidebarCountBadge(
-                  count: controller.enabledExtensionsCount,
-                  highlight: true,
-                )
-              : null,
           onTap: () => controller.setTab(AppTab.extensions),
         ),
         if (user?.isAdmin == true)

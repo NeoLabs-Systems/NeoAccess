@@ -5,7 +5,7 @@ import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
-import 'recorder_player_dialog.dart';
+import 'extension_ui_registry.dart';
 
 enum _ExtFilter { all, enabled, available }
 
@@ -68,19 +68,6 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
       } finally {
         if (mounted) setState(() => _busy.remove(ext.id));
       }
-    }
-  }
-
-  IconData _iconFor(String token) {
-    switch (token) {
-      case 'videocam':
-        return Icons.videocam_outlined;
-      case 'power':
-        return Icons.power_settings_new_rounded;
-      case 'shield':
-        return Icons.shield_outlined;
-      default:
-        return Icons.extension_outlined;
     }
   }
 
@@ -182,28 +169,36 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
                   return Wrap(
                     spacing: gap,
                     runSpacing: gap,
-                    children: items
-                        .map(
-                          (ext) => SizedBox(
-                            width: itemWidth,
-                            child: _ExtensionCard(
-                              extension: ext,
-                              icon: _iconFor(ext.icon),
-                              busy: _busy.contains(ext.id),
-                              onToggle: (v) => _toggle(ext, v),
-                              onConfigure: ext.configSchema.isNotEmpty
-                                  ? () => _openConfigure(ext)
-                                  : null,
-                              onOpenWorkspace: ext.id == 'session-recorder'
-                                  ? () => showRecordingsWorkspaceDialog(
-                                      context,
-                                      controller: widget.controller,
-                                    )
-                                  : null,
-                            ),
+                    children: items.map((ext) {
+                      final wsBinding = ext.hasWorkspace
+                          ? NeoExtensionUiRegistry.workspaceFor(ext.id)
+                          : null;
+                      final wsLabel = wsBinding?.localizedLabel?.call(t) ??
+                          (ext.workspaceLabel.isNotEmpty
+                              ? ext.workspaceLabel
+                              : ext.name);
+                      return SizedBox(
+                        width: itemWidth,
+                        child: _ExtensionCard(
+                          extension: ext,
+                          icon: NeoExtensionUiRegistry.resolveIcon(ext.icon),
+                          busy: _busy.contains(ext.id),
+                          onToggle: (v) => _toggle(ext, v),
+                          hasConfig: ext.configSchema.isNotEmpty,
+                          onConfigure: ext.enabled && ext.configSchema.isNotEmpty
+                              ? () => _openConfigure(ext)
+                              : null,
+                          hasWorkspace: wsBinding != null,
+                          workspaceLabel: wsLabel,
+                          workspaceIcon: NeoExtensionUiRegistry.resolveIcon(
+                            ext.workspaceIcon,
                           ),
-                        )
-                        .toList(),
+                          onOpenWorkspace: ext.enabled && wsBinding != null
+                              ? () => wsBinding.open(context, widget.controller)
+                              : null,
+                        ),
+                      );
+                    }).toList(),
                   );
                 },
               ),
@@ -220,6 +215,10 @@ class _ExtensionCard extends StatelessWidget {
     required this.icon,
     required this.busy,
     required this.onToggle,
+    required this.hasConfig,
+    required this.hasWorkspace,
+    required this.workspaceLabel,
+    required this.workspaceIcon,
     this.onConfigure,
     this.onOpenWorkspace,
   });
@@ -228,6 +227,10 @@ class _ExtensionCard extends StatelessWidget {
   final IconData icon;
   final bool busy;
   final ValueChanged<bool> onToggle;
+  final bool hasConfig;
+  final bool hasWorkspace;
+  final String workspaceLabel;
+  final IconData workspaceIcon;
   final VoidCallback? onConfigure;
   final VoidCallback? onOpenWorkspace;
 
@@ -235,7 +238,6 @@ class _ExtensionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
-    final statusColor = extension.enabled ? p.success : p.textMuted;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -257,11 +259,19 @@ class _ExtensionCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: p.accentMuted,
+                  color: extension.enabled ? p.accentMuted : p.bgTertiary,
                   borderRadius: BorderRadius.circular(NeoRadius.control),
-                  border: Border.all(color: p.accent.withValues(alpha: 0.25)),
+                  border: Border.all(
+                    color: extension.enabled
+                        ? p.accent.withValues(alpha: 0.25)
+                        : p.border,
+                  ),
                 ),
-                child: Icon(icon, size: 20, color: p.accent),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: extension.enabled ? p.accent : p.textMuted,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -319,56 +329,28 @@ class _ExtensionCard extends StatelessWidget {
             extension.description,
             style: TextStyle(fontSize: 13.5, color: p.textSecondary, height: 1.45),
           ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Container(
-                padding: const EdgeInsets.fromLTRB(9, 4, 11, 4),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(NeoRadius.pill),
-                  color: statusColor.withValues(alpha: 0.12),
-                  border: Border.all(color: statusColor.withValues(alpha: 0.28)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: statusColor,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      extension.enabled ? t.commonEnabled : t.commonDisabled,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: statusColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (onOpenWorkspace != null)
-                FilledButton.tonalIcon(
-                  onPressed: onOpenWorkspace,
-                  icon: const Icon(Icons.video_library_outlined, size: 16),
-                  label: Text(t.extensionsOpenRecordings),
-                ),
-              if (onConfigure != null)
-                OutlinedButton.icon(
-                  onPressed: onConfigure,
-                  icon: const Icon(Icons.tune_rounded, size: 16),
-                  label: Text(t.extensionsConfigure),
-                ),
-            ],
-          ),
+          if (hasWorkspace || hasConfig) ...<Widget>[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                if (hasWorkspace)
+                  FilledButton.tonalIcon(
+                    onPressed: onOpenWorkspace,
+                    icon: Icon(workspaceIcon, size: 16),
+                    label: Text(workspaceLabel),
+                  ),
+                if (hasConfig)
+                  OutlinedButton.icon(
+                    onPressed: onConfigure,
+                    icon: const Icon(Icons.tune_rounded, size: 16),
+                    label: Text(t.extensionsConfigure),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -449,6 +431,33 @@ class _ExtensionConfigDialogState extends State<_ExtensionConfigDialog> {
                         : null,
                     value: (_values[f.key] as bool?) ?? (f.defaultValue == true),
                     onChanged: (v) => setState(() => _values[f.key] = v),
+                  )
+                else if (f.type == 'select' && f.options.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: DropdownButtonFormField<String>(
+                      initialValue:
+                          f.options.contains(_values[f.key]?.toString())
+                          ? _values[f.key].toString()
+                          : f.options.first,
+                      decoration: InputDecoration(
+                        labelText: f.label,
+                        helperText: f.description.isNotEmpty
+                            ? f.description
+                            : null,
+                      ),
+                      items: f.options
+                          .map(
+                            (opt) => DropdownMenuItem<String>(
+                              value: opt,
+                              child: Text(opt),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setState(() => _values[f.key] = v);
+                      },
+                    ),
                   )
                 else
                   Padding(

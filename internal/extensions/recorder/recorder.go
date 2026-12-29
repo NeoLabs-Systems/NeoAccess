@@ -90,6 +90,8 @@ func (e *Extension) Manifest() extensions.Manifest {
 		Author:         "NeoLabs",
 		Icon:           "videocam",
 		HasWorkspace:   true,
+		WorkspaceLabel: "Recordings",
+		WorkspaceIcon:  "video_library",
 		DefaultEnabled: false,
 		Capabilities:   []string{"ssh.record", "vnc.record", "replay.player"},
 		ConfigSchema: []extensions.ConfigField{

@@ -39,6 +39,8 @@ type Manifest struct {
 	Author         string        `json:"author"`
 	Icon           string        `json:"icon"` // logical icon token mapped by Flutter UI
 	HasWorkspace   bool          `json:"hasWorkspace"`
+	WorkspaceLabel string        `json:"workspaceLabel,omitempty"`
+	WorkspaceIcon  string        `json:"workspaceIcon,omitempty"`
 	DefaultEnabled bool          `json:"defaultEnabled"`
 	Capabilities   []string      `json:"capabilities"`
 	ConfigSchema   []ConfigField `json:"configSchema,omitempty"`
@@ -74,6 +76,15 @@ type Extension interface {
 	OnSessionChunk(ctx context.Context, cfg map[string]any, ev ChunkEvent)
 	OnSessionEnd(ctx context.Context, cfg map[string]any, ev SessionEvent)
 }
+
+// BaseExtension provides no-op defaults for optional lifecycle hooks so new
+// extensions only implement the hooks they need.
+type BaseExtension struct{}
+
+func (BaseExtension) RegisterRoutes(_ *http.ServeMux, _ *auth.Service, _ *Registry)      {}
+func (BaseExtension) OnSessionStart(_ context.Context, _ map[string]any, _ SessionEvent) {}
+func (BaseExtension) OnSessionChunk(_ context.Context, _ map[string]any, _ ChunkEvent)   {}
+func (BaseExtension) OnSessionEnd(_ context.Context, _ map[string]any, _ SessionEvent)   {}
 
 // State is the persisted per-user enablement and configuration for an extension.
 type State struct {

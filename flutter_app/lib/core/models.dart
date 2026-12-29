@@ -497,6 +497,8 @@ class ExtensionItem {
     required this.author,
     required this.icon,
     required this.hasWorkspace,
+    required this.workspaceLabel,
+    required this.workspaceIcon,
     required this.enabled,
     required this.capabilities,
     required this.configSchema,
@@ -511,6 +513,8 @@ class ExtensionItem {
   final String author;
   final String icon;
   final bool hasWorkspace;
+  final String workspaceLabel;
+  final String workspaceIcon;
   final bool enabled;
   final List<String> capabilities;
   final List<ExtensionConfigField> configSchema;
@@ -525,6 +529,8 @@ class ExtensionItem {
     author: (j['author'] as String?) ?? 'NeoLabs',
     icon: (j['icon'] as String?) ?? 'extension',
     hasWorkspace: j['hasWorkspace'] == true,
+    workspaceLabel: (j['workspaceLabel'] as String?) ?? '',
+    workspaceIcon: (j['workspaceIcon'] as String?) ?? 'open_in_new',
     enabled: j['enabled'] == true,
     capabilities: ((j['capabilities'] as List?) ?? const [])
         .map((e) => e.toString())
