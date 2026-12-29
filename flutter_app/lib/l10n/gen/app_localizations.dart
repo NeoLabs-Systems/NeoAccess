@@ -1675,6 +1675,18 @@ abstract class AppL10n {
   /// **'Restart'**
   String get recordingsRestart;
 
+  /// No description provided for @hostsWakeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake'**
+  String get hostsWakeButton;
+
+  /// No description provided for @hostsWakeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake-on-LAN packet sent to {name}.'**
+  String hostsWakeSent(String name);
+
   /// No description provided for @paletteHint.
   ///
   /// In en, this message translates to:

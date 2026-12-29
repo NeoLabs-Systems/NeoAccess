@@ -49,8 +49,14 @@ class _HostStatsDialogState extends State<HostStatsDialog> {
     });
     try {
       final res = await widget.controller.api.fetchHostStats(widget.host.id);
+      widget.controller.recordReachability(
+        widget.host.id,
+        res.reachable,
+        res.latencyMs,
+      );
       if (mounted) setState(() => _stats = res);
     } catch (e) {
+      widget.controller.recordReachability(widget.host.id, false, 0);
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -180,30 +186,76 @@ class _HostStatsDialogState extends State<HostStatsDialog> {
                   ),
                 )
               else if (_error != null || (s != null && !s.reachable))
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: p.danger.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(NeoRadius.card),
-                    border: Border.all(color: p.danger.withValues(alpha: 0.35)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Icon(Icons.error_outline_rounded, color: p.danger, size: 19),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _error ?? (s?.error.isNotEmpty == true ? s!.error : t.hostsTestFailed),
-                          style: TextStyle(
-                            fontSize: 13,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: p.danger.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(NeoRadius.card),
+                        border: Border.all(
+                          color: p.danger.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Icon(
+                            Icons.error_outline_rounded,
                             color: p.danger,
-                            height: 1.45,
+                            size: 19,
                           ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _error ??
+                                  (s?.error.isNotEmpty == true
+                                      ? s!.error
+                                      : t.hostsTestFailed),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: p.danger,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (widget.controller.canWakeHost(widget.host)) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton.icon(
+                          onPressed: () async {
+                            try {
+                              await widget.controller.wakeHost(widget.host);
+                              if (context.mounted) {
+                                showNeoToast(
+                                  context,
+                                  t.hostsWakeSent(widget.host.name),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                showNeoToast(
+                                  context,
+                                  e.toString(),
+                                  isError: true,
+                                );
+                              }
+                            }
+                          },
+                          icon: const Icon(
+                            Icons.power_settings_new_rounded,
+                            size: 17,
+                          ),
+                          label: Text(t.hostsWakeButton),
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 )
               else if (s != null) ...<Widget>[
                 if (s.os.isNotEmpty || s.osVersion.isNotEmpty) ...<Widget>[

@@ -281,6 +281,8 @@
   "recordingsPlay": "Abspielen",
   "recordingsPause": "Pause",
   "recordingsRestart": "Neu starten",
+  "hostsWakeButton": "Aufwecken",
+  "hostsWakeSent": "Wake-on-LAN-Paket an {name} gesendet.",
 
   "paletteHint": "Zu einem Server, Snippet oder einer Seite springen…",
   "paletteEmpty": "Keine passenden Ergebnisse."

@@ -323,6 +323,13 @@
   "recordingsPlay": "Replay",
   "recordingsPause": "Pause",
   "recordingsRestart": "Restart",
+  "hostsWakeButton": "Wake",
+  "hostsWakeSent": "Wake-on-LAN packet sent to {name}.",
+  "@hostsWakeSent": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
 
   "paletteHint": "Jump to a server, snippet or page…",
   "paletteEmpty": "No matching results."

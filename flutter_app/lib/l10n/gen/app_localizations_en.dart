@@ -851,6 +851,14 @@ class AppL10nEn extends AppL10n {
   String get recordingsRestart => 'Restart';
 
   @override
+  String get hostsWakeButton => 'Wake';
+
+  @override
+  String hostsWakeSent(String name) {
+    return 'Wake-on-LAN packet sent to $name.';
+  }
+
+  @override
   String get paletteHint => 'Jump to a server, snippet or page…';
 
   @override

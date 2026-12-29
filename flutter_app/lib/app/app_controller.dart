@@ -96,6 +96,58 @@ class NeoAccessController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool isExtensionEnabled(String id) {
+    for (final e in _extensions) {
+      if (e.id == id) return e.enabled;
+    }
+    return false;
+  }
+
+  bool canWakeHost(HostItem host) {
+    if (!isExtensionEnabled('wake-on-lan')) return false;
+    final mac = (host.config['wolMac'] as String?) ?? '';
+    return mac.trim().isNotEmpty;
+  }
+
+  void recordReachability(String hostId, bool reachable, int latencyMs) {
+    _testResults[hostId] = HostTestResult(
+      reachable: reachable,
+      latencyMs: latencyMs,
+    );
+    notifyListeners();
+  }
+
+  Future<void> probeWolHosts() async {
+    if (!isExtensionEnabled('wake-on-lan')) return;
+    final targets = _hosts.where(canWakeHost).toList();
+    if (targets.isEmpty) return;
+    await Future.wait(
+      targets.map((h) async {
+        try {
+          final res = await api.testHost(h.id);
+          _testResults[h.id] = res;
+        } catch (_) {
+          _testResults[h.id] = const HostTestResult(
+            reachable: false,
+            latencyMs: 0,
+          );
+        }
+      }),
+    );
+    notifyListeners();
+  }
+
+  Future<void> wakeHost(HostItem host) async {
+    await api.wakeHost(host.id);
+    Future<void>.delayed(const Duration(seconds: 4), () async {
+      try {
+        final res = await api.testHost(host.id);
+        _testResults[host.id] = res;
+        notifyListeners();
+      } catch (_) {}
+    });
+  }
+
   /// Reports whether the Session Recorder extension is currently enabled and
   /// configured to record [protocol].
   bool isRecordingProtocol(HostProtocol protocol) {
@@ -297,6 +349,7 @@ class NeoAccessController extends ChangeNotifier {
     _snippets = results[2] as List<SnippetItem>;
     _extensions = results[3] as List<ExtensionItem>;
     notifyListeners();
+    probeWolHosts();
   }
 
   Future<void> toggleExtension(String id, bool enabled) async {
@@ -305,6 +358,9 @@ class NeoAccessController extends ChangeNotifier {
         .map((e) => e.id == id ? updated : e)
         .toList();
     notifyListeners();
+    if (id == 'wake-on-lan' && enabled) {
+      probeWolHosts();
+    }
   }
 
   Future<void> saveExtensionConfig(

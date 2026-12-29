@@ -930,21 +930,25 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
         ),
         const SizedBox(height: 12),
       ],
+      if (widget.controller.isExtensionEnabled('wake-on-lan')) ...<Widget>[
+        Text('WAKE-ON-LAN', style: neoSectionEyebrowStyle(p)),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _wolMacCtrl,
+          style: const TextStyle(
+            fontFamily: kNeoFontMono,
+            package: kNeoFontPackage,
+            fontSize: 13,
+          ),
+          decoration: const InputDecoration(
+            labelText: 'Wake-on-LAN MAC',
+            hintText: 'AA:BB:CC:DD:EE:FF',
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
       Text(t.settingsPageGeneral.toUpperCase(), style: neoSectionEyebrowStyle(p)),
       const SizedBox(height: 10),
-      TextField(
-        controller: _wolMacCtrl,
-        style: const TextStyle(
-          fontFamily: kNeoFontMono,
-          package: kNeoFontPackage,
-          fontSize: 13,
-        ),
-        decoration: const InputDecoration(
-          labelText: 'Wake-on-LAN MAC',
-          hintText: 'AA:BB:CC:DD:EE:FF',
-        ),
-      ),
-      const SizedBox(height: 12),
       TextField(
         controller: _notesCtrl,
         maxLines: 3,

@@ -637,13 +637,40 @@ class _HostCard extends StatelessWidget {
           const Spacer(),
           Row(
             children: <Widget>[
-              Expanded(
-                child: FilledButton.icon(
+              if (controller.testResultFor(host.id)?.reachable == false &&
+                  controller.canWakeHost(host)) ...<Widget>[
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: () async {
+                      try {
+                        await controller.wakeHost(host);
+                        if (context.mounted) {
+                          showNeoToast(context, t.hostsWakeSent(host.name));
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          showNeoToast(context, e.toString(), isError: true);
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.power_settings_new_rounded, size: 17),
+                    label: Text(t.hostsWakeButton),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  tooltip: t.commonConnect,
                   onPressed: onConnect,
                   icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                  label: Text(t.commonConnect),
                 ),
-              ),
+              ] else
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: onConnect,
+                    icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                    label: Text(t.commonConnect),
+                  ),
+                ),
               const SizedBox(width: 8),
               IconButton.outlined(
                 tooltip: t.hostsServerStats,
@@ -708,6 +735,33 @@ class _HostListView extends StatelessWidget {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
+                  if (controller.testResultFor(hosts[i].id)?.reachable ==
+                          false &&
+                      controller.canWakeHost(hosts[i])) ...<Widget>[
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        try {
+                          await controller.wakeHost(hosts[i]);
+                          if (context.mounted) {
+                            showNeoToast(
+                              context,
+                              t.hostsWakeSent(hosts[i].name),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            showNeoToast(context, e.toString(), isError: true);
+                          }
+                        }
+                      },
+                      icon: const Icon(
+                        Icons.power_settings_new_rounded,
+                        size: 16,
+                      ),
+                      label: Text(t.hostsWakeButton),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   FilledButton(
                     onPressed: () => onConnect(hosts[i]),
                     child: Text(t.commonConnect),
