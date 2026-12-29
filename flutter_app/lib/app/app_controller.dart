@@ -64,6 +64,7 @@ class NeoAccessController extends ChangeNotifier {
 
   AppTab _activeTab = AppTab.servers;
   bool _focusMode = false;
+  bool _suppressFestive = false;
   Locale? _locale;
 
   List<HostGroup> _groups = const [];
@@ -86,7 +87,34 @@ class NeoAccessController extends ChangeNotifier {
 
   AppTab get activeTab => _activeTab;
   bool get focusMode => _focusMode;
+  bool get suppressFestive => _suppressFestive;
   Locale? get locale => _locale;
+
+  void setFestiveSuppressed(bool suppressed) {
+    if (_suppressFestive == suppressed) return;
+    _suppressFestive = suppressed;
+    notifyListeners();
+  }
+
+  /// Reports whether the Session Recorder extension is currently enabled and
+  /// configured to record [protocol].
+  bool isRecordingProtocol(HostProtocol protocol) {
+    ExtensionItem? rec;
+    for (final e in _extensions) {
+      if (e.id == 'session-recorder') {
+        rec = e;
+        break;
+      }
+    }
+    if (rec == null || !rec.enabled) return false;
+    if (protocol == HostProtocol.ssh) {
+      return rec.config['recordSsh'] != false;
+    }
+    if (protocol == HostProtocol.vnc || protocol == HostProtocol.ard) {
+      return rec.config['recordVnc'] != false;
+    }
+    return false;
+  }
 
   List<HostGroup> get groups => _groups;
   List<HostItem> get hosts => _hosts;

@@ -83,6 +83,49 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
                 ),
               ),
               const SizedBox(width: 8),
+              if (widget.controller.isRecordingProtocol(
+                active.effectiveProtocol,
+              )) ...<Widget>[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.danger.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(NeoRadius.pill),
+                    border: Border.all(
+                      color: p.danger.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: p.danger,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'REC',
+                        style: TextStyle(
+                          fontFamily: kNeoFontMono,
+                          package: kNeoFontPackage,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: p.danger,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               IconButton(
                 tooltip: t.consoleQuickOpen,
                 onPressed: () => widget.controller.setTab(AppTab.servers),

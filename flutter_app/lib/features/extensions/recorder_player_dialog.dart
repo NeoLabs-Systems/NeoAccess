@@ -85,7 +85,10 @@ class _RecordingsListDialogState extends State<_RecordingsListDialog> {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder: (_) => _SessionReplayDialog(detail: detail),
+        builder: (_) => _SessionReplayDialog(
+          controller: widget.controller,
+          detail: detail,
+        ),
       );
     } catch (e) {
       if (mounted) showNeoToast(context, e.toString(), isError: true);
@@ -238,8 +241,12 @@ class _RecordingsListDialogState extends State<_RecordingsListDialog> {
 }
 
 class _SessionReplayDialog extends StatefulWidget {
-  const _SessionReplayDialog({required this.detail});
+  const _SessionReplayDialog({
+    required this.controller,
+    required this.detail,
+  });
 
+  final NeoAccessController controller;
   final SessionRecordingDetail detail;
 
   @override
@@ -247,10 +254,7 @@ class _SessionReplayDialog extends StatefulWidget {
 }
 
 class _SessionReplayDialogState extends State<_SessionReplayDialog> {
-  static final RegExp _ansiPattern = RegExp(
-    r'\x1B\[[0-?]*[ -/]*[@-~]|\x1B\][^\x07]*\x07',
-  );
-
+  final ScrollController _scrollCtrl = ScrollController();
   Timer? _timer;
   bool _playing = true;
   double _speed = 1.0;
@@ -268,12 +272,19 @@ class _SessionReplayDialogState extends State<_SessionReplayDialog> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.controller.setFestiveSuppressed(true);
+    });
     _startTicker();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _scrollCtrl.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.controller.setFestiveSuppressed(false);
+    });
     super.dispose();
   }
 
@@ -288,19 +299,22 @@ class _SessionReplayDialogState extends State<_SessionReplayDialog> {
           _playing = false;
         }
       });
+      if (_scrollCtrl.hasClients && _scrollCtrl.position.maxScrollExtent > 0) {
+        _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
+      }
     });
   }
 
   String _renderedBuffer() {
-    final buf = StringBuffer();
+    final term = _ReplayTerminalBuffer();
     for (final ev in widget.detail.events) {
       if (ev.offsetMs <= _positionMs) {
-        buf.write(ev.data.replaceAll(_ansiPattern, ''));
+        term.write(ev.data);
       } else {
         break;
       }
     }
-    return buf.toString();
+    return term.render();
   }
 
   String _fmtMs(int ms) {
@@ -360,21 +374,25 @@ class _SessionReplayDialogState extends State<_SessionReplayDialog> {
               child: Container(
                 margin: const EdgeInsets.all(16),
                 padding: const EdgeInsets.all(16),
+                alignment: Alignment.topLeft,
                 decoration: BoxDecoration(
                   color: const Color(0xFF0E1310),
                   borderRadius: BorderRadius.circular(NeoRadius.card),
                   border: Border.all(color: p.border),
                 ),
                 child: SingleChildScrollView(
-                  reverse: true,
-                  child: SelectableText(
-                    _renderedBuffer(),
-                    style: const TextStyle(
-                      fontFamily: kNeoFontMono,
-                      package: kNeoFontPackage,
-                      fontSize: 12.5,
-                      height: 1.45,
-                      color: Color(0xFFE6ECE8),
+                  controller: _scrollCtrl,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SelectableText(
+                      _renderedBuffer(),
+                      style: const TextStyle(
+                        fontFamily: kNeoFontMono,
+                        package: kNeoFontPackage,
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: Color(0xFFE6ECE8),
+                      ),
                     ),
                   ),
                 ),
@@ -442,5 +460,185 @@ class _SessionReplayDialogState extends State<_SessionReplayDialog> {
         ),
       ),
     );
+  }
+}
+
+/// Lightweight VT100/ANSI screen buffer for clean SSH/zsh replay without raw
+/// control-character boxes (`□`), broken backspaces, or stray CR prompts.
+class _ReplayTerminalBuffer {
+  final List<List<String>> _lines = <List<String>>[<String>[]];
+  int _row = 0;
+  int _col = 0;
+
+  void _ensureRow(int r) {
+    while (_lines.length <= r) {
+      _lines.add(<String>[]);
+    }
+  }
+
+  void _putChar(String ch) {
+    _ensureRow(_row);
+    final line = _lines[_row];
+    while (line.length < _col) {
+      line.add(' ');
+    }
+    if (_col < line.length) {
+      line[_col] = ch;
+    } else {
+      line.add(ch);
+    }
+    _col++;
+  }
+
+  void write(String input) {
+    final codes = input.runes.toList();
+    var i = 0;
+    while (i < codes.length) {
+      final c = codes[i];
+      if (c == 0x1B) {
+        // ESC sequence
+        if (i + 1 >= codes.length) break;
+        final next = codes[i + 1];
+        if (next == 0x5B) {
+          // CSI: ESC [ params finalByte
+          i += 2;
+          final paramBuf = StringBuffer();
+          while (i < codes.length && codes[i] >= 0x20 && codes[i] <= 0x3F) {
+            paramBuf.writeCharCode(codes[i]);
+            i++;
+          }
+          if (i < codes.length) {
+            final finalByte = codes[i];
+            _handleCSI(paramBuf.toString(), String.fromCharCode(finalByte));
+            i++;
+          }
+          continue;
+        } else if (next == 0x5D) {
+          // OSC: ESC ] ... (BEL or ESC \)
+          i += 2;
+          while (i < codes.length) {
+            if (codes[i] == 0x07) {
+              i++;
+              break;
+            }
+            if (codes[i] == 0x1B &&
+                i + 1 < codes.length &&
+                codes[i + 1] == 0x5C) {
+              i += 2;
+              break;
+            }
+            i++;
+          }
+          continue;
+        } else if (next == 0x28 || next == 0x29) {
+          // Character set designation ESC ( X / ESC ) X
+          i += 3;
+          continue;
+        } else {
+          // Two-byte ESC sequence (e.g., ESC =, ESC >, ESC M)
+          i += 2;
+          continue;
+        }
+      }
+
+      if (c == 0x0D) {
+        // Carriage return
+        _col = 0;
+      } else if (c == 0x0A) {
+        // Line feed
+        _row++;
+        _ensureRow(_row);
+      } else if (c == 0x08 || c == 0x7F) {
+        // Backspace / DEL
+        if (_col > 0) _col--;
+      } else if (c == 0x09) {
+        // Tab
+        final nextStop = ((_col ~/ 8) + 1) * 8;
+        while (_col < nextStop) {
+          _putChar(' ');
+        }
+      } else if (c >= 0x20) {
+        _putChar(String.fromCharCode(c));
+      }
+      // All other non-printable control chars (BEL 0x07, NUL, etc.) are ignored
+      i++;
+    }
+  }
+
+  void _handleCSI(String params, String cmd) {
+    if (params.startsWith('?')) return; // DEC private modes (cursor, paste, etc.)
+    final parts = params.isEmpty
+        ? const <int>[]
+        : params.split(';').map((s) => int.tryParse(s) ?? 0).toList();
+    int arg(int idx, int def) =>
+        idx < parts.length && parts[idx] > 0 ? parts[idx] : def;
+
+    _ensureRow(_row);
+    switch (cmd) {
+      case 'K': // Erase in line
+        final mode = parts.isEmpty ? 0 : parts.first;
+        final line = _lines[_row];
+        if (mode == 0) {
+          if (_col < line.length) line.removeRange(_col, line.length);
+        } else if (mode == 1) {
+          for (var j = 0; j < _col && j < line.length; j++) {
+            line[j] = ' ';
+          }
+        } else if (mode == 2) {
+          line.clear();
+        }
+      case 'J': // Erase in display
+        final mode = parts.isEmpty ? 0 : parts.first;
+        if (mode == 2 || mode == 3) {
+          _lines
+            ..clear()
+            ..add(<String>[]);
+          _row = 0;
+          _col = 0;
+        }
+      case 'H':
+      case 'f': // Cursor position
+        final r = arg(0, 1) - 1;
+        final c = arg(1, 1) - 1;
+        _row = r.clamp(0, 5000);
+        _col = c.clamp(0, 1000);
+        _ensureRow(_row);
+      case 'A': // Cursor up
+        _row = (_row - arg(0, 1)).clamp(0, 5000);
+      case 'B': // Cursor down
+        _row = (_row + arg(0, 1)).clamp(0, 5000);
+        _ensureRow(_row);
+      case 'C': // Cursor forward
+        _col = (_col + arg(0, 1)).clamp(0, 1000);
+      case 'D': // Cursor back
+        _col = (_col - arg(0, 1)).clamp(0, 1000);
+      case 'G': // Cursor horizontal absolute
+        _col = (arg(0, 1) - 1).clamp(0, 1000);
+      case 'P': // Delete characters
+        final line = _lines[_row];
+        final n = arg(0, 1);
+        if (_col < line.length) {
+          final end = (_col + n).clamp(0, line.length);
+          line.removeRange(_col, end);
+        }
+      case '@': // Insert blank characters
+        final line = _lines[_row];
+        final n = arg(0, 1);
+        while (line.length < _col) {
+          line.add(' ');
+        }
+        line.insertAll(_col, List<String>.filled(n, ' '));
+    }
+  }
+
+  String render() {
+    var lastNonEmpty = _lines.length - 1;
+    while (lastNonEmpty > 0 && _lines[lastNonEmpty].join().trimRight().isEmpty) {
+      lastNonEmpty--;
+    }
+    return _lines
+        .sublist(0, lastNonEmpty + 1)
+        .map((l) => l.join().trimRight())
+        .join('\n');
   }
 }

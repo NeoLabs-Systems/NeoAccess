@@ -67,8 +67,9 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
           builder: (context, child) {
             final content = child ?? const SizedBox.shrink();
             final onActiveConsole =
-                _controller.activeTab == AppTab.console &&
-                _controller.sessions.isNotEmpty;
+                _controller.suppressFestive ||
+                (_controller.activeTab == AppTab.console &&
+                    _controller.sessions.isNotEmpty);
             if (onActiveConsole) return content;
             return NeoFestiveOverlay(
               controller: _controller.festiveController,
