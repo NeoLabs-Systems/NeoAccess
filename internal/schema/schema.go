@@ -13,6 +13,7 @@ func Steps() []dbx.Step {
 		migration001Initial,
 		migration002HostAuthAndConfig,
 		migration003TotpAndAdmin,
+		migration004QrLogin,
 	}
 }
 
@@ -137,3 +138,28 @@ func migration003TotpAndAdmin(ctx context.Context, tx *sql.Tx) error {
 	}
 	return nil
 }
+
+func migration004QrLogin(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS user_qr_login_challenges (
+		id TEXT PRIMARY KEY,
+		poll_token_hash TEXT UNIQUE NOT NULL,
+		approve_secret_hash TEXT NOT NULL,
+		status TEXT DEFAULT 'pending',
+		request_user_agent TEXT,
+		request_ip_address TEXT,
+		request_location_label TEXT,
+		request_location_json TEXT DEFAULT '{}',
+		request_metadata_json TEXT DEFAULT '{}',
+		approved_by_user_id TEXT,
+		approved_session_hash TEXT,
+		approved_metadata_json TEXT DEFAULT '{}',
+		scanned_metadata_json TEXT DEFAULT '{}',
+		expires_at TEXT NOT NULL,
+		scanned_at TEXT,
+		approved_at TEXT,
+		claimed_at TEXT,
+		created_at TEXT DEFAULT (datetime('now'))
+	)`)
+	return err
+}
+

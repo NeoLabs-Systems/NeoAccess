@@ -4,6 +4,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
+import '../../l10n/gen/app_localizations.dart';
 import 'host_editor_dialog.dart';
 
 class HostsScreen extends StatefulWidget {
@@ -55,36 +56,34 @@ class _HostsScreenState extends State<HostsScreen> {
       ),
     );
     if (saved == true && mounted) {
-      showNeoToast(
-        context,
-        host == null ? 'Server hinzugefügt.' : 'Server aktualisiert.',
-      );
+      showNeoToast(context, AppL10n.of(context).commonSave);
     }
   }
 
   Future<void> _createGroup() async {
+    final t = AppL10n.of(context);
     final ctrl = TextEditingController();
     final created = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Neue Gruppe'),
+        title: Text(t.hostsNewGroup),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Gruppenname',
-            hintText: 'z.B. Homelab, Production, Mac Studio',
+          decoration: InputDecoration(
+            labelText: t.hostsGroupName,
+            hintText: 'Homelab, Production',
           ),
           onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Abbrechen'),
+            child: Text(t.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Erstellen'),
+            child: Text(t.commonCreate),
           ),
         ],
       ),
@@ -93,7 +92,7 @@ class _HostsScreenState extends State<HostsScreen> {
     if (created != null && created.isNotEmpty) {
       try {
         await widget.controller.createGroup(created);
-        if (mounted) showNeoToast(context, 'Gruppe „$created“ erstellt.');
+        if (mounted) showNeoToast(context, created);
       } catch (e) {
         if (mounted) showNeoToast(context, e.toString(), isError: true);
       }
@@ -101,6 +100,7 @@ class _HostsScreenState extends State<HostsScreen> {
   }
 
   Future<void> _testHost(HostItem host) async {
+    final t = AppL10n.of(context);
     setState(() => _testingIds.add(host.id));
     try {
       final res = await widget.controller.testHostConnection(host.id);
@@ -108,8 +108,8 @@ class _HostsScreenState extends State<HostsScreen> {
         showNeoToast(
           context,
           res.reachable
-              ? '${host.name}: erreichbar (${res.latencyMs} ms)'
-              : '${host.name}: ${res.error ?? "nicht erreichbar"}',
+              ? '${host.name}: ${t.hostsTestOk(res.latencyMs)}'
+              : '${host.name}: ${res.error ?? t.hostsTestFailed}',
           isError: !res.reachable,
         );
       }
@@ -121,32 +121,34 @@ class _HostsScreenState extends State<HostsScreen> {
   }
 
   Future<void> _deleteHost(HostItem host) async {
+    final t = AppL10n.of(context);
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Server löschen?'),
-        content: Text('„${host.name}“ (${host.hostname}) wird dauerhaft entfernt.'),
+        title: Text(t.hostsDeleteConfirmTitle),
+        content: Text(t.hostsDeleteConfirmBody(host.name)),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Abbrechen'),
+            child: Text(t.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Löschen'),
+            child: Text(t.commonDelete),
           ),
         ],
       ),
     );
     if (confirm == true) {
       await widget.controller.deleteHost(host.id);
-      if (mounted) showNeoToast(context, 'Server gelöscht.');
+      if (mounted) showNeoToast(context, t.commonDelete);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final hosts = _filteredHosts();
     final groups = widget.controller.groups;
 
@@ -158,25 +160,23 @@ class _HostsScreenState extends State<HostsScreen> {
           padding: const EdgeInsets.fromLTRB(28, 28, 28, 40),
           children: <Widget>[
             NeoAccessPageHeader(
-              eyebrow: 'Infrastruktur',
-              title: 'Server',
-              subtitle:
-                  'Direktzugriff (SSH, VNC, ARD) und Plattform-Integrationen (Proxmox, JetKVM) an einem Ort.',
+              eyebrow: t.appTitle,
+              title: t.hostsTitle,
+              subtitle: t.hostsSubtitle,
               actions: <Widget>[
                 OutlinedButton.icon(
                   onPressed: _createGroup,
                   icon: const Icon(Icons.create_new_folder_outlined, size: 17),
-                  label: const Text('Gruppe'),
+                  label: Text(t.hostsNewGroup),
                 ),
                 FilledButton.icon(
                   onPressed: () => _openEditor(),
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Server hinzufügen'),
+                  label: Text(t.hostsAddServer),
                 ),
               ],
             ),
             const SizedBox(height: 22),
-            // Search & view mode bar
             Row(
               children: <Widget>[
                 Expanded(
@@ -189,7 +189,7 @@ class _HostsScreenState extends State<HostsScreen> {
                         color: p.textMuted,
                         size: 19,
                       ),
-                      hintText: 'Server, IP, Benutzer oder Tag suchen...',
+                      hintText: t.commonSearch,
                       suffixIcon: _searchCtrl.text.isNotEmpty
                           ? IconButton(
                               onPressed: () {
@@ -221,13 +221,12 @@ class _HostsScreenState extends State<HostsScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            // Category & Group filters
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: <Widget>[
                 FilterChip(
-                  label: Text('Alle (${widget.controller.hosts.length})'),
+                  label: Text('${t.hostsFilterAll} (${widget.controller.hosts.length})'),
                   selected:
                       _selectedGroupId == null && _selectedCategory == null,
                   onSelected: (_) => setState(() {
@@ -236,14 +235,14 @@ class _HostsScreenState extends State<HostsScreen> {
                   }),
                 ),
                 FilterChip(
-                  label: const Text('Direktzugriff'),
+                  label: Text(t.hostsFilterRemote),
                   selected: _selectedCategory == HostCategory.remote,
                   onSelected: (sel) => setState(
                     () => _selectedCategory = sel ? HostCategory.remote : null,
                   ),
                 ),
                 FilterChip(
-                  label: const Text('Plattform & Hardware'),
+                  label: Text(t.hostsFilterPlatforms),
                   selected: _selectedCategory == HostCategory.platform,
                   onSelected: (sel) => setState(
                     () =>
@@ -269,16 +268,14 @@ class _HostsScreenState extends State<HostsScreen> {
               NeoAccessEmptyState(
                 icon: Icons.dns_outlined,
                 title: widget.controller.hosts.isEmpty
-                    ? 'Noch keine Server angelegt'
-                    : 'Keine passenden Server gefunden',
-                description: widget.controller.hosts.isEmpty
-                    ? 'Füge deinen ersten SSH-Server, Remote-Desktop, Proxmox-Node oder JetKVM hinzu.'
-                    : 'Passe deine Suche oder die aktiven Filter an.',
+                    ? t.hostsEmptyTitle
+                    : t.hostsNoMatches,
+                description: t.hostsEmptyDescription,
                 action: widget.controller.hosts.isEmpty
                     ? FilledButton.icon(
                         onPressed: () => _openEditor(),
                         icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Ersten Server hinzufügen'),
+                        label: Text(t.hostsAddServer),
                       )
                     : null,
               )
@@ -293,8 +290,6 @@ class _HostsScreenState extends State<HostsScreen> {
                 onDelete: _deleteHost,
               )
             else
-              // Uniform, perfectly aligned card grid: every card has the exact same height
-              // so rows and primary buttons always sit on one horizontal baseline.
               LayoutBuilder(
                 builder: (context, constraints) {
                   final cols = constraints.maxWidth >= 960
@@ -357,10 +352,10 @@ class _HostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final group = controller.groupById(host.groupId);
     final testRes = controller.testResultFor(host.id);
 
-    // Build single-line metadata chips (never wrap to 2 lines so card height stays uniform)
     final chips = <Widget>[
       if (group != null) _MetaTag(icon: Icons.folder_outlined, label: group.name),
       if (host.authType != HostAuthType.none)
@@ -368,7 +363,12 @@ class _HostCard extends StatelessWidget {
           icon: host.authType == HostAuthType.sshKey
               ? Icons.vpn_key_outlined
               : Icons.lock_outline_rounded,
-          label: host.authType.label,
+          label: switch (host.authType) {
+            HostAuthType.password => t.hostEditorAuthPassword,
+            HostAuthType.sshKey => t.hostEditorAuthKey,
+            HostAuthType.apiToken => t.hostEditorAuthToken,
+            HostAuthType.none => t.hostEditorAuthNone,
+          },
         ),
       for (final tag in host.tags.take(2)) _MetaTag(label: '#$tag'),
     ];
@@ -427,13 +427,13 @@ class _HostCard extends StatelessWidget {
                     if (v == 'edit') onEdit();
                     if (v == 'delete') onDelete();
                   },
-                  itemBuilder: (_) => const <PopupMenuEntry<String>>[
+                  itemBuilder: (_) => <PopupMenuEntry<String>>[
                     PopupMenuItem(
                       value: 'test',
-                      child: Text('Verbindung testen'),
+                      child: Text(t.hostEditorTestConnection),
                     ),
-                    PopupMenuItem(value: 'edit', child: Text('Bearbeiten')),
-                    PopupMenuItem(value: 'delete', child: Text('Löschen')),
+                    PopupMenuItem(value: 'edit', child: Text(t.commonEdit)),
+                    PopupMenuItem(value: 'delete', child: Text(t.commonDelete)),
                   ],
                 ),
               ),
@@ -476,12 +476,12 @@ class _HostCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: onConnect,
                   icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                  label: const Text('Verbinden'),
+                  label: Text(t.commonConnect),
                 ),
               ),
               const SizedBox(width: 8),
               IconButton.outlined(
-                tooltip: 'Erreichbarkeit testen',
+                tooltip: t.hostEditorTestConnection,
                 onPressed: testing ? null : onTest,
                 icon: testing
                     ? const SizedBox(
@@ -521,6 +521,7 @@ class _HostListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     return Container(
       decoration: BoxDecoration(
         color: p.bgCard,
@@ -552,23 +553,23 @@ class _HostListView extends StatelessWidget {
                 children: <Widget>[
                   FilledButton(
                     onPressed: () => onConnect(hosts[i]),
-                    child: const Text('Verbinden'),
+                    child: Text(t.commonConnect),
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    tooltip: 'Testen',
+                    tooltip: t.commonTest,
                     onPressed: testingIds.contains(hosts[i].id)
                         ? null
                         : () => onTest(hosts[i]),
                     icon: const Icon(Icons.network_check_rounded, size: 18),
                   ),
                   IconButton(
-                    tooltip: 'Bearbeiten',
+                    tooltip: t.commonEdit,
                     onPressed: () => onEdit(hosts[i]),
                     icon: const Icon(Icons.edit_outlined, size: 18),
                   ),
                   IconButton(
-                    tooltip: 'Löschen',
+                    tooltip: t.commonDelete,
                     onPressed: () => onDelete(hosts[i]),
                     icon: Icon(
                       Icons.delete_outline_rounded,

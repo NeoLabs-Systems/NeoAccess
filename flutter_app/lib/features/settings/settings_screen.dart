@@ -4,55 +4,52 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
 import '../../core/widgets.dart';
+import '../../l10n/gen/app_localizations.dart';
 
 const double _railBreakpoint = 760;
 const double _railWidth = 268;
 
-enum _SettingsPage { account, security, appearance, system }
+enum _SettingsPage { profile, security, general, system }
 
 enum _SettingsScope { account, app }
 
 extension on _SettingsPage {
   _SettingsScope get scope =>
-      (this == _SettingsPage.account || this == _SettingsPage.security)
+      (this == _SettingsPage.profile || this == _SettingsPage.security)
       ? _SettingsScope.account
       : _SettingsScope.app;
 
   IconData get icon => switch (this) {
-    _SettingsPage.account => Icons.person_outline,
+    _SettingsPage.profile => Icons.person_outline,
     _SettingsPage.security => Icons.shield_outlined,
-    _SettingsPage.appearance => Icons.palette_outlined,
+    _SettingsPage.general => Icons.tune,
     _SettingsPage.system => Icons.dns_outlined,
   };
 
-  String get label => switch (this) {
-    _SettingsPage.account => 'Account',
-    _SettingsPage.security => 'Sicherheit',
-    _SettingsPage.appearance => 'Erscheinungsbild',
-    _SettingsPage.system => 'System',
+  String label(AppL10n t) => switch (this) {
+    _SettingsPage.profile => t.settingsPageProfile,
+    _SettingsPage.security => t.settingsPageSecurity,
+    _SettingsPage.general => t.settingsPageGeneral,
+    _SettingsPage.system => t.settingsPageSystem,
   };
 
-  String get description => switch (this) {
-    _SettingsPage.account =>
-      'Dein angemeldetes Profil und die aktive Sitzung auf diesem Server.',
-    _SettingsPage.security =>
-      'Zwei-Faktor-Authentifizierung (TOTP) zum Schutz deiner Server-Zugänge.',
-    _SettingsPage.appearance =>
-      'Farbschema für die NeoLabs Control Surface (Paper / Deep Olive).',
-    _SettingsPage.system =>
-      'Server-Version, gespeicherte Hosts und Sicherheitsstatus.',
+  String description(AppL10n t) => switch (this) {
+    _SettingsPage.profile => t.settingsPageProfileDescription,
+    _SettingsPage.security => t.settingsPageSecurityDescription,
+    _SettingsPage.general => t.settingsPageGeneralDescription,
+    _SettingsPage.system => t.settingsPageSystemDescription,
   };
 }
 
 extension on _SettingsScope {
-  String get label => switch (this) {
-    _SettingsScope.account => 'Account',
-    _SettingsScope.app => 'App',
+  String label(AppL10n t) => switch (this) {
+    _SettingsScope.account => t.settingsScopeAccount,
+    _SettingsScope.app => t.settingsScopeApp,
   };
 }
 
-/// 1:1 NeoLabs Settings screen built directly on NeoSettingsLayout,
-/// NeoSettingsNav, NeoSettingsGroup and NeoSettingsRow from neolabs_flutter.
+/// 1:1 NeoLabs Settings screen aligned with NeoAgent's structure and wording:
+/// Account (Profile, Sign-in & security) + App (General, System).
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.controller});
 
@@ -72,13 +69,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  List<_SettingsPage> _filteredPages() {
+  List<_SettingsPage> _filteredPages(AppL10n t) {
     final q = _search.text.trim().toLowerCase();
     return _SettingsPage.values
         .where(
           (page) =>
               q.isEmpty ||
-              '${page.label} ${page.description}'.toLowerCase().contains(q),
+              '${page.label(t)} ${page.description(t)}'
+                  .toLowerCase()
+                  .contains(q),
         )
         .toList();
   }
@@ -93,24 +92,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
-    final pages = _filteredPages();
+    final t = AppL10n.of(context);
+    final pages = _filteredPages(t);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < _railBreakpoint;
-        final shown = _selected ?? _SettingsPage.account;
+        final shown = _selected ?? _SettingsPage.profile;
 
         final sections = <NeoSettingsNavSection>[
           for (final scope in _SettingsScope.values)
             NeoSettingsNavSection(
-              label: scope.label,
+              label: scope.label(t),
               items: <NeoSettingsNavItem>[
                 for (final page in pages.where((e) => e.scope == scope))
                   NeoSettingsNavItem(
                     id: page.name,
-                    label: page.label,
+                    label: page.label(t),
                     icon: page.icon,
-                    subtitle: page.description,
+                    subtitle: page.description(t),
                   ),
               ],
             ),
@@ -123,18 +123,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
           showNavigationOnCompact: _selected == null,
           navigation: NeoSettingsNav(
             palette: p,
-            title: 'Einstellungen',
+            title: t.navSettings,
             sections: sections,
             selectedId: compact ? null : shown.name,
             compact: compact,
             searchController: _search,
-            searchHint: 'Einstellungen durchsuchen',
+            searchHint: t.settingsSearchHint,
             onSearchChanged: (_) => setState(() {}),
-            emptyLabel: 'Keine passenden Einstellungen gefunden.',
+            emptyLabel: t.paletteEmpty,
             onSelect: (id) {
               final next = _SettingsPage.values.firstWhere(
                 (e) => e.name == id,
-                orElse: () => _SettingsPage.account,
+                orElse: () => _SettingsPage.profile,
               );
               _open(next);
             },
@@ -166,6 +166,7 @@ class _SettingsPageContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final compact = MediaQuery.sizeOf(context).width < _railBreakpoint;
 
     return ListView(
@@ -187,11 +188,11 @@ class _SettingsPageContent extends StatelessWidget {
                         Icons.arrow_back_ios_new_rounded,
                         size: 16,
                       ),
-                      label: const Text('Einstellungen'),
+                      label: Text(t.navSettings),
                     ),
                   ),
                 Text(
-                  page.scope.label.toUpperCase(),
+                  page.scope.label(t).toUpperCase(),
                   style: TextStyle(
                     fontFamily: kNeoFontMono,
                     package: kNeoFontPackage,
@@ -203,12 +204,12 @@ class _SettingsPageContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  page.label,
+                  page.label(t),
                   style: neoDisplayTitleStyle(p, compact ? 24 : 30),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  page.description,
+                  page.description(t),
                   style: TextStyle(
                     fontSize: 14,
                     color: p.textSecondary,
@@ -217,9 +218,9 @@ class _SettingsPageContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 26),
                 switch (page) {
-                  _SettingsPage.account => _AccountSection(controller: controller),
+                  _SettingsPage.profile => _ProfileSection(controller: controller),
                   _SettingsPage.security => _SecuritySection(controller: controller),
-                  _SettingsPage.appearance => _AppearanceSection(controller: controller),
+                  _SettingsPage.general => _GeneralSection(controller: controller),
                   _SettingsPage.system => _SystemSection(controller: controller),
                 },
                 const SizedBox(height: NeoSpacing.xl),
@@ -232,53 +233,60 @@ class _SettingsPageContent extends StatelessWidget {
   }
 }
 
-class _AccountSection extends StatelessWidget {
-  const _AccountSection({required this.controller});
+class _ProfileSection extends StatelessWidget {
+  const _ProfileSection({required this.controller});
 
   final NeoAccessController controller;
 
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final user = controller.user;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         NeoSettingsGroup(
           palette: p,
-          title: 'Profil',
-          description: 'Informationen zu deinem lokalen NeoAccess-Benutzerkonto.',
+          title: t.settingsPageProfile,
+          description: t.settingsPageProfileDescription,
           children: <Widget>[
             NeoSettingsRow(
               palette: p,
-              label: 'Benutzername',
+              label: t.authUsername,
               description: user?.username ?? '-',
-              tag: user?.isAdmin == true ? 'Admin' : null,
+              tag: user?.isAdmin == true ? t.adminRoleAdmin : null,
             ),
             NeoSettingsRow(
               palette: p,
-              label: 'E-Mail',
+              label: t.authEmail,
               description: (user?.email.isNotEmpty == true)
                   ? user!.email
-                  : 'Keine E-Mail-Adresse hinterlegt',
+                  : '—',
               blurDescription: user?.email.isNotEmpty == true,
+            ),
+            NeoSettingsRow(
+              palette: p,
+              label: t.settingsProfileRole,
+              description: user?.isAdmin == true
+                  ? t.adminRoleAdmin
+                  : t.adminRoleUser,
             ),
           ],
         ),
         NeoSettingsGroup(
           palette: p,
-          title: 'Sitzung',
-          description: 'Beende deine aktuelle Anmeldung auf diesem Gerät.',
+          title: t.authSignOut,
+          description: t.settingsProfileSignOutDesc,
           children: <Widget>[
             NeoSettingsRow(
               palette: p,
-              label: 'Abmelden',
-              description:
-                  'Schließt alle offenen Konsolen-Sessions und löscht das Sitzungs-Cookie.',
+              label: t.authSignOut,
+              description: t.settingsProfileSignOutDesc,
               control: OutlinedButton.icon(
                 onPressed: () => controller.logout(),
                 icon: const Icon(Icons.logout_rounded, size: 16),
-                label: const Text('Abmelden'),
+                label: Text(t.authSignOut),
               ),
             ),
           ],
@@ -301,11 +309,14 @@ class _SecuritySectionState extends State<_SecuritySection> {
   String? _pendingSecret;
   String? _pendingUri;
   final _codeCtrl = TextEditingController();
+  final _qrLinkCtrl = TextEditingController();
   bool _busy = false;
+  bool _qrBusy = false;
 
   @override
   void dispose() {
     _codeCtrl.dispose();
+    _qrLinkCtrl.dispose();
     super.dispose();
   }
 
@@ -327,6 +338,7 @@ class _SecuritySectionState extends State<_SecuritySection> {
   }
 
   Future<void> _confirmEnable() async {
+    final t = AppL10n.of(context);
     setState(() => _busy = true);
     try {
       final updated = await widget.controller.api.enable2FA(_codeCtrl.text.trim());
@@ -337,7 +349,7 @@ class _SecuritySectionState extends State<_SecuritySection> {
           _pendingUri = null;
           _codeCtrl.clear();
         });
-        showNeoToast(context, 'Zwei-Faktor-Authentifizierung aktiviert.');
+        showNeoToast(context, t.settings2faEnabledSuccess);
       }
     } catch (e) {
       if (mounted) showNeoToast(context, e.toString(), isError: true);
@@ -347,27 +359,28 @@ class _SecuritySectionState extends State<_SecuritySection> {
   }
 
   Future<void> _disableDialog() async {
+    final t = AppL10n.of(context);
     final passCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('2FA deaktivieren'),
+        title: Text(t.settings2faDisableButton),
         content: TextField(
           controller: passCtrl,
           obscureText: true,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Passwort zur Bestätigung',
+          decoration: InputDecoration(
+            labelText: t.settings2faDisablePasswordLabel,
           ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Abbrechen'),
+            child: Text(t.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Deaktivieren'),
+            child: Text(t.settings2faDisableButton),
           ),
         ],
       ),
@@ -376,7 +389,7 @@ class _SecuritySectionState extends State<_SecuritySection> {
       try {
         final updated = await widget.controller.api.disable2FA(passCtrl.text);
         widget.controller.setCurrentUser(updated);
-        if (mounted) showNeoToast(context, '2FA deaktiviert.');
+        if (mounted) showNeoToast(context, t.settings2faDisabledSuccess);
       } catch (e) {
         if (mounted) showNeoToast(context, e.toString(), isError: true);
       }
@@ -384,41 +397,61 @@ class _SecuritySectionState extends State<_SecuritySection> {
     passCtrl.dispose();
   }
 
+  Future<void> _approveQr() async {
+    final t = AppL10n.of(context);
+    final link = _qrLinkCtrl.text.trim();
+    if (link.isEmpty) return;
+    setState(() => _qrBusy = true);
+    try {
+      await widget.controller.approveQrLink(link);
+      _qrLinkCtrl.clear();
+      if (mounted) showNeoToast(context, t.qrApproveSuccess);
+    } on FormatException {
+      if (mounted) showNeoToast(context, t.qrApproveInvalid, isError: true);
+    } catch (e) {
+      if (mounted) showNeoToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _qrBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final enabled = widget.controller.user?.totpEnabled == true;
 
-    return NeoSettingsGroup(
-      palette: p,
-      title: 'Zwei-Faktor-Authentifizierung (TOTP)',
-      description:
-          'Nutze eine Authenticator-App (z.B. 1Password, Apple Passwords, Ente Auth) für zusätzlichen Schutz.',
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        NeoSettingsRow(
+        NeoSettingsGroup(
           palette: p,
-          label: 'Authenticator-App',
-          tag: enabled ? 'Aktiv' : 'Inaktiv',
+          title: t.settings2faTitle,
           description: enabled
-              ? 'Bei jeder Anmeldung wird ein 6-stelliger Einmalcode abgefragt.'
-              : 'Richte TOTP ein, um deine Server-Verbindungen mit 2FA abzusichern.',
-          control: enabled
-              ? OutlinedButton(
-                  onPressed: _disableDialog,
-                  child: const Text('Deaktivieren'),
-                )
-              : FilledButton(
-                  onPressed: _busy ? null : _startSetup,
-                  child: const Text('2FA einrichten'),
-                ),
-        ),
-        if (_pendingUri != null && _pendingSecret != null)
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
+              ? t.settings2faEnabledDesc
+              : t.settings2faDisabledDesc,
+          children: <Widget>[
+            NeoSettingsRow(
+              palette: p,
+              label: t.settings2faTitle,
+              tag: enabled ? t.commonEnabled : t.commonDisabled,
+              description: enabled
+                  ? t.settings2faEnabledDesc
+                  : t.settings2faDisabledDesc,
+              control: enabled
+                  ? OutlinedButton(
+                      onPressed: _disableDialog,
+                      child: Text(t.settings2faDisableButton),
+                    )
+                  : FilledButton(
+                      onPressed: _busy ? null : _startSetup,
+                      child: Text(t.settings2faEnableButton),
+                    ),
+            ),
+            if (_pendingUri != null && _pendingSecret != null)
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     NeoAuthQrPlate(
@@ -432,12 +465,7 @@ class _SecuritySectionState extends State<_SecuritySection> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            '1. QR-Code scannen',
-                            style: neoSectionTitleStyle(p),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Scanne den Code mit deiner Authenticator-App oder kopiere den Schlüssel manuell:',
+                            t.settings2faScanHint,
                             style: TextStyle(fontSize: 13, color: p.textSecondary),
                           ),
                           const SizedBox(height: 8),
@@ -446,7 +474,7 @@ class _SecuritySectionState extends State<_SecuritySection> {
                               Clipboard.setData(
                                 ClipboardData(text: _pendingSecret!),
                               );
-                              showNeoToast(context, '2FA-Schlüssel kopiert.');
+                              showNeoToast(context, t.commonCopied);
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -475,12 +503,12 @@ class _SecuritySectionState extends State<_SecuritySection> {
                           Row(
                             children: <Widget>[
                               SizedBox(
-                                width: 170,
+                                width: 190,
                                 child: TextField(
                                   controller: _codeCtrl,
                                   keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: '6-stelliger Code',
+                                  decoration: InputDecoration(
+                                    labelText: t.settings2faCodeLabel,
                                     hintText: '123456',
                                   ),
                                   onSubmitted: (_) => _confirmEnable(),
@@ -489,7 +517,7 @@ class _SecuritySectionState extends State<_SecuritySection> {
                               const SizedBox(width: 10),
                               FilledButton(
                                 onPressed: _busy ? null : _confirmEnable,
-                                child: const Text('Aktivieren'),
+                                child: Text(t.settings2faConfirmEnable),
                               ),
                             ],
                           ),
@@ -498,45 +526,123 @@ class _SecuritySectionState extends State<_SecuritySection> {
                     ),
                   ],
                 ),
-              ],
+              ),
+          ],
+        ),
+        NeoSettingsGroup(
+          palette: p,
+          title: t.qrApproveTitle,
+          description: t.qrApproveDescription,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: _qrLinkCtrl,
+                      decoration: InputDecoration(
+                        labelText: t.qrApproveFieldLabel,
+                        hintText: t.qrApproveFieldHint,
+                      ),
+                      onSubmitted: (_) => _approveQr(),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton(
+                    onPressed: _qrBusy ? null : _approveQr,
+                    child: Text(t.qrApproveButton),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
+        ),
       ],
     );
   }
 }
 
-class _AppearanceSection extends StatelessWidget {
-  const _AppearanceSection({required this.controller});
+class _GeneralSection extends StatelessWidget {
+  const _GeneralSection({required this.controller});
 
   final NeoAccessController controller;
 
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
-    return NeoSettingsGroup(
-      palette: p,
-      title: 'Farbschema',
-      description:
-          'Wähle zwischen hellem Paper-Theme, dunklem Deep-Olive-Theme oder der Systemeinstellung.',
+    final t = AppL10n.of(context);
+    final currentLang = controller.locale?.languageCode ?? 'system';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        NeoSettingsRow(
+        NeoSettingsGroup(
           palette: p,
-          label: 'Theme-Modus',
-          description: 'Gilt sofort für alle Tabs und das Terminal-Interface.',
-          control: ListenableBuilder(
-            listenable: controller.themeController,
-            builder: (context, _) => SegmentedButton<ThemeMode>(
-              segments: const <ButtonSegment<ThemeMode>>[
-                ButtonSegment(value: ThemeMode.system, label: Text('System')),
-                ButtonSegment(value: ThemeMode.light, label: Text('Hell')),
-                ButtonSegment(value: ThemeMode.dark, label: Text('Dunkel')),
-              ],
-              selected: <ThemeMode>{controller.themeController.mode},
-              onSelectionChanged: (s) =>
-                  controller.themeController.setMode(s.first),
+          title: t.settingsAppearance,
+          description: t.settingsAppearanceDesc,
+          children: <Widget>[
+            NeoSettingsRow(
+              palette: p,
+              label: t.settingsAppearance,
+              description: t.settingsAppearanceDesc,
+              control: ListenableBuilder(
+                listenable: controller.themeController,
+                builder: (context, _) => SegmentedButton<ThemeMode>(
+                  segments: <ButtonSegment<ThemeMode>>[
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text(t.settingsThemeSystem),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      label: Text(t.settingsThemeLight),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      label: Text(t.settingsThemeDark),
+                    ),
+                  ],
+                  selected: <ThemeMode>{controller.themeController.mode},
+                  onSelectionChanged: (s) =>
+                      controller.themeController.setMode(s.first),
+                ),
+              ),
             ),
-          ),
+          ],
+        ),
+        NeoSettingsGroup(
+          palette: p,
+          title: t.settingsLanguage,
+          description: t.settingsLanguageDesc,
+          children: <Widget>[
+            NeoSettingsRow(
+              palette: p,
+              label: t.settingsLanguage,
+              description: t.settingsLanguageDesc,
+              control: SegmentedButton<String>(
+                segments: <ButtonSegment<String>>[
+                  ButtonSegment(
+                    value: 'system',
+                    label: Text(t.settingsLanguageSystem),
+                  ),
+                  ButtonSegment(
+                    value: 'en',
+                    label: Text(t.settingsLanguageEnglish),
+                  ),
+                  ButtonSegment(
+                    value: 'de',
+                    label: Text(t.settingsLanguageGerman),
+                  ),
+                ],
+                selected: <String>{currentLang},
+                onSelectionChanged: (s) {
+                  final v = s.first;
+                  controller.setLocale(v == 'system' ? null : Locale(v));
+                },
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -551,27 +657,26 @@ class _SystemSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     return NeoSettingsGroup(
       palette: p,
-      title: 'NeoAccess Server',
-      description: 'Status der laufenden Instanz und gespeicherter Daten.',
+      title: t.settingsSystemServer,
+      description: t.settingsPageSystemDescription,
       children: <Widget>[
         NeoSettingsRow(
           palette: p,
-          label: 'Version',
+          label: t.settingsSystemVersion,
           description: controller.serverVersion,
         ),
         NeoSettingsRow(
           palette: p,
-          label: 'Gespeicherte Ressourcen',
-          description:
-              '${controller.hosts.length} Server · ${controller.groups.length} Gruppen · ${controller.snippets.length} Snippets',
+          label: t.settingsSystemServersCount,
+          description: '${controller.hosts.length}',
         ),
         NeoSettingsRow(
           palette: p,
-          label: 'Verschlüsselung',
-          description:
-              'Alle Zugangsdaten und 2FA-Secrets werden mit AES-256-GCM (neolabs-go/secretbox) verschlüsselt gespeichert.',
+          label: t.settingsSystemOpenSessions,
+          description: '${controller.sessions.length}',
         ),
       ],
     );

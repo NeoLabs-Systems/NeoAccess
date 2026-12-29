@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
+import '../../l10n/gen/app_localizations.dart';
 
 class SnippetsScreen extends StatefulWidget {
   const SnippetsScreen({super.key, required this.controller});
@@ -25,6 +26,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
   }
 
   Future<void> _openEditor([SnippetItem? existing]) async {
+    final t = AppL10n.of(context);
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final descCtrl = TextEditingController(text: existing?.description ?? '');
     final cmdCtrl = TextEditingController(text: existing?.command ?? '');
@@ -49,26 +51,23 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Text(
-                      existing == null
-                          ? 'Neues Snippet'
-                          : 'Snippet bearbeiten',
+                      existing == null ? t.snippetsAdd : t.snippetsEdit,
                       style: neoSectionTitleStyle(p).copyWith(fontSize: 18),
                     ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: nameCtrl,
                       autofocus: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Name',
-                        hintText: 'z.B. Docker Container Status',
+                      decoration: InputDecoration(
+                        labelText: t.snippetsName,
+                        hintText: 'Docker Container Status',
                       ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: descCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Beschreibung (optional)',
-                        hintText: 'Zeigt laufende Container tabellarisch an',
+                      decoration: InputDecoration(
+                        labelText: t.snippetsDescription,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -80,8 +79,8 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                         package: kNeoFontPackage,
                         fontSize: 13,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Befehl / Skript',
+                      decoration: InputDecoration(
+                        labelText: t.snippetsCommand,
                         hintText:
                             'docker ps --format "table {{.Names}}\\t{{.Status}}"',
                       ),
@@ -89,8 +88,8 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: tagsCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Tags (kommagetrennt)',
+                      decoration: InputDecoration(
+                        labelText: t.snippetsTags,
                         hintText: 'docker, linux, debug',
                       ),
                     ),
@@ -109,7 +108,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                           onPressed: saving
                               ? null
                               : () => Navigator.of(ctx).pop(false),
-                          child: const Text('Abbrechen'),
+                          child: Text(t.commonCancel),
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
@@ -120,7 +119,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                                       cmdCtrl.text.trim().isEmpty) {
                                     setLocal(
                                       () => error =
-                                          'Name und Befehl sind erforderlich.',
+                                          t.hostEditorValidationRequired,
                                     );
                                     return;
                                   }
@@ -152,7 +151,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                                     });
                                   }
                                 },
-                          child: const Text('Speichern'),
+                          child: Text(t.commonSave),
                         ),
                       ],
                     ),
@@ -169,18 +168,15 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
     cmdCtrl.dispose();
     tagsCtrl.dispose();
     if (saved == true && mounted) {
-      showNeoToast(context, 'Snippet gespeichert.');
+      showNeoToast(context, t.commonSave);
     }
   }
 
   Future<void> _openQuickExec(SnippetItem snippet) async {
+    final t = AppL10n.of(context);
     final sshHosts = widget.controller.sshHosts;
     if (sshHosts.isEmpty) {
-      showNeoToast(
-        context,
-        'Kein SSH-Server vorhanden. Lege zuerst einen SSH-Host an.',
-        isError: true,
-      );
+      showNeoToast(context, t.snippetsNoSshHosts, isError: true);
       return;
     }
 
@@ -197,13 +193,14 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final q = _searchCtrl.text.trim().toLowerCase();
     final items = widget.controller.snippets.where((s) {
       if (q.isEmpty) return true;
       return s.name.toLowerCase().contains(q) ||
           s.command.toLowerCase().contains(q) ||
           s.description.toLowerCase().contains(q) ||
-          s.tags.any((t) => t.toLowerCase().contains(q));
+          s.tags.any((tag) => tag.toLowerCase().contains(q));
     }).toList();
 
     return Align(
@@ -214,15 +211,14 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
           padding: const EdgeInsets.fromLTRB(28, 28, 28, 40),
           children: <Widget>[
             NeoAccessPageHeader(
-              eyebrow: 'Quick-Actions',
-              title: 'Snippets',
-              subtitle:
-                  'Führe gespeicherte Befehle direkt auf einem Ziel-Server aus – ganz ohne offene Shell.',
+              eyebrow: t.appTitle,
+              title: t.snippetsTitle,
+              subtitle: t.snippetsSubtitle,
               actions: <Widget>[
                 FilledButton.icon(
                   onPressed: () => _openEditor(),
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Snippet hinzufügen'),
+                  label: Text(t.snippetsAdd),
                 ),
               ],
             ),
@@ -236,20 +232,19 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                   color: p.textMuted,
                   size: 19,
                 ),
-                hintText: 'Snippets oder Befehle durchsuchen...',
+                hintText: t.commonSearch,
               ),
             ),
             const SizedBox(height: 20),
             if (items.isEmpty)
               NeoAccessEmptyState(
                 icon: Icons.bolt_rounded,
-                title: 'Noch keine Snippets',
-                description:
-                    'Lege wiederkehrende Befehle wie System-Checks, Docker-Status oder Service-Restarts für 1-Klick-Ausführung ab.',
+                title: t.snippetsEmptyTitle,
+                description: t.snippetsEmptyDescription,
                 action: FilledButton.icon(
                   onPressed: () => _openEditor(),
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Erstes Snippet erstellen'),
+                  label: Text(t.snippetsAdd),
                 ),
               )
             else
@@ -275,13 +270,13 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                                 Clipboard.setData(
                                   ClipboardData(text: sn.command),
                                 );
-                                showNeoToast(context, 'Befehl kopiert.');
+                                showNeoToast(context, t.commonCopied);
                               },
                               onEdit: () => _openEditor(sn),
                               onDelete: () async {
                                 await widget.controller.deleteSnippet(sn.id);
                                 if (context.mounted) {
-                                  showNeoToast(context, 'Snippet gelöscht.');
+                                  showNeoToast(context, t.commonDelete);
                                 }
                               },
                             ),
@@ -316,6 +311,7 @@ class _SnippetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -363,10 +359,10 @@ class _SnippetCard extends StatelessWidget {
                     if (v == 'edit') onEdit();
                     if (v == 'delete') onDelete();
                   },
-                  itemBuilder: (_) => const <PopupMenuEntry<String>>[
-                    PopupMenuItem(value: 'copy', child: Text('Kopieren')),
-                    PopupMenuItem(value: 'edit', child: Text('Bearbeiten')),
-                    PopupMenuItem(value: 'delete', child: Text('Löschen')),
+                  itemBuilder: (_) => <PopupMenuEntry<String>>[
+                    PopupMenuItem(value: 'copy', child: Text(t.commonCopy)),
+                    PopupMenuItem(value: 'edit', child: Text(t.commonEdit)),
+                    PopupMenuItem(value: 'delete', child: Text(t.commonDelete)),
                   ],
                 ),
               ),
@@ -400,12 +396,12 @@ class _SnippetCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: onQuickExec,
                   icon: const Icon(Icons.bolt_rounded, size: 16),
-                  label: const Text('Quick-Ausführen'),
+                  label: Text(t.snippetsRun),
                 ),
               ),
               const SizedBox(width: 8),
               IconButton.outlined(
-                tooltip: 'Befehl kopieren',
+                tooltip: t.commonCopy,
                 onPressed: onCopy,
                 icon: const Icon(Icons.copy_rounded, size: 16),
               ),
@@ -466,6 +462,7 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     return Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 580),
@@ -479,7 +476,7 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      'Quick-Ausführen: ${widget.snippet.name}',
+                      '${t.snippetsRun}: ${widget.snippet.name}',
                       style: neoSectionTitleStyle(p).copyWith(fontSize: 17),
                     ),
                   ),
@@ -510,7 +507,7 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: _selectedHostId,
-                decoration: const InputDecoration(labelText: 'Ziel-Server (SSH)'),
+                decoration: InputDecoration(labelText: t.snippetsSelectHost),
                 items: widget.sshHosts
                     .map(
                       (h) => DropdownMenuItem<String>(
@@ -544,7 +541,7 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
                         borderRadius: BorderRadius.circular(NeoRadius.tag),
                       ),
                       child: Text(
-                        'Exit ${_result!.exitCode}',
+                        t.snippetsExitCode(_result!.exitCode),
                         style: TextStyle(
                           fontFamily: kNeoFontMono,
                           package: kNeoFontPackage,
@@ -584,7 +581,7 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
                           _result!.stderr.trim(),
                         if (_result!.stdout.trim().isEmpty &&
                             _result!.stderr.trim().isEmpty)
-                          '(Keine Ausgabe)',
+                          t.snippetsNoOutput,
                       ].join('\n'),
                       style: TextStyle(
                         fontFamily: kNeoFontMono,
@@ -602,7 +599,7 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
                 children: <Widget>[
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Schließen'),
+                    child: Text(t.commonClose),
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
@@ -614,7 +611,7 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.bolt_rounded, size: 17),
-                    label: Text(_running ? 'Läuft...' : 'Ausführen'),
+                    label: Text(_running ? t.snippetsRunning : t.snippetsRun),
                   ),
                 ],
               ),

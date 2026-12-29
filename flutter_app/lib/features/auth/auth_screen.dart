@@ -3,6 +3,8 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
 import '../../core/widgets.dart';
+import '../../l10n/gen/app_localizations.dart';
+import 'qr_signin_panel.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.controller});
@@ -39,10 +41,15 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _submit() async {
+    final t = AppL10n.of(context);
     final username = _usernameCtrl.text.trim();
     final password = _passwordCtrl.text;
     if (username.isEmpty || password.isEmpty) {
-      setState(() => _error = 'Bitte Benutzername und Passwort eingeben.');
+      setState(() => _error = t.authUsernamePasswordRequired);
+      return;
+    }
+    if (_requiresTotp && _totpCtrl.text.trim().isEmpty) {
+      setState(() => _error = t.authTotpRequired);
       return;
     }
     setState(() {
@@ -78,8 +85,10 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final compact = MediaQuery.sizeOf(context).width < NeoBreakpoints.mobile;
     final needsSetup = widget.controller.needsSetup;
+    final showQr = !needsSetup && !_registerMode && !_requiresTotp;
 
     return NeoAuthPage(
       palette: p,
@@ -96,19 +105,23 @@ class _AuthScreenState extends State<AuthScreen> {
               NeoAuthHeading(
                 palette: p,
                 title: needsSetup
-                    ? 'NeoAccess einrichten'
+                    ? t.authSetupTitle
                     : (_requiresTotp
-                          ? 'Zwei-Faktor-Code'
+                          ? t.authTotpCode
                           : (_registerMode
-                                ? 'Account erstellen'
-                                : 'Bei NeoAccess anmelden')),
+                                ? t.authCreateAccount
+                                : t.authSignInTitle)),
                 subtitle: needsSetup
-                    ? 'Erstelle deinen ersten Admin-Account für deine selbstgehostete Remote-Steuerung.'
-                    : (_requiresTotp
-                          ? 'Gib den 6-stelligen Code aus deiner Authenticator-App ein.'
-                          : 'SSH, VNC, ARD, Proxmox & KVM – sicher auf deinem eigenen Server.'),
+                    ? t.authSetupSubtitle
+                    : (_requiresTotp ? t.authTotpHint : t.appSubtitle),
               ),
               const SizedBox(height: 20),
+              if (showQr) ...<Widget>[
+                QrSignInPanel(controller: widget.controller),
+                const SizedBox(height: 18),
+                NeoOrDivider(palette: p, label: t.commonOr),
+                const SizedBox(height: 18),
+              ],
               if (_error != null) ...<Widget>[
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -127,7 +140,7 @@ class _AuthScreenState extends State<AuthScreen> {
               if (!_requiresTotp) ...<Widget>[
                 NeoLabeledField(
                   palette: p,
-                  label: 'Benutzername',
+                  label: _registerMode ? t.authUsername : t.authUsernameOrEmail,
                   field: TextField(
                     controller: _usernameCtrl,
                     autofocus: true,
@@ -139,7 +152,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 14),
                   NeoLabeledField(
                     palette: p,
-                    label: 'E-Mail (optional)',
+                    label: t.authEmailOptional,
                     field: TextField(
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
@@ -153,22 +166,19 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(height: 14),
                 NeoLabeledField(
                   palette: p,
-                  label: 'Passwort',
+                  label: t.authPassword,
                   field: TextField(
                     controller: _passwordCtrl,
                     obscureText: true,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
-                    decoration: InputDecoration(
-                      hintText:
-                          _registerMode ? 'Mindestens 8 Zeichen' : '••••••••',
-                    ),
+                    decoration: const InputDecoration(hintText: '••••••••'),
                   ),
                 ),
               ] else ...<Widget>[
                 NeoLabeledField(
                   palette: p,
-                  label: 'Authenticator-Code (6 Ziffern)',
+                  label: t.authTotpCode,
                   field: TextField(
                     controller: _totpCtrl,
                     autofocus: true,
@@ -198,12 +208,12 @@ class _AuthScreenState extends State<AuthScreen> {
                       )
                     : Text(
                         needsSetup
-                            ? 'Admin-Account erstellen'
+                            ? t.authCreateAdminAccount
                             : (_requiresTotp
-                                  ? 'Code bestätigen'
+                                  ? t.authSignIn
                                   : (_registerMode
-                                        ? 'Registrieren'
-                                        : 'Anmelden')),
+                                        ? t.authSubmitCreate
+                                        : t.authSubmitSignIn)),
                       ),
               ),
               if (_requiresTotp) ...<Widget>[
@@ -214,7 +224,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     _totpCtrl.clear();
                     _error = null;
                   }),
-                  child: const Text('Zurück zur Anmeldung'),
+                  child: Text(t.commonBack),
                 ),
               ] else if (!needsSetup && widget.controller.allowRegistration) ...<Widget>[
                 const SizedBox(height: 12),
@@ -227,8 +237,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         }),
                   child: Text(
                     _registerMode
-                        ? 'Bereits einen Account? Anmelden'
-                        : 'Neuen Account registrieren',
+                        ? t.authSwitchToSignIn
+                        : t.authSwitchToRegister,
                   ),
                 ),
               ],

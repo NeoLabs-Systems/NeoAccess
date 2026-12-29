@@ -3,13 +3,10 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
 import '../../core/models.dart';
+import '../../l10n/gen/app_localizations.dart';
 
 enum _EditorSection { connection, auth, advanced }
 
-/// Modular, extensible Add/Edit Server dialog split into:
-/// 1. Verbindung (Category -> Protocol, Quick-Input, Hostname/Port, Group, Tags)
-/// 2. Zugang (Inline Password, SSH Private Key + Passphrase, or API Token)
-/// 3. Erweitert (Protocol/Platform-specific config_json options, WoL, Notes)
 class HostEditorDialog extends StatefulWidget {
   const HostEditorDialog({
     super.key,
@@ -27,7 +24,6 @@ class HostEditorDialog extends StatefulWidget {
 class _HostEditorDialogState extends State<HostEditorDialog> {
   _EditorSection _section = _EditorSection.connection;
 
-  // Connection fields
   final _quickCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _hostnameCtrl = TextEditingController();
@@ -38,14 +34,12 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
   HostProtocol _protocol = HostProtocol.ssh;
   String? _groupId;
 
-  // Auth fields
   final _usernameCtrl = TextEditingController();
   final _secretCtrl = TextEditingController();
   final _passphraseCtrl = TextEditingController();
   HostAuthType _authType = HostAuthType.password;
   bool _obscureSecret = true;
 
-  // Advanced extensible config fields
   final _startupCmdCtrl = TextEditingController();
   final _jumpHostCtrl = TextEditingController();
   final _keepaliveCtrl = TextEditingController();
@@ -205,10 +199,11 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
   }
 
   Future<void> _testConnection() async {
+    final t = AppL10n.of(context);
     final host = _hostnameCtrl.text.trim();
     final port = int.tryParse(_portCtrl.text.trim()) ?? _protocol.defaultPort;
     if (host.isEmpty) {
-      setState(() => _error = 'Bitte zuerst Hostname oder IP-Adresse eingeben.');
+      setState(() => _error = t.hostEditorValidationRequired);
       return;
     }
     setState(() {
@@ -231,11 +226,12 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
   }
 
   Future<void> _save() async {
+    final t = AppL10n.of(context);
     final hostname = _hostnameCtrl.text.trim();
     if (hostname.isEmpty) {
       setState(() {
         _section = _EditorSection.connection;
-        _error = 'Hostname oder IP-Adresse ist erforderlich.';
+        _error = t.hostEditorValidationRequired;
       });
       return;
     }
@@ -243,7 +239,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     if (port < 1 || port > 65535) {
       setState(() {
         _section = _EditorSection.connection;
-        _error = 'Port muss zwischen 1 und 65535 liegen.';
+        _error = '1–65535';
       });
       return;
     }
@@ -291,9 +287,17 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     }
   }
 
+  String _authTypeLabel(AppL10n t, HostAuthType type) => switch (type) {
+    HostAuthType.password => t.hostEditorAuthPassword,
+    HostAuthType.sshKey => t.hostEditorAuthKey,
+    HostAuthType.apiToken => t.hostEditorAuthToken,
+    HostAuthType.none => t.hostEditorAuthNone,
+  };
+
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final isEdit = widget.existing != null;
 
     return Dialog(
@@ -303,25 +307,14 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            // Dialog Header
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 22, 16, 14),
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          isEdit ? 'Server bearbeiten' : 'Neuen Server hinzufügen',
-                          style: neoSectionTitleStyle(p).copyWith(fontSize: 18),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Verbindung, Authentifizierung und erweiterte Optionen konfigurieren.',
-                          style: TextStyle(fontSize: 13, color: p.textSecondary),
-                        ),
-                      ],
+                    child: Text(
+                      isEdit ? t.hostEditorEditTitle : t.hostEditorAddTitle,
+                      style: neoSectionTitleStyle(p).copyWith(fontSize: 18),
                     ),
                   ),
                   IconButton(
@@ -331,25 +324,24 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
                 ],
               ),
             ),
-            // Section Tabs
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: SegmentedButton<_EditorSection>(
-                segments: const <ButtonSegment<_EditorSection>>[
+                segments: <ButtonSegment<_EditorSection>>[
                   ButtonSegment(
                     value: _EditorSection.connection,
-                    icon: Icon(Icons.dns_outlined, size: 16),
-                    label: Text('Verbindung'),
+                    icon: const Icon(Icons.dns_outlined, size: 16),
+                    label: Text(t.hostEditorSectionConnection),
                   ),
                   ButtonSegment(
                     value: _EditorSection.auth,
-                    icon: Icon(Icons.lock_outline_rounded, size: 16),
-                    label: Text('Zugang'),
+                    icon: const Icon(Icons.lock_outline_rounded, size: 16),
+                    label: Text(t.hostEditorSectionAuth),
                   ),
                   ButtonSegment(
                     value: _EditorSection.advanced,
-                    icon: Icon(Icons.tune_rounded, size: 16),
-                    label: Text('Erweitert'),
+                    icon: const Icon(Icons.tune_rounded, size: 16),
+                    label: Text(t.hostEditorSectionAdvanced),
                   ),
                 ],
                 selected: <_EditorSection>{_section},
@@ -358,7 +350,6 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
             ),
             const SizedBox(height: 16),
             Divider(height: 1, color: p.border),
-            // Scrollable Section Body
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
@@ -366,11 +357,11 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     if (_section == _EditorSection.connection)
-                      ..._buildConnectionFields(p, isEdit)
+                      ..._buildConnectionFields(p, t, isEdit)
                     else if (_section == _EditorSection.auth)
-                      ..._buildAuthFields(p, isEdit)
+                      ..._buildAuthFields(p, t, isEdit)
                     else
-                      ..._buildAdvancedFields(p),
+                      ..._buildAdvancedFields(p, t),
                     if (_testResult != null) ...<Widget>[
                       const SizedBox(height: 16),
                       Container(
@@ -403,8 +394,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
                             Expanded(
                               child: Text(
                                 _testResult!.reachable
-                                    ? 'TCP erreichbar (${_testResult!.latencyMs} ms)'
-                                    : (_testResult!.error ?? 'Nicht erreichbar'),
+                                    ? t.hostsTestOk(_testResult!.latencyMs)
+                                    : (_testResult!.error ?? t.hostsTestFailed),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: _testResult!.reachable
@@ -429,7 +420,6 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
               ),
             ),
             Divider(height: 1, color: p.border),
-            // Footer Actions
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
               child: Row(
@@ -443,19 +433,19 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.network_check_rounded, size: 17),
-                    label: const Text('Verbindung testen'),
+                    label: Text(t.hostEditorTestConnection),
                   ),
                   const Spacer(),
                   TextButton(
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(false),
-                    child: const Text('Abbrechen'),
+                    child: Text(t.commonCancel),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _saving ? null : _save,
-                    child: Text(isEdit ? 'Speichern' : 'Server anlegen'),
+                    child: Text(isEdit ? t.commonSave : t.commonCreate),
                   ),
                 ],
               ),
@@ -466,7 +456,11 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     );
   }
 
-  List<Widget> _buildConnectionFields(NeoLabsPalette p, bool isEdit) {
+  List<Widget> _buildConnectionFields(
+    NeoLabsPalette p,
+    AppL10n t,
+    bool isEdit,
+  ) {
     final groups = widget.controller.groups;
     final protos = HostProtocol.forCategory(_category);
 
@@ -482,21 +476,20 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
           ),
           decoration: InputDecoration(
             prefixIcon: Icon(Icons.bolt_rounded, color: p.accent, size: 18),
-            labelText: 'Quick-Eingabe (optional)',
-            hintText: 'z.B. root@192.168.1.50:22 oder vnc://mac-studio.local',
+            hintText: 'root@192.168.1.50:22 / vnc://mac-studio.local',
           ),
         ),
         const SizedBox(height: 18),
       ],
-      Text('KATEGORIE', style: neoSectionEyebrowStyle(p)),
+      Text(t.hostEditorCategory.toUpperCase(), style: neoSectionEyebrowStyle(p)),
       const SizedBox(height: 8),
       Row(
         children: <Widget>[
           Expanded(
             child: _CategoryTile(
               icon: Icons.terminal_rounded,
-              title: 'Direktzugriff',
-              subtitle: 'SSH, VNC, Apple Remote Desktop',
+              title: t.hostEditorCategoryRemote,
+              subtitle: 'SSH, VNC, ARD',
               selected: _category == HostCategory.remote,
               onTap: () => _selectCategory(HostCategory.remote),
             ),
@@ -505,7 +498,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
           Expanded(
             child: _CategoryTile(
               icon: Icons.hub_outlined,
-              title: 'Plattform & Hardware',
+              title: t.hostEditorCategoryPlatform,
               subtitle: 'Proxmox VE, JetKVM',
               selected: _category == HostCategory.platform,
               onTap: () => _selectCategory(HostCategory.platform),
@@ -514,10 +507,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
         ],
       ),
       const SizedBox(height: 14),
-      Text(
-        _category == HostCategory.remote ? 'PROTOKOLL' : 'INTEGRATION',
-        style: neoSectionEyebrowStyle(p),
-      ),
+      Text(t.hostEditorProtocol.toUpperCase(), style: neoSectionEyebrowStyle(p)),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
@@ -533,9 +523,9 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       const SizedBox(height: 16),
       TextField(
         controller: _nameCtrl,
-        decoration: const InputDecoration(
-          labelText: 'Anzeigename',
-          hintText: 'z.B. Homelab Debian 01',
+        decoration: InputDecoration(
+          labelText: t.hostEditorName,
+          hintText: 'Homelab Debian 01',
         ),
       ),
       const SizedBox(height: 12),
@@ -550,8 +540,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
                 package: kNeoFontPackage,
                 fontSize: 13.5,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Hostname / IP-Adresse',
+              decoration: InputDecoration(
+                labelText: t.hostEditorHostname,
                 hintText: '192.168.1.50',
               ),
             ),
@@ -566,7 +556,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
                 package: kNeoFontPackage,
                 fontSize: 13.5,
               ),
-              decoration: const InputDecoration(labelText: 'Port'),
+              decoration: InputDecoration(labelText: t.hostEditorPort),
             ),
           ),
         ],
@@ -579,11 +569,11 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
               initialValue: groups.any((g) => g.id == _groupId)
                   ? _groupId
                   : null,
-              decoration: const InputDecoration(labelText: 'Gruppe'),
+              decoration: InputDecoration(labelText: t.hostEditorGroup),
               items: <DropdownMenuItem<String?>>[
-                const DropdownMenuItem<String?>(
+                DropdownMenuItem<String?>(
                   value: null,
-                  child: Text('Ohne Gruppe'),
+                  child: Text(t.hostEditorNoGroup),
                 ),
                 ...groups.map(
                   (g) => DropdownMenuItem<String?>(
@@ -599,8 +589,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
           Expanded(
             child: TextField(
               controller: _tagsCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tags (kommagetrennt)',
+              decoration: InputDecoration(
+                labelText: t.hostEditorTags,
                 hintText: 'prod, linux',
               ),
             ),
@@ -610,21 +600,21 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     ];
   }
 
-  List<Widget> _buildAuthFields(NeoLabsPalette p, bool isEdit) {
+  List<Widget> _buildAuthFields(NeoLabsPalette p, AppL10n t, bool isEdit) {
     final allowed = _allowedAuthTypes();
     final hasExistingSecret = widget.existing?.hasAuthSecret == true;
 
     return <Widget>[
-      Text('AUTHENTIFIZIERUNG', style: neoSectionEyebrowStyle(p)),
+      Text(t.hostEditorAuthMethod.toUpperCase(), style: neoSectionEyebrowStyle(p)),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
         runSpacing: 8,
-        children: allowed.map((t) {
+        children: allowed.map((auth) {
           return ChoiceChip(
-            selected: _authType == t,
-            label: Text(t.label),
-            onSelected: (_) => setState(() => _authType = t),
+            selected: _authType == auth,
+            label: Text(_authTypeLabel(t, auth)),
+            onSelected: (_) => setState(() => _authType = auth),
           );
         }).toList(),
       ),
@@ -633,8 +623,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
         controller: _usernameCtrl,
         decoration: InputDecoration(
           labelText: _protocol == HostProtocol.proxmox
-              ? 'Benutzer / Token-ID'
-              : 'Benutzername',
+              ? t.hostEditorTokenId
+              : t.hostEditorUsername,
           hintText: _protocol == HostProtocol.proxmox
               ? 'root@pam!neoaccess'
               : 'root',
@@ -655,20 +645,14 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
               : null,
           decoration: InputDecoration(
             labelText: switch (_authType) {
-              HostAuthType.password =>
-                isEdit && hasExistingSecret
-                    ? 'Neues Passwort (leer lassen zum Behalten)'
-                    : 'Passwort',
-              HostAuthType.sshKey =>
-                isEdit && hasExistingSecret
-                    ? 'Neuer SSH Private Key (leer lassen zum Behalten)'
-                    : 'SSH Private Key (OpenSSH / PEM)',
-              HostAuthType.apiToken =>
-                isEdit && hasExistingSecret
-                    ? 'Neues API-Token (leer lassen zum Behalten)'
-                    : 'API-Token Secret',
+              HostAuthType.password => t.hostEditorSecretPassword,
+              HostAuthType.sshKey => t.hostEditorSecretKey,
+              HostAuthType.apiToken => t.hostEditorSecretToken,
               HostAuthType.none => '',
             },
+            helperText: isEdit && hasExistingSecret
+                ? t.hostEditorSecretKeepHint
+                : null,
             suffixIcon: _authType != HostAuthType.sshKey
                 ? IconButton(
                     onPressed: () =>
@@ -689,39 +673,18 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
         TextField(
           controller: _passphraseCtrl,
           obscureText: true,
-          decoration: const InputDecoration(
-            labelText: 'Key-Passphrase (optional)',
+          decoration: InputDecoration(
+            labelText: t.hostEditorPassphrase,
           ),
         ),
       ],
-      const SizedBox(height: 14),
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: p.bgTertiary,
-          borderRadius: BorderRadius.circular(NeoRadius.control),
-          border: Border.all(color: p.border),
-        ),
-        child: Row(
-          children: <Widget>[
-            Icon(Icons.verified_user_outlined, size: 17, color: p.accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Zugangsdaten werden auf dem Server mit AES-256-GCM (secretbox) verschlüsselt gespeichert und nie wieder im Klartext an den Browser gesendet.',
-                style: TextStyle(fontSize: 12, color: p.textSecondary, height: 1.4),
-              ),
-            ),
-          ],
-        ),
-      ),
     ];
   }
 
-  List<Widget> _buildAdvancedFields(NeoLabsPalette p) {
+  List<Widget> _buildAdvancedFields(NeoLabsPalette p, AppL10n t) {
     return <Widget>[
       if (_protocol == HostProtocol.ssh) ...<Widget>[
-        Text('SSH-OPTIONEN', style: neoSectionEyebrowStyle(p)),
+        Text('SSH', style: neoSectionEyebrowStyle(p)),
         const SizedBox(height: 10),
         TextField(
           controller: _startupCmdCtrl,
@@ -730,9 +693,9 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
             package: kNeoFontPackage,
             fontSize: 13,
           ),
-          decoration: const InputDecoration(
-            labelText: 'Startbefehl beim Verbinden (optional)',
-            hintText: 'z.B. tmux attach || tmux new',
+          decoration: InputDecoration(
+            labelText: t.hostEditorStartupCmd,
+            hintText: 'tmux attach || tmux new',
           ),
         ),
         const SizedBox(height: 12),
@@ -748,7 +711,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
                   fontSize: 13,
                 ),
                 decoration: const InputDecoration(
-                  labelText: 'Jump-Host / Bastion (optional)',
+                  labelText: 'Jump Host / Bastion',
                   hintText: 'user@bastion.lan:22',
                 ),
               ),
@@ -758,8 +721,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
               child: TextField(
                 controller: _keepaliveCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Keepalive (Sek.)',
+                decoration: InputDecoration(
+                  labelText: t.hostEditorKeepalive,
                 ),
               ),
             ),
@@ -768,19 +731,18 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
         const SizedBox(height: 18),
       ],
       if (_protocol == HostProtocol.vnc || _protocol == HostProtocol.ard) ...<Widget>[
-        Text('REMOTE-DESKTOP-OPTIONEN', style: neoSectionEyebrowStyle(p)),
+        Text('VNC / ARD', style: neoSectionEyebrowStyle(p)),
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Nur-Ansicht-Modus (View Only)'),
-          subtitle: const Text('Tastatur- und Mauseingaben standardmäßig sperren'),
+          title: const Text('View Only'),
           value: _vncViewOnly,
           onChanged: (v) => setState(() => _vncViewOnly = v),
         ),
         const SizedBox(height: 12),
       ],
       if (_protocol == HostProtocol.proxmox) ...<Widget>[
-        Text('PROXMOX VE OPTIONEN', style: neoSectionEyebrowStyle(p)),
+        Text('PROXMOX VE', style: neoSectionEyebrowStyle(p)),
         const SizedBox(height: 10),
         Row(
           children: <Widget>[
@@ -788,7 +750,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
               child: TextField(
                 controller: _proxmoxNodeCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Standard-Node (optional)',
+                  labelText: 'Node',
                   hintText: 'pve',
                 ),
               ),
@@ -808,25 +770,24 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('TLS-Zertifikat prüfen'),
-          subtitle: const Text('Bei selbstsignierten Homelab-Zertifikaten deaktivieren'),
+          title: Text(t.hostEditorTlsVerify),
           value: _tlsVerify,
           onChanged: (v) => setState(() => _tlsVerify = v),
         ),
         const SizedBox(height: 12),
       ],
       if (_protocol == HostProtocol.jetkvm) ...<Widget>[
-        Text('JETKVM OPTIONEN', style: neoSectionEyebrowStyle(p)),
+        Text('JETKVM', style: neoSectionEyebrowStyle(p)),
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('TLS-Zertifikat prüfen'),
+          title: Text(t.hostEditorTlsVerify),
           value: _tlsVerify,
           onChanged: (v) => setState(() => _tlsVerify = v),
         ),
         const SizedBox(height: 12),
       ],
-      Text('ALLGEMEIN', style: neoSectionEyebrowStyle(p)),
+      Text(t.settingsPageGeneral.toUpperCase(), style: neoSectionEyebrowStyle(p)),
       const SizedBox(height: 10),
       TextField(
         controller: _wolMacCtrl,
@@ -836,7 +797,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
           fontSize: 13,
         ),
         decoration: const InputDecoration(
-          labelText: 'Wake-on-LAN MAC-Adresse (optional)',
+          labelText: 'Wake-on-LAN MAC',
           hintText: 'AA:BB:CC:DD:EE:FF',
         ),
       ),
@@ -844,9 +805,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       TextField(
         controller: _notesCtrl,
         maxLines: 3,
-        decoration: const InputDecoration(
-          labelText: 'Notizen (optional)',
-          hintText: 'Standort, Hardware-Infos oder Wartungshinweise',
+        decoration: InputDecoration(
+          labelText: t.hostEditorNotes,
         ),
       ),
     ];

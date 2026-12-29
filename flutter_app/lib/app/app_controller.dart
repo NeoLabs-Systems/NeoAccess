@@ -44,6 +44,7 @@ class NeoAccessController extends ChangeNotifier {
 
   AppTab _activeTab = AppTab.servers;
   bool _focusMode = false;
+  Locale? _locale;
 
   List<HostGroup> _groups = const [];
   List<HostItem> _hosts = const [];
@@ -64,6 +65,7 @@ class NeoAccessController extends ChangeNotifier {
 
   AppTab get activeTab => _activeTab;
   bool get focusMode => _focusMode;
+  Locale? get locale => _locale;
 
   List<HostGroup> get groups => _groups;
   List<HostItem> get hosts => _hosts;
@@ -89,6 +91,13 @@ class NeoAccessController extends ChangeNotifier {
       final savedTheme = prefs.getString('neoaccess_theme_mode');
       await themeController.setMode(parseNeoThemeMode(savedTheme));
 
+      final savedLocale = prefs.getString('neoaccess_locale');
+      if (savedLocale == 'en' || savedLocale == 'de') {
+        _locale = Locale(savedLocale!);
+      } else {
+        _locale = null;
+      }
+
       _serverVersion = await api.fetchVersion();
       final status = await api.fetchAuthStatus();
       _needsSetup = status.needsSetup;
@@ -108,6 +117,18 @@ class NeoAccessController extends ChangeNotifier {
   Future<void> _persistThemeMode(String encoded) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('neoaccess_theme_mode', encoded);
+  }
+
+  Future<void> setLocale(Locale? next) async {
+    if (_locale == next) return;
+    _locale = next;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    if (next == null) {
+      await prefs.remove('neoaccess_locale');
+    } else {
+      await prefs.setString('neoaccess_locale', next.languageCode);
+    }
   }
 
   void setTab(AppTab tab) {
@@ -142,6 +163,28 @@ class NeoAccessController extends ChangeNotifier {
     await refreshWorkspace();
     notifyListeners();
     return false;
+  }
+
+  Future<bool> claimQrLogin(String challengeId, String pollToken) async {
+    try {
+      _user = await api.qrChallengeClaim(challengeId, pollToken);
+      _needsSetup = false;
+      await refreshWorkspace();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> approveQrLink(String rawLink) async {
+    final uri = Uri.tryParse(rawLink.trim());
+    final challenge = uri?.queryParameters['challenge']?.trim() ?? '';
+    final secret = uri?.queryParameters['secret']?.trim() ?? '';
+    if (challenge.isEmpty || secret.isEmpty) {
+      throw const FormatException('Invalid QR sign-in link');
+    }
+    await api.approveQrLogin(challenge, secret);
   }
 
   void setCurrentUser(AccessUser updated) {

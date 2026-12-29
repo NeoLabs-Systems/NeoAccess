@@ -4,10 +4,8 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
+import '../../l10n/gen/app_localizations.dart';
 
-/// Phase 3 Proxmox VE management pane inside the Console workspace:
-/// lists Nodes, QEMU VMs and LXC containers with live CPU/RAM stats and
-/// 1-click Start / Shutdown / Reboot / Stop power actions.
 class ProxmoxPane extends StatefulWidget {
   const ProxmoxPane({
     super.key,
@@ -52,6 +50,7 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
   }
 
   Future<void> _powerAction(ProxmoxResource res, String action) async {
+    final t = AppL10n.of(context);
     setState(() => _busyIds.add(res.id));
     try {
       await widget.controller.api.proxmoxAction(
@@ -63,7 +62,7 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
       );
       await _load();
       if (mounted) {
-        showNeoToast(context, '${res.name}: $action ausgeführt.');
+        showNeoToast(context, t.consoleProxmoxActionSent(action, res.name));
       }
     } catch (e) {
       if (mounted) showNeoToast(context, e.toString(), isError: true);
@@ -83,6 +82,7 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final nodes = _resources.where((r) => r.type == 'node').toList();
     final guests = _resources.where((r) => r.type != 'node').toList();
 
@@ -116,7 +116,7 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
             OutlinedButton.icon(
               onPressed: _loading ? null : _load,
               icon: const Icon(Icons.refresh_rounded, size: 16),
-              label: const Text('Aktualisieren'),
+              label: Text(t.commonRefresh),
             ),
           ],
         ),
@@ -129,19 +129,19 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
         else if (_error != null)
           NeoAccessEmptyState(
             icon: Icons.cloud_off_rounded,
-            title: 'Proxmox VE nicht erreichbar',
+            title: t.commonServerUnreachable,
             description: _error!,
             action: FilledButton.icon(
               onPressed: _load,
               icon: const Icon(Icons.refresh_rounded, size: 16),
-              label: const Text('Erneut versuchen'),
+              label: Text(t.commonRefresh),
             ),
           )
         else ...<Widget>[
           if (nodes.isNotEmpty) ...<Widget>[
             NeoSettingsGroup(
               palette: p,
-              title: 'Cluster-Nodes',
+              title: t.consoleProxmoxResources,
               children: <Widget>[
                 for (final n in nodes)
                   NeoSettingsRow(
@@ -149,20 +149,19 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
                     label: n.name,
                     tag: n.status.toUpperCase(),
                     description:
-                        'CPU ${(n.cpu * 100).toStringAsFixed(1)}% (${n.maxCpu} Kerne) · RAM ${_formatBytes(n.mem)} / ${_formatBytes(n.maxMem)}',
+                        'CPU ${(n.cpu * 100).toStringAsFixed(1)}% (${n.maxCpu} vCPU) · RAM ${_formatBytes(n.mem)} / ${_formatBytes(n.maxMem)}',
                   ),
               ],
             ),
           ],
           NeoSettingsGroup(
             palette: p,
-            title: 'VMs & LXC-Container (${guests.length})',
-            description: 'Direkte Power-Steuerung über die Proxmox VE API.',
+            title: 'VMs & LXC (${guests.length})',
             children: <Widget>[
               if (guests.isEmpty)
                 NeoSettingsRow(
                   palette: p,
-                  label: 'Keine VMs oder Container gefunden',
+                  label: t.consoleProxmoxEmpty,
                 )
               else
                 for (final g in guests)
@@ -188,7 +187,7 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
                                     Icons.play_arrow_rounded,
                                     size: 16,
                                   ),
-                                  label: const Text('Start'),
+                                  label: Text(t.consoleProxmoxStart),
                                 )
                               else ...<Widget>[
                                 OutlinedButton.icon(
@@ -197,7 +196,7 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
                                     Icons.restart_alt_rounded,
                                     size: 16,
                                   ),
-                                  label: const Text('Neustart'),
+                                  label: Text(t.consoleProxmoxReboot),
                                 ),
                                 const SizedBox(width: 8),
                                 OutlinedButton.icon(
@@ -208,7 +207,7 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
                                     color: p.danger,
                                   ),
                                   label: Text(
-                                    'Stop',
+                                    t.consoleProxmoxStop,
                                     style: TextStyle(color: p.danger),
                                   ),
                                 ),

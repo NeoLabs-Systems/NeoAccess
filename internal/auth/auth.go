@@ -12,6 +12,7 @@ import (
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
+	"github.com/NeoLabs-Systems/neolabs-go/qrlogin"
 	"github.com/NeoLabs-Systems/neolabs-go/secretbox"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
 	"github.com/NeoLabs-Systems/neolabs-go/totp"
@@ -30,10 +31,11 @@ type User struct {
 	CreatedAt   string `json:"createdAt"`
 }
 
-// Service manages local accounts, 2FA (TOTP), and session authentication.
+// Service manages local accounts, 2FA (TOTP), QR login, and session authentication.
 type Service struct {
 	db                *dbx.DB
 	box               *secretbox.Box
+	qrStore           *qrlogin.Store
 	allowRegistration bool
 }
 
@@ -42,6 +44,7 @@ func New(db *dbx.DB, box *secretbox.Box, allowRegistration bool) *Service {
 	return &Service{
 		db:                db,
 		box:               box,
+		qrStore:           &qrlogin.Store{DB: db},
 		allowRegistration: allowRegistration,
 	}
 }
@@ -77,7 +80,7 @@ func (s *Service) AllowRegistration(ctx context.Context) bool {
 	return s.allowRegistration
 }
 
-// Register mounts auth & 2FA endpoints on mux.
+// Register mounts auth, 2FA, and QR login endpoints on mux.
 func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/status", s.handleStatus)
 	mux.HandleFunc("POST /api/auth/register", s.handleRegister)
@@ -88,6 +91,14 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/2fa/setup", s.RequireAuth(s.handle2FASetup))
 	mux.HandleFunc("POST /api/auth/2fa/enable", s.RequireAuth(s.handle2FAEnable))
 	mux.HandleFunc("POST /api/auth/2fa/disable", s.RequireAuth(s.handle2FADisable))
+
+	mux.HandleFunc("POST /api/auth/qr-login/challenge", s.handleQRChallenge)
+	mux.HandleFunc("POST /api/auth/qr-login/challenge/{id}/status", s.handleQRStatus)
+	mux.HandleFunc("POST /api/auth/qr-login/challenge/{id}/cancel", s.handleQRCancel)
+	mux.HandleFunc("POST /api/auth/qr-login/challenge/{id}/claim", s.handleQRClaim)
+	mux.HandleFunc("POST /api/account/qr-login/resolve", s.RequireAuth(s.handleQRResolve))
+	mux.HandleFunc("POST /api/account/qr-login/approve", s.RequireAuth(s.handleQRApprove))
+	mux.HandleFunc("POST /api/account/qr-login/decline", s.RequireAuth(s.handleQRDecline))
 }
 
 // RequireAuth ensures a valid session and attaches User to the request context.

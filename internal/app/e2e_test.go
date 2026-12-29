@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -200,6 +201,55 @@ func TestFullEndToEndSSHVNCProxmox2FAAdmin(t *testing.T) {
 	postJSON(t, client, ts.URL+"/api/proxmox/"+pveHostID+"/nodes/pve-01/qemu/101/action", map[string]any{
 		"action": "start",
 	}, http.StatusOK)
+
+	// 7. QR-Code Login E2E (unauthenticated screen creates challenge -> signed-in client approves -> screen claims session)
+	jar2, _ := cookiejar.New(nil)
+	screenClient := &http.Client{Jar: jar2}
+	qrCh := postJSON(t, screenClient, ts.URL+"/api/auth/qr-login/challenge", map[string]any{
+		"requestMetadata": map[string]any{"platform": "web", "appMode": "web"},
+	}, http.StatusOK)
+	challengeID := qrCh["challengeId"].(string)
+	pollToken := qrCh["pollToken"].(string)
+	qrPayload := qrCh["qrPayload"].(string)
+	parsedPayload, err := url.Parse(qrPayload)
+	if err != nil {
+		t.Fatalf("parse qrPayload: %v", err)
+	}
+	qrSecret := parsedPayload.Query().Get("secret")
+	if qrSecret == "" || parsedPayload.Query().Get("challenge") != challengeID {
+		t.Fatalf("unexpected qrPayload: %s", qrPayload)
+	}
+
+	// Signed-in device resolves & approves
+	postJSON(t, client, ts.URL+"/api/account/qr-login/resolve", map[string]any{
+		"challengeId": challengeID,
+		"secret":      qrSecret,
+	}, http.StatusOK)
+	postJSON(t, client, ts.URL+"/api/account/qr-login/approve", map[string]any{
+		"challengeId": challengeID,
+		"secret":      qrSecret,
+	}, http.StatusOK)
+
+	// Screen polls and sees approved
+	qrStat := postJSON(t, screenClient, ts.URL+"/api/auth/qr-login/challenge/"+challengeID+"/status", map[string]any{
+		"token": pollToken,
+	}, http.StatusOK)
+	if qrStat["status"] != "approved" {
+		t.Fatalf("expected qr status approved, got %v", qrStat["status"])
+	}
+
+	// Screen claims session and can now call /api/auth/me
+	qrClaim := postJSON(t, screenClient, ts.URL+"/api/auth/qr-login/challenge/"+challengeID+"/claim", map[string]any{
+		"token": pollToken,
+	}, http.StatusOK)
+	if qrClaim["user"].(map[string]any)["username"] != "admin" {
+		t.Fatalf("expected claimed user admin, got %v", qrClaim["user"])
+	}
+	meResp, err := screenClient.Get(ts.URL + "/api/auth/me")
+	if err != nil || meResp.StatusCode != http.StatusOK {
+		t.Fatalf("claimed session /api/auth/me failed: %v", err)
+	}
+	meResp.Body.Close()
 }
 
 func startDummySSHServer(t *testing.T, wantUser, wantPass string) (string, func()) {

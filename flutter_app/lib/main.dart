@@ -4,6 +4,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import 'app/app_controller.dart';
 import 'app/neoaccess_shell.dart';
 import 'features/auth/auth_screen.dart';
+import 'l10n/gen/app_localizations.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +51,9 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
         return MaterialApp(
           title: 'NeoAccess',
           debugShowCheckedModeBanner: false,
+          locale: _controller.locale,
+          localizationsDelegates: AppL10n.localizationsDelegates,
+          supportedLocales: AppL10n.supportedLocales,
           themeMode: _controller.themeController.mode,
           theme: NeoLabsTheme.build(Brightness.light),
           darkTheme: NeoLabsTheme.build(Brightness.dark),

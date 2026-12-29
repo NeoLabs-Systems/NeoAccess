@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../core/widgets.dart';
+import '../l10n/gen/app_localizations.dart';
 import 'app_controller.dart';
 
 Future<void> showNeoAccessCommandPalette(
@@ -35,13 +36,14 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final q = _ctrl.text.trim().toLowerCase();
 
     final matchingHosts = widget.controller.hosts.where((h) {
       if (q.isEmpty) return true;
       return h.name.toLowerCase().contains(q) ||
           h.hostname.toLowerCase().contains(q) ||
-          h.tags.any((t) => t.toLowerCase().contains(q));
+          h.tags.any((tag) => tag.toLowerCase().contains(q));
     }).take(6).toList();
 
     final matchingSnippets = widget.controller.snippets.where((s) {
@@ -66,8 +68,12 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                 autofocus: true,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  prefixIcon: Icon(Icons.search_rounded, color: p.accent, size: 20),
-                  hintText: 'Server verbinden oder Snippet ausführen...',
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: p.accent,
+                    size: 20,
+                  ),
+                  hintText: t.paletteHint,
                 ),
               ),
             ),
@@ -80,7 +86,10 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                   if (matchingHosts.isNotEmpty) ...<Widget>[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
-                      child: Text('SERVER VERBINDEN', style: neoSectionEyebrowStyle(p)),
+                      child: Text(
+                        t.navServers.toUpperCase(),
+                        style: neoSectionEyebrowStyle(p),
+                      ),
                     ),
                     for (final h in matchingHosts)
                       ListTile(
@@ -88,7 +97,10 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(NeoRadius.control),
                         ),
-                        leading: ProtocolBadge(protocol: h.protocol, compact: true),
+                        leading: ProtocolBadge(
+                          protocol: h.protocol,
+                          compact: true,
+                        ),
                         title: Text(h.name),
                         subtitle: Text(
                           h.addressDisplay,
@@ -107,7 +119,10 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                   if (matchingSnippets.isNotEmpty) ...<Widget>[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 12, 8, 6),
-                      child: Text('SNIPPETS', style: neoSectionEyebrowStyle(p)),
+                      child: Text(
+                        t.navSnippets.toUpperCase(),
+                        style: neoSectionEyebrowStyle(p),
+                      ),
                     ),
                     for (final s in matchingSnippets)
                       ListTile(
@@ -115,7 +130,11 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(NeoRadius.control),
                         ),
-                        leading: Icon(Icons.code_rounded, size: 18, color: p.accent),
+                        leading: Icon(
+                          Icons.code_rounded,
+                          size: 18,
+                          color: p.accent,
+                        ),
                         title: Text(s.name),
                         subtitle: Text(
                           s.command,
@@ -137,7 +156,7 @@ class _CommandPaletteDialogState extends State<_CommandPaletteDialog> {
                     Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        'Keine Treffer für „${_ctrl.text.trim()}“.',
+                        t.paletteEmpty,
                         textAlign: TextAlign.center,
                         style: TextStyle(color: p.textMuted),
                       ),

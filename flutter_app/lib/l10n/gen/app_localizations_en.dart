@@ -1,0 +1,698 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppL10nEn extends AppL10n {
+  AppL10nEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'NeoAccess';
+
+  @override
+  String get appSubtitle =>
+      'Self-hosted workspace for SSH, VNC/ARD, Proxmox and IP-KVM.';
+
+  @override
+  String get navServers => 'Servers';
+
+  @override
+  String get navConsole => 'Console';
+
+  @override
+  String get navSnippets => 'Snippets';
+
+  @override
+  String get navAdmin => 'Admin';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get navQuickSearch => 'Search';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonSave => 'Save';
+
+  @override
+  String get commonCreate => 'Create';
+
+  @override
+  String get commonDelete => 'Delete';
+
+  @override
+  String get commonEdit => 'Edit';
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get commonRefresh => 'Refresh';
+
+  @override
+  String get commonConnect => 'Connect';
+
+  @override
+  String get commonDisconnect => 'Disconnect';
+
+  @override
+  String get commonTest => 'Test';
+
+  @override
+  String get commonCopy => 'Copy';
+
+  @override
+  String get commonCopied => 'Copied';
+
+  @override
+  String get commonAdd => 'Add';
+
+  @override
+  String get commonSearch => 'Search';
+
+  @override
+  String get commonAll => 'All';
+
+  @override
+  String get commonYes => 'Yes';
+
+  @override
+  String get commonNo => 'No';
+
+  @override
+  String get commonActive => 'Active';
+
+  @override
+  String get commonDisabled => 'Disabled';
+
+  @override
+  String get commonEnabled => 'Enabled';
+
+  @override
+  String get commonUnknown => 'Unknown';
+
+  @override
+  String get commonLoading => 'Loading…';
+
+  @override
+  String get commonBack => 'Back';
+
+  @override
+  String get commonOr => 'or';
+
+  @override
+  String get commonServerUnreachable => 'Server unreachable';
+
+  @override
+  String get authSignIn => 'Sign in';
+
+  @override
+  String get authCreateAccount => 'Create account';
+
+  @override
+  String get authCreateAdminAccount => 'Create admin account';
+
+  @override
+  String get authSignInTitle => 'Sign in to NeoAccess';
+
+  @override
+  String get authSetupTitle => 'Set up NeoAccess';
+
+  @override
+  String get authSetupSubtitle =>
+      'Create the first administrator account for this instance.';
+
+  @override
+  String get authUsername => 'Username';
+
+  @override
+  String get authUsernameOrEmail => 'Username or email';
+
+  @override
+  String get authEmail => 'Email';
+
+  @override
+  String get authEmailOptional => 'Email (optional)';
+
+  @override
+  String get authPassword => 'Password';
+
+  @override
+  String get authTotpCode => 'Two-factor code';
+
+  @override
+  String get authTotpHint =>
+      'Enter the 6-digit code from your authenticator app.';
+
+  @override
+  String get authSubmitSignIn => 'Sign in';
+
+  @override
+  String get authSubmitCreate => 'Create account';
+
+  @override
+  String get authSwitchToRegister => 'Create a new account';
+
+  @override
+  String get authSwitchToSignIn => 'Already have an account? Sign in';
+
+  @override
+  String get authSignOut => 'Sign out';
+
+  @override
+  String get authUsernamePasswordRequired =>
+      'Please enter your username and password.';
+
+  @override
+  String get authTotpRequired =>
+      'Please enter your 6-digit authenticator code.';
+
+  @override
+  String get qrSignIn => 'Sign in with QR code';
+
+  @override
+  String get qrSignInHint =>
+      'Scan with a signed-in device to approve this browser.';
+
+  @override
+  String qrRefreshesIn(String seconds) {
+    return 'Refreshes in ${seconds}s';
+  }
+
+  @override
+  String get qrWaitingForCode => 'Waiting for code…';
+
+  @override
+  String get qrSignInNewCode => 'New code';
+
+  @override
+  String get qrShowCode => 'Show QR code';
+
+  @override
+  String get qrSignInDeclined => 'QR sign-in request was declined.';
+
+  @override
+  String qrSignInScanned(String device) {
+    return 'Waiting for approval on $device…';
+  }
+
+  @override
+  String get qrApproveTitle => 'Approve QR sign-in';
+
+  @override
+  String get qrApproveDescription =>
+      'Paste a NeoAccess QR sign-in link from another screen to approve it with your signed-in account.';
+
+  @override
+  String get qrApproveFieldLabel => 'QR sign-in link';
+
+  @override
+  String get qrApproveFieldHint =>
+      'http://…/app/?qr_login=1&challenge=…&secret=…';
+
+  @override
+  String get qrApproveButton => 'Approve sign-in';
+
+  @override
+  String get qrApproveSuccess => 'Sign-in approved.';
+
+  @override
+  String get qrApproveInvalid => 'Invalid QR sign-in link.';
+
+  @override
+  String get hostsTitle => 'Servers';
+
+  @override
+  String get hostsSubtitle =>
+      'SSH, VNC/ARD, Proxmox VE and IP-KVM targets in one place.';
+
+  @override
+  String get hostsAddServer => 'Add server';
+
+  @override
+  String get hostsNewGroup => 'New group';
+
+  @override
+  String get hostsGroupName => 'Group name';
+
+  @override
+  String get hostsFilterAll => 'All';
+
+  @override
+  String get hostsFilterRemote => 'Remote';
+
+  @override
+  String get hostsFilterPlatforms => 'Platforms';
+
+  @override
+  String get hostsEmptyTitle => 'No servers yet';
+
+  @override
+  String get hostsEmptyDescription =>
+      'Add your first SSH host, VNC desktop, Proxmox cluster or IP-KVM.';
+
+  @override
+  String get hostsNoMatches => 'No servers match your filter.';
+
+  @override
+  String get hostsDeleteConfirmTitle => 'Delete server?';
+
+  @override
+  String hostsDeleteConfirmBody(String name) {
+    return 'Remove \"$name\" from your inventory? Saved credentials for this host will also be deleted.';
+  }
+
+  @override
+  String hostsTestOk(int latency) {
+    return 'Reachable ($latency ms)';
+  }
+
+  @override
+  String get hostsTestFailed => 'Unreachable';
+
+  @override
+  String get hostsAuthSaved => 'Saved';
+
+  @override
+  String get hostsAuthNone => 'Prompt';
+
+  @override
+  String get hostEditorAddTitle => 'Add server';
+
+  @override
+  String get hostEditorEditTitle => 'Edit server';
+
+  @override
+  String get hostEditorSectionConnection => 'Connection';
+
+  @override
+  String get hostEditorSectionAuth => 'Authentication';
+
+  @override
+  String get hostEditorSectionAdvanced => 'Advanced';
+
+  @override
+  String get hostEditorCategory => 'Category';
+
+  @override
+  String get hostEditorCategoryRemote => 'Remote access';
+
+  @override
+  String get hostEditorCategoryPlatform => 'Platform / Hypervisor';
+
+  @override
+  String get hostEditorProtocol => 'Protocol';
+
+  @override
+  String get hostEditorName => 'Display name';
+
+  @override
+  String get hostEditorHostname => 'Hostname or IP';
+
+  @override
+  String get hostEditorPort => 'Port';
+
+  @override
+  String get hostEditorGroup => 'Group';
+
+  @override
+  String get hostEditorNoGroup => 'No group';
+
+  @override
+  String get hostEditorAuthMethod => 'Auth method';
+
+  @override
+  String get hostEditorAuthPassword => 'Password';
+
+  @override
+  String get hostEditorAuthKey => 'SSH private key';
+
+  @override
+  String get hostEditorAuthToken => 'API token';
+
+  @override
+  String get hostEditorAuthNone => 'None / Interactive';
+
+  @override
+  String get hostEditorUsername => 'Username';
+
+  @override
+  String get hostEditorTokenId => 'Token ID (e.g. root@pam!neoaccess)';
+
+  @override
+  String get hostEditorSecretPassword => 'Password';
+
+  @override
+  String get hostEditorSecretKey => 'Private key (PEM / OpenSSH)';
+
+  @override
+  String get hostEditorSecretToken => 'API token secret';
+
+  @override
+  String get hostEditorSecretKeepHint => 'Leave blank to keep saved secret';
+
+  @override
+  String get hostEditorPassphrase => 'Key passphrase (optional)';
+
+  @override
+  String get hostEditorTags => 'Tags (comma-separated)';
+
+  @override
+  String get hostEditorNotes => 'Notes';
+
+  @override
+  String get hostEditorScheme => 'Scheme';
+
+  @override
+  String get hostEditorTlsVerify => 'Verify TLS certificate';
+
+  @override
+  String get hostEditorKeepalive => 'Keepalive interval (seconds)';
+
+  @override
+  String get hostEditorTimeout => 'Connect timeout (seconds)';
+
+  @override
+  String get hostEditorStartupCmd => 'Startup command (optional)';
+
+  @override
+  String get hostEditorTestConnection => 'Test connection';
+
+  @override
+  String get hostEditorValidationRequired => 'Name and hostname are required.';
+
+  @override
+  String get consoleTitle => 'Console';
+
+  @override
+  String get consoleEmptyTitle => 'No active sessions';
+
+  @override
+  String get consoleEmptyDescription =>
+      'Pick a server to open an interactive SSH terminal, VNC/ARD desktop or Proxmox view.';
+
+  @override
+  String get consoleFocusMode => 'Focus mode';
+
+  @override
+  String get consoleExitFocusMode => 'Exit focus';
+
+  @override
+  String get consoleQuickOpen => 'Open server';
+
+  @override
+  String get consoleRunSnippet => 'Run snippet';
+
+  @override
+  String get consoleProxmoxResources => 'Cluster resources';
+
+  @override
+  String get consoleProxmoxLoading => 'Loading Proxmox resources…';
+
+  @override
+  String get consoleProxmoxEmpty => 'No nodes, VMs or containers found.';
+
+  @override
+  String get consoleProxmoxStart => 'Start';
+
+  @override
+  String get consoleProxmoxShutdown => 'Shutdown';
+
+  @override
+  String get consoleProxmoxReboot => 'Reboot';
+
+  @override
+  String get consoleProxmoxStop => 'Stop';
+
+  @override
+  String consoleProxmoxActionSent(String action, String target) {
+    return 'Action \"$action\" sent to $target.';
+  }
+
+  @override
+  String get consoleJetKvmHint =>
+      'Open JetKVM web interface in a new tab or configure an external URL.';
+
+  @override
+  String get consoleOpenExternal => 'Open web UI';
+
+  @override
+  String get snippetsTitle => 'Snippets';
+
+  @override
+  String get snippetsSubtitle =>
+      'Reusable commands for instant execution on any SSH host.';
+
+  @override
+  String get snippetsAdd => 'New snippet';
+
+  @override
+  String get snippetsEdit => 'Edit snippet';
+
+  @override
+  String get snippetsEmptyTitle => 'No snippets yet';
+
+  @override
+  String get snippetsEmptyDescription =>
+      'Save frequently used shell commands to run them with one click.';
+
+  @override
+  String get snippetsRun => 'Run';
+
+  @override
+  String get snippetsSendToConsole => 'Send to console';
+
+  @override
+  String get snippetsSelectHost => 'Run on server';
+
+  @override
+  String get snippetsNoSshHosts => 'Add an SSH server first to run snippets.';
+
+  @override
+  String get snippetsName => 'Name';
+
+  @override
+  String get snippetsDescription => 'Description';
+
+  @override
+  String get snippetsCommand => 'Command';
+
+  @override
+  String get snippetsTags => 'Tags (comma-separated)';
+
+  @override
+  String get snippetsRunning => 'Running…';
+
+  @override
+  String snippetsExitCode(int code) {
+    return 'Exit $code';
+  }
+
+  @override
+  String get snippetsNoOutput => '(no output)';
+
+  @override
+  String get adminTitle => 'Administration';
+
+  @override
+  String get adminSubtitle =>
+      'Instance overview, user accounts, registration and audit log.';
+
+  @override
+  String get adminNavOverview => 'Overview';
+
+  @override
+  String get adminNavUsers => 'Users';
+
+  @override
+  String get adminNavAudit => 'Audit log';
+
+  @override
+  String get adminNavSettings => 'Instance';
+
+  @override
+  String get adminMetricUsers => 'Users';
+
+  @override
+  String get adminMetricServers => 'Servers';
+
+  @override
+  String get adminMetricActiveSessions => 'Active sessions';
+
+  @override
+  String get adminMetricVersion => 'Version';
+
+  @override
+  String get adminAddUser => 'Add user';
+
+  @override
+  String get adminRoleAdmin => 'Admin';
+
+  @override
+  String get adminRoleUser => 'Member';
+
+  @override
+  String get adminToggleAdmin => 'Admin privileges';
+
+  @override
+  String get adminToggleDisable => 'Disable account';
+
+  @override
+  String get adminToggleEnable => 'Enable account';
+
+  @override
+  String get adminDeleteUser => 'Delete user';
+
+  @override
+  String get adminAllowRegistration => 'Allow self-registration';
+
+  @override
+  String get adminAllowRegistrationDesc =>
+      'Let new users create accounts on the sign-in screen.';
+
+  @override
+  String get adminAuditEmpty => 'No audit entries recorded yet.';
+
+  @override
+  String get adminMakeAdmin => 'Grant admin';
+
+  @override
+  String get settingsScopeAccount => 'Account';
+
+  @override
+  String get settingsScopeApp => 'App';
+
+  @override
+  String get settingsSearchHint => 'Search all settings';
+
+  @override
+  String get settingsPageProfile => 'Profile';
+
+  @override
+  String get settingsPageProfileDescription =>
+      'Your username, email, role and signing out.';
+
+  @override
+  String get settingsPageSecurity => 'Sign-in & security';
+
+  @override
+  String get settingsPageSecurityDescription =>
+      'Two-factor authentication and QR sign-in approval.';
+
+  @override
+  String get settingsPageGeneral => 'General';
+
+  @override
+  String get settingsPageGeneralDescription =>
+      'Appearance and language for this browser.';
+
+  @override
+  String get settingsPageSystem => 'System';
+
+  @override
+  String get settingsPageSystemDescription =>
+      'Server version, active workspace stats and connection details.';
+
+  @override
+  String get settingsProfileRole => 'Role';
+
+  @override
+  String get settingsProfileCreated => 'Member since';
+
+  @override
+  String get settingsProfileSignOutDesc =>
+      'End your current session in this browser.';
+
+  @override
+  String get settings2faTitle => 'Two-factor authentication (TOTP)';
+
+  @override
+  String get settings2faEnabledDesc =>
+      'Your account is protected with an authenticator app.';
+
+  @override
+  String get settings2faDisabledDesc =>
+      'Add a second step with an authenticator app like 1Password, Authy or Google Authenticator.';
+
+  @override
+  String get settings2faEnableButton => 'Set up 2FA';
+
+  @override
+  String get settings2faDisableButton => 'Disable 2FA';
+
+  @override
+  String get settings2faScanHint =>
+      'Scan this QR code with your authenticator app or enter the secret manually:';
+
+  @override
+  String get settings2faCodeLabel => '6-digit verification code';
+
+  @override
+  String get settings2faConfirmEnable => 'Verify & enable';
+
+  @override
+  String get settings2faDisablePasswordLabel => 'Confirm your password';
+
+  @override
+  String get settings2faEnabledSuccess => 'Two-factor authentication enabled.';
+
+  @override
+  String get settings2faDisabledSuccess =>
+      'Two-factor authentication disabled.';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsAppearanceDesc =>
+      'Choose how NeoAccess looks on this device.';
+
+  @override
+  String get settingsThemeSystem => 'System';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
+  String get settingsLanguage => 'Language';
+
+  @override
+  String get settingsLanguageDesc =>
+      'Choose the display language for NeoAccess.';
+
+  @override
+  String get settingsLanguageSystem => 'System default';
+
+  @override
+  String get settingsLanguageEnglish => 'English';
+
+  @override
+  String get settingsLanguageGerman => 'Deutsch';
+
+  @override
+  String get settingsSystemServer => 'Server';
+
+  @override
+  String get settingsSystemVersion => 'Version';
+
+  @override
+  String get settingsSystemServersCount => 'Saved servers';
+
+  @override
+  String get settingsSystemOpenSessions => 'Open sessions';
+
+  @override
+  String get paletteHint => 'Jump to a server, snippet or page…';
+
+  @override
+  String get paletteEmpty => 'No matching results.';
+}

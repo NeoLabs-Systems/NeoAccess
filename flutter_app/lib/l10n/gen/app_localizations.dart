@@ -1,0 +1,1428 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_de.dart';
+import 'app_localizations_en.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppL10n
+/// returned by `AppL10n.of(context)`.
+///
+/// Applications need to include `AppL10n.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'gen/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppL10n.localizationsDelegates,
+///   supportedLocales: AppL10n.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppL10n.supportedLocales
+/// property.
+abstract class AppL10n {
+  AppL10n(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppL10n of(BuildContext context) {
+    return Localizations.of<AppL10n>(context, AppL10n)!;
+  }
+
+  static const LocalizationsDelegate<AppL10n> delegate = _AppL10nDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('de'),
+    Locale('en'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoAccess'**
+  String get appTitle;
+
+  /// No description provided for @appSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Self-hosted workspace for SSH, VNC/ARD, Proxmox and IP-KVM.'**
+  String get appSubtitle;
+
+  /// No description provided for @navServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Servers'**
+  String get navServers;
+
+  /// No description provided for @navConsole.
+  ///
+  /// In en, this message translates to:
+  /// **'Console'**
+  String get navConsole;
+
+  /// No description provided for @navSnippets.
+  ///
+  /// In en, this message translates to:
+  /// **'Snippets'**
+  String get navSnippets;
+
+  /// No description provided for @navAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get navAdmin;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// No description provided for @navQuickSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get navQuickSearch;
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
+  /// No description provided for @commonSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get commonSave;
+
+  /// No description provided for @commonCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get commonCreate;
+
+  /// No description provided for @commonDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get commonDelete;
+
+  /// No description provided for @commonEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get commonEdit;
+
+  /// No description provided for @commonClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get commonClose;
+
+  /// No description provided for @commonRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get commonRefresh;
+
+  /// No description provided for @commonConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get commonConnect;
+
+  /// No description provided for @commonDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get commonDisconnect;
+
+  /// No description provided for @commonTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get commonTest;
+
+  /// No description provided for @commonCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get commonCopy;
+
+  /// No description provided for @commonCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get commonCopied;
+
+  /// No description provided for @commonAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get commonAdd;
+
+  /// No description provided for @commonSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get commonSearch;
+
+  /// No description provided for @commonAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get commonAll;
+
+  /// No description provided for @commonYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get commonYes;
+
+  /// No description provided for @commonNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get commonNo;
+
+  /// No description provided for @commonActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get commonActive;
+
+  /// No description provided for @commonDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get commonDisabled;
+
+  /// No description provided for @commonEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get commonEnabled;
+
+  /// No description provided for @commonUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get commonUnknown;
+
+  /// No description provided for @commonLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get commonLoading;
+
+  /// No description provided for @commonBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get commonBack;
+
+  /// No description provided for @commonOr.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get commonOr;
+
+  /// No description provided for @commonServerUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Server unreachable'**
+  String get commonServerUnreachable;
+
+  /// No description provided for @authSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get authSignIn;
+
+  /// No description provided for @authCreateAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get authCreateAccount;
+
+  /// No description provided for @authCreateAdminAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Create admin account'**
+  String get authCreateAdminAccount;
+
+  /// No description provided for @authSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to NeoAccess'**
+  String get authSignInTitle;
+
+  /// No description provided for @authSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up NeoAccess'**
+  String get authSetupTitle;
+
+  /// No description provided for @authSetupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create the first administrator account for this instance.'**
+  String get authSetupSubtitle;
+
+  /// No description provided for @authUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get authUsername;
+
+  /// No description provided for @authUsernameOrEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Username or email'**
+  String get authUsernameOrEmail;
+
+  /// No description provided for @authEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get authEmail;
+
+  /// No description provided for @authEmailOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Email (optional)'**
+  String get authEmailOptional;
+
+  /// No description provided for @authPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get authPassword;
+
+  /// No description provided for @authTotpCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-factor code'**
+  String get authTotpCode;
+
+  /// No description provided for @authTotpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code from your authenticator app.'**
+  String get authTotpHint;
+
+  /// No description provided for @authSubmitSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get authSubmitSignIn;
+
+  /// No description provided for @authSubmitCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get authSubmitCreate;
+
+  /// No description provided for @authSwitchToRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new account'**
+  String get authSwitchToRegister;
+
+  /// No description provided for @authSwitchToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account? Sign in'**
+  String get authSwitchToSignIn;
+
+  /// No description provided for @authSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get authSignOut;
+
+  /// No description provided for @authUsernamePasswordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your username and password.'**
+  String get authUsernamePasswordRequired;
+
+  /// No description provided for @authTotpRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your 6-digit authenticator code.'**
+  String get authTotpRequired;
+
+  /// No description provided for @qrSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with QR code'**
+  String get qrSignIn;
+
+  /// No description provided for @qrSignInHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with a signed-in device to approve this browser.'**
+  String get qrSignInHint;
+
+  /// No description provided for @qrRefreshesIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshes in {seconds}s'**
+  String qrRefreshesIn(String seconds);
+
+  /// No description provided for @qrWaitingForCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for code…'**
+  String get qrWaitingForCode;
+
+  /// No description provided for @qrSignInNewCode.
+  ///
+  /// In en, this message translates to:
+  /// **'New code'**
+  String get qrSignInNewCode;
+
+  /// No description provided for @qrShowCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show QR code'**
+  String get qrShowCode;
+
+  /// No description provided for @qrSignInDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'QR sign-in request was declined.'**
+  String get qrSignInDeclined;
+
+  /// No description provided for @qrSignInScanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval on {device}…'**
+  String qrSignInScanned(String device);
+
+  /// No description provided for @qrApproveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve QR sign-in'**
+  String get qrApproveTitle;
+
+  /// No description provided for @qrApproveDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a NeoAccess QR sign-in link from another screen to approve it with your signed-in account.'**
+  String get qrApproveDescription;
+
+  /// No description provided for @qrApproveFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'QR sign-in link'**
+  String get qrApproveFieldLabel;
+
+  /// No description provided for @qrApproveFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'http://…/app/?qr_login=1&challenge=…&secret=…'**
+  String get qrApproveFieldHint;
+
+  /// No description provided for @qrApproveButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve sign-in'**
+  String get qrApproveButton;
+
+  /// No description provided for @qrApproveSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in approved.'**
+  String get qrApproveSuccess;
+
+  /// No description provided for @qrApproveInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid QR sign-in link.'**
+  String get qrApproveInvalid;
+
+  /// No description provided for @hostsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Servers'**
+  String get hostsTitle;
+
+  /// No description provided for @hostsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH, VNC/ARD, Proxmox VE and IP-KVM targets in one place.'**
+  String get hostsSubtitle;
+
+  /// No description provided for @hostsAddServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Add server'**
+  String get hostsAddServer;
+
+  /// No description provided for @hostsNewGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get hostsNewGroup;
+
+  /// No description provided for @hostsGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get hostsGroupName;
+
+  /// No description provided for @hostsFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get hostsFilterAll;
+
+  /// No description provided for @hostsFilterRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote'**
+  String get hostsFilterRemote;
+
+  /// No description provided for @hostsFilterPlatforms.
+  ///
+  /// In en, this message translates to:
+  /// **'Platforms'**
+  String get hostsFilterPlatforms;
+
+  /// No description provided for @hostsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No servers yet'**
+  String get hostsEmptyTitle;
+
+  /// No description provided for @hostsEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your first SSH host, VNC desktop, Proxmox cluster or IP-KVM.'**
+  String get hostsEmptyDescription;
+
+  /// No description provided for @hostsNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No servers match your filter.'**
+  String get hostsNoMatches;
+
+  /// No description provided for @hostsDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete server?'**
+  String get hostsDeleteConfirmTitle;
+
+  /// No description provided for @hostsDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove \"{name}\" from your inventory? Saved credentials for this host will also be deleted.'**
+  String hostsDeleteConfirmBody(String name);
+
+  /// No description provided for @hostsTestOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Reachable ({latency} ms)'**
+  String hostsTestOk(int latency);
+
+  /// No description provided for @hostsTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreachable'**
+  String get hostsTestFailed;
+
+  /// No description provided for @hostsAuthSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get hostsAuthSaved;
+
+  /// No description provided for @hostsAuthNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt'**
+  String get hostsAuthNone;
+
+  /// No description provided for @hostEditorAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add server'**
+  String get hostEditorAddTitle;
+
+  /// No description provided for @hostEditorEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit server'**
+  String get hostEditorEditTitle;
+
+  /// No description provided for @hostEditorSectionConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get hostEditorSectionConnection;
+
+  /// No description provided for @hostEditorSectionAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication'**
+  String get hostEditorSectionAuth;
+
+  /// No description provided for @hostEditorSectionAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get hostEditorSectionAdvanced;
+
+  /// No description provided for @hostEditorCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get hostEditorCategory;
+
+  /// No description provided for @hostEditorCategoryRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote access'**
+  String get hostEditorCategoryRemote;
+
+  /// No description provided for @hostEditorCategoryPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform / Hypervisor'**
+  String get hostEditorCategoryPlatform;
+
+  /// No description provided for @hostEditorProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get hostEditorProtocol;
+
+  /// No description provided for @hostEditorName.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get hostEditorName;
+
+  /// No description provided for @hostEditorHostname.
+  ///
+  /// In en, this message translates to:
+  /// **'Hostname or IP'**
+  String get hostEditorHostname;
+
+  /// No description provided for @hostEditorPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get hostEditorPort;
+
+  /// No description provided for @hostEditorGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get hostEditorGroup;
+
+  /// No description provided for @hostEditorNoGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'No group'**
+  String get hostEditorNoGroup;
+
+  /// No description provided for @hostEditorAuthMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Auth method'**
+  String get hostEditorAuthMethod;
+
+  /// No description provided for @hostEditorAuthPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get hostEditorAuthPassword;
+
+  /// No description provided for @hostEditorAuthKey.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH private key'**
+  String get hostEditorAuthKey;
+
+  /// No description provided for @hostEditorAuthToken.
+  ///
+  /// In en, this message translates to:
+  /// **'API token'**
+  String get hostEditorAuthToken;
+
+  /// No description provided for @hostEditorAuthNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None / Interactive'**
+  String get hostEditorAuthNone;
+
+  /// No description provided for @hostEditorUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get hostEditorUsername;
+
+  /// No description provided for @hostEditorTokenId.
+  ///
+  /// In en, this message translates to:
+  /// **'Token ID (e.g. root@pam!neoaccess)'**
+  String get hostEditorTokenId;
+
+  /// No description provided for @hostEditorSecretPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get hostEditorSecretPassword;
+
+  /// No description provided for @hostEditorSecretKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Private key (PEM / OpenSSH)'**
+  String get hostEditorSecretKey;
+
+  /// No description provided for @hostEditorSecretToken.
+  ///
+  /// In en, this message translates to:
+  /// **'API token secret'**
+  String get hostEditorSecretToken;
+
+  /// No description provided for @hostEditorSecretKeepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to keep saved secret'**
+  String get hostEditorSecretKeepHint;
+
+  /// No description provided for @hostEditorPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Key passphrase (optional)'**
+  String get hostEditorPassphrase;
+
+  /// No description provided for @hostEditorTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags (comma-separated)'**
+  String get hostEditorTags;
+
+  /// No description provided for @hostEditorNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get hostEditorNotes;
+
+  /// No description provided for @hostEditorScheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheme'**
+  String get hostEditorScheme;
+
+  /// No description provided for @hostEditorTlsVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify TLS certificate'**
+  String get hostEditorTlsVerify;
+
+  /// No description provided for @hostEditorKeepalive.
+  ///
+  /// In en, this message translates to:
+  /// **'Keepalive interval (seconds)'**
+  String get hostEditorKeepalive;
+
+  /// No description provided for @hostEditorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect timeout (seconds)'**
+  String get hostEditorTimeout;
+
+  /// No description provided for @hostEditorStartupCmd.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup command (optional)'**
+  String get hostEditorStartupCmd;
+
+  /// No description provided for @hostEditorTestConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get hostEditorTestConnection;
+
+  /// No description provided for @hostEditorValidationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Name and hostname are required.'**
+  String get hostEditorValidationRequired;
+
+  /// No description provided for @consoleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Console'**
+  String get consoleTitle;
+
+  /// No description provided for @consoleEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No active sessions'**
+  String get consoleEmptyTitle;
+
+  /// No description provided for @consoleEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a server to open an interactive SSH terminal, VNC/ARD desktop or Proxmox view.'**
+  String get consoleEmptyDescription;
+
+  /// No description provided for @consoleFocusMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus mode'**
+  String get consoleFocusMode;
+
+  /// No description provided for @consoleExitFocusMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit focus'**
+  String get consoleExitFocusMode;
+
+  /// No description provided for @consoleQuickOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open server'**
+  String get consoleQuickOpen;
+
+  /// No description provided for @consoleRunSnippet.
+  ///
+  /// In en, this message translates to:
+  /// **'Run snippet'**
+  String get consoleRunSnippet;
+
+  /// No description provided for @consoleProxmoxResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Cluster resources'**
+  String get consoleProxmoxResources;
+
+  /// No description provided for @consoleProxmoxLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading Proxmox resources…'**
+  String get consoleProxmoxLoading;
+
+  /// No description provided for @consoleProxmoxEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No nodes, VMs or containers found.'**
+  String get consoleProxmoxEmpty;
+
+  /// No description provided for @consoleProxmoxStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get consoleProxmoxStart;
+
+  /// No description provided for @consoleProxmoxShutdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutdown'**
+  String get consoleProxmoxShutdown;
+
+  /// No description provided for @consoleProxmoxReboot.
+  ///
+  /// In en, this message translates to:
+  /// **'Reboot'**
+  String get consoleProxmoxReboot;
+
+  /// No description provided for @consoleProxmoxStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get consoleProxmoxStop;
+
+  /// No description provided for @consoleProxmoxActionSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Action \"{action}\" sent to {target}.'**
+  String consoleProxmoxActionSent(String action, String target);
+
+  /// No description provided for @consoleJetKvmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open JetKVM web interface in a new tab or configure an external URL.'**
+  String get consoleJetKvmHint;
+
+  /// No description provided for @consoleOpenExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open web UI'**
+  String get consoleOpenExternal;
+
+  /// No description provided for @snippetsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Snippets'**
+  String get snippetsTitle;
+
+  /// No description provided for @snippetsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reusable commands for instant execution on any SSH host.'**
+  String get snippetsSubtitle;
+
+  /// No description provided for @snippetsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'New snippet'**
+  String get snippetsAdd;
+
+  /// No description provided for @snippetsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit snippet'**
+  String get snippetsEdit;
+
+  /// No description provided for @snippetsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No snippets yet'**
+  String get snippetsEmptyTitle;
+
+  /// No description provided for @snippetsEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Save frequently used shell commands to run them with one click.'**
+  String get snippetsEmptyDescription;
+
+  /// No description provided for @snippetsRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get snippetsRun;
+
+  /// No description provided for @snippetsSendToConsole.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to console'**
+  String get snippetsSendToConsole;
+
+  /// No description provided for @snippetsSelectHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Run on server'**
+  String get snippetsSelectHost;
+
+  /// No description provided for @snippetsNoSshHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an SSH server first to run snippets.'**
+  String get snippetsNoSshHosts;
+
+  /// No description provided for @snippetsName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get snippetsName;
+
+  /// No description provided for @snippetsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get snippetsDescription;
+
+  /// No description provided for @snippetsCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get snippetsCommand;
+
+  /// No description provided for @snippetsTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags (comma-separated)'**
+  String get snippetsTags;
+
+  /// No description provided for @snippetsRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running…'**
+  String get snippetsRunning;
+
+  /// No description provided for @snippetsExitCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit {code}'**
+  String snippetsExitCode(int code);
+
+  /// No description provided for @snippetsNoOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'(no output)'**
+  String get snippetsNoOutput;
+
+  /// No description provided for @adminTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Administration'**
+  String get adminTitle;
+
+  /// No description provided for @adminSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Instance overview, user accounts, registration and audit log.'**
+  String get adminSubtitle;
+
+  /// No description provided for @adminNavOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get adminNavOverview;
+
+  /// No description provided for @adminNavUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'Users'**
+  String get adminNavUsers;
+
+  /// No description provided for @adminNavAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit log'**
+  String get adminNavAudit;
+
+  /// No description provided for @adminNavSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Instance'**
+  String get adminNavSettings;
+
+  /// No description provided for @adminMetricUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'Users'**
+  String get adminMetricUsers;
+
+  /// No description provided for @adminMetricServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Servers'**
+  String get adminMetricServers;
+
+  /// No description provided for @adminMetricActiveSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Active sessions'**
+  String get adminMetricActiveSessions;
+
+  /// No description provided for @adminMetricVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get adminMetricVersion;
+
+  /// No description provided for @adminAddUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Add user'**
+  String get adminAddUser;
+
+  /// No description provided for @adminRoleAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get adminRoleAdmin;
+
+  /// No description provided for @adminRoleUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get adminRoleUser;
+
+  /// No description provided for @adminToggleAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin privileges'**
+  String get adminToggleAdmin;
+
+  /// No description provided for @adminToggleDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable account'**
+  String get adminToggleDisable;
+
+  /// No description provided for @adminToggleEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable account'**
+  String get adminToggleEnable;
+
+  /// No description provided for @adminDeleteUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete user'**
+  String get adminDeleteUser;
+
+  /// No description provided for @adminAllowRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow self-registration'**
+  String get adminAllowRegistration;
+
+  /// No description provided for @adminAllowRegistrationDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Let new users create accounts on the sign-in screen.'**
+  String get adminAllowRegistrationDesc;
+
+  /// No description provided for @adminAuditEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No audit entries recorded yet.'**
+  String get adminAuditEmpty;
+
+  /// No description provided for @adminMakeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant admin'**
+  String get adminMakeAdmin;
+
+  /// No description provided for @settingsScopeAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get settingsScopeAccount;
+
+  /// No description provided for @settingsScopeApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get settingsScopeApp;
+
+  /// No description provided for @settingsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all settings'**
+  String get settingsSearchHint;
+
+  /// No description provided for @settingsPageProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get settingsPageProfile;
+
+  /// No description provided for @settingsPageProfileDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Your username, email, role and signing out.'**
+  String get settingsPageProfileDescription;
+
+  /// No description provided for @settingsPageSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in & security'**
+  String get settingsPageSecurity;
+
+  /// No description provided for @settingsPageSecurityDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-factor authentication and QR sign-in approval.'**
+  String get settingsPageSecurityDescription;
+
+  /// No description provided for @settingsPageGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsPageGeneral;
+
+  /// No description provided for @settingsPageGeneralDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance and language for this browser.'**
+  String get settingsPageGeneralDescription;
+
+  /// No description provided for @settingsPageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsPageSystem;
+
+  /// No description provided for @settingsPageSystemDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Server version, active workspace stats and connection details.'**
+  String get settingsPageSystemDescription;
+
+  /// No description provided for @settingsProfileRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Role'**
+  String get settingsProfileRole;
+
+  /// No description provided for @settingsProfileCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Member since'**
+  String get settingsProfileCreated;
+
+  /// No description provided for @settingsProfileSignOutDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'End your current session in this browser.'**
+  String get settingsProfileSignOutDesc;
+
+  /// No description provided for @settings2faTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-factor authentication (TOTP)'**
+  String get settings2faTitle;
+
+  /// No description provided for @settings2faEnabledDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is protected with an authenticator app.'**
+  String get settings2faEnabledDesc;
+
+  /// No description provided for @settings2faDisabledDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a second step with an authenticator app like 1Password, Authy or Google Authenticator.'**
+  String get settings2faDisabledDesc;
+
+  /// No description provided for @settings2faEnableButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up 2FA'**
+  String get settings2faEnableButton;
+
+  /// No description provided for @settings2faDisableButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable 2FA'**
+  String get settings2faDisableButton;
+
+  /// No description provided for @settings2faScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this QR code with your authenticator app or enter the secret manually:'**
+  String get settings2faScanHint;
+
+  /// No description provided for @settings2faCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit verification code'**
+  String get settings2faCodeLabel;
+
+  /// No description provided for @settings2faConfirmEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify & enable'**
+  String get settings2faConfirmEnable;
+
+  /// No description provided for @settings2faDisablePasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your password'**
+  String get settings2faDisablePasswordLabel;
+
+  /// No description provided for @settings2faEnabledSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-factor authentication enabled.'**
+  String get settings2faEnabledSuccess;
+
+  /// No description provided for @settings2faDisabledSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-factor authentication disabled.'**
+  String get settings2faDisabledSuccess;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearance;
+
+  /// No description provided for @settingsAppearanceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how NeoAccess looks on this device.'**
+  String get settingsAppearanceDesc;
+
+  /// No description provided for @settingsThemeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsThemeSystem;
+
+  /// No description provided for @settingsThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// No description provided for @settingsThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsThemeDark;
+
+  /// No description provided for @settingsLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguage;
+
+  /// No description provided for @settingsLanguageDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the display language for NeoAccess.'**
+  String get settingsLanguageDesc;
+
+  /// No description provided for @settingsLanguageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get settingsLanguageSystem;
+
+  /// No description provided for @settingsLanguageEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get settingsLanguageEnglish;
+
+  /// No description provided for @settingsLanguageGerman.
+  ///
+  /// In en, this message translates to:
+  /// **'Deutsch'**
+  String get settingsLanguageGerman;
+
+  /// No description provided for @settingsSystemServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get settingsSystemServer;
+
+  /// No description provided for @settingsSystemVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get settingsSystemVersion;
+
+  /// No description provided for @settingsSystemServersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved servers'**
+  String get settingsSystemServersCount;
+
+  /// No description provided for @settingsSystemOpenSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open sessions'**
+  String get settingsSystemOpenSessions;
+
+  /// No description provided for @paletteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to a server, snippet or page…'**
+  String get paletteHint;
+
+  /// No description provided for @paletteEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching results.'**
+  String get paletteEmpty;
+}
+
+class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
+  const _AppL10nDelegate();
+
+  @override
+  Future<AppL10n> load(Locale locale) {
+    return SynchronousFuture<AppL10n>(lookupAppL10n(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['de', 'en'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppL10nDelegate old) => false;
+}
+
+AppL10n lookupAppL10n(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'de':
+      return AppL10nDe();
+    case 'en':
+      return AppL10nEn();
+  }
+
+  throw FlutterError(
+    'AppL10n.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

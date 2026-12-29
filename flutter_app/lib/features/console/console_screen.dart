@@ -4,6 +4,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
+import '../../l10n/gen/app_localizations.dart';
 import '../proxmox/proxmox_pane.dart';
 import 'ssh_terminal_pane.dart';
 import 'vnc_viewer_pane.dart';
@@ -23,6 +24,7 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final sessions = widget.controller.sessions;
     final active = widget.controller.activeSession;
 
@@ -34,13 +36,12 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
             constraints: const BoxConstraints(maxWidth: 520),
             child: NeoAccessEmptyState(
               icon: Icons.terminal_rounded,
-              title: 'Keine aktive Konsole',
-              description:
-                  'Öffne eine Verbindung über den Server-Tab oder drücke Strg/Cmd + K für den Schnellzugriff.',
+              title: t.consoleEmptyTitle,
+              description: t.consoleEmptyDescription,
               action: FilledButton.icon(
                 onPressed: () => widget.controller.setTab(AppTab.servers),
                 icon: const Icon(Icons.dns_outlined, size: 17),
-                label: const Text('Zu den Servern'),
+                label: Text(t.navServers),
               ),
             ),
           ),
@@ -48,12 +49,13 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
       );
     }
 
-    final activeIdx = sessions.indexWhere((s) => s.id == active.id).clamp(0, sessions.length - 1);
+    final activeIdx = sessions
+        .indexWhere((s) => s.id == active.id)
+        .clamp(0, sessions.length - 1);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Horizontal session tab bar
         Container(
           height: 46,
           padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -82,12 +84,12 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
               ),
               const SizedBox(width: 8),
               IconButton(
-                tooltip: 'Neuen Server öffnen',
+                tooltip: t.consoleQuickOpen,
                 onPressed: () => widget.controller.setTab(AppTab.servers),
                 icon: const Icon(Icons.add_rounded, size: 19),
               ),
               IconButton(
-                tooltip: 'Snippets-Leiste',
+                tooltip: t.navSnippets,
                 onPressed: () => setState(
                   () => _showSnippetsDrawer = !_showSnippetsDrawer,
                 ),
@@ -99,8 +101,8 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
               ),
               IconButton(
                 tooltip: widget.controller.focusMode
-                    ? 'Sidebar einblenden'
-                    : 'Fokus-Modus (Sidebar ausblenden)',
+                    ? t.consoleExitFocusMode
+                    : t.consoleFocusMode,
                 onPressed: widget.controller.toggleFocusMode,
                 icon: Icon(
                   widget.controller.focusMode
@@ -112,7 +114,6 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
             ],
           ),
         ),
-        // Keep every open session alive in IndexedStack so switching tabs never drops SSH/VNC!
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,6 +253,7 @@ class _ConsoleSnippetsDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final snippets = controller.snippets;
     return Container(
       width: 280,
@@ -267,7 +269,7 @@ class _ConsoleSnippetsDrawer extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 Expanded(
-                  child: Text('Snippets', style: neoSectionTitleStyle(p)),
+                  child: Text(t.navSnippets, style: neoSectionTitleStyle(p)),
                 ),
                 IconButton(
                   onPressed: onClose,
@@ -283,7 +285,7 @@ class _ConsoleSnippetsDrawer extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Text(
-                        'Noch keine Snippets gespeichert.',
+                        t.snippetsEmptyTitle,
                         textAlign: TextAlign.center,
                         style: TextStyle(color: p.textMuted, fontSize: 13),
                       ),
@@ -353,6 +355,7 @@ class _ProtocolPreviewPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -386,7 +389,7 @@ class _ProtocolPreviewPane extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Phase 4: JetKVM WebRTC-Signaling-Proxy + BIOS/ATX-Steuerung.',
+                  t.consoleJetKvmHint,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5,

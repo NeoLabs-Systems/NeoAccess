@@ -163,6 +163,86 @@ class NeoAccessApi {
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
+  // QR-Code Login (neolabs-go/qrlogin)
+  Future<Map<String, dynamic>> createQrChallenge({
+    Map<String, dynamic>? metadata,
+  }) {
+    return _json(
+      'POST',
+      '/api/auth/qr-login/challenge',
+      body: <String, dynamic>{
+        'requestMetadata':
+            metadata ?? const <String, dynamic>{'platform': 'web', 'appMode': 'web'},
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> qrChallengeStatus(
+    String challengeId,
+    String pollToken, {
+    String? knownStatus,
+  }) {
+    return _json(
+      'POST',
+      '/api/auth/qr-login/challenge/$challengeId/status',
+      body: <String, dynamic>{
+        'token': pollToken,
+        if (knownStatus != null && knownStatus.isNotEmpty)
+          'knownStatus': knownStatus,
+      },
+    );
+  }
+
+  Future<void> qrChallengeCancel(String challengeId, String pollToken) async {
+    await _json(
+      'POST',
+      '/api/auth/qr-login/challenge/$challengeId/cancel',
+      body: <String, dynamic>{'token': pollToken},
+    );
+  }
+
+  Future<AccessUser> qrChallengeClaim(
+    String challengeId,
+    String pollToken,
+  ) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/qr-login/challenge/$challengeId/claim',
+      body: <String, dynamic>{'token': pollToken},
+    );
+    return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> resolveQrLogin(
+    String challengeId,
+    String secret,
+  ) {
+    return _json(
+      'POST',
+      '/api/account/qr-login/resolve',
+      body: <String, dynamic>{'challengeId': challengeId, 'secret': secret},
+    );
+  }
+
+  Future<Map<String, dynamic>> approveQrLogin(
+    String challengeId,
+    String secret,
+  ) {
+    return _json(
+      'POST',
+      '/api/account/qr-login/approve',
+      body: <String, dynamic>{'challengeId': challengeId, 'secret': secret},
+    );
+  }
+
+  Future<void> declineQrLogin(String challengeId, String secret) async {
+    await _json(
+      'POST',
+      '/api/account/qr-login/decline',
+      body: <String, dynamic>{'challengeId': challengeId, 'secret': secret},
+    );
+  }
+
   // Proxmox VE
   Future<List<ProxmoxResource>> listProxmoxResources(String hostId) async {
     final data = await _json('GET', '/api/proxmox/$hostId/resources');

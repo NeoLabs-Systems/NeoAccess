@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../core/widgets.dart';
@@ -8,6 +8,7 @@ import '../features/console/console_screen.dart';
 import '../features/hosts/hosts_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/snippets/snippets_screen.dart';
+import '../l10n/gen/app_localizations.dart';
 import 'app_controller.dart';
 import 'command_palette.dart';
 
@@ -37,24 +38,25 @@ class NeoAccessShell extends StatelessWidget {
     }
   }
 
-  String _tabTitle(AppTab tab) {
+  String _tabTitle(AppL10n t, AppTab tab) {
     switch (tab) {
       case AppTab.servers:
-        return 'Server';
+        return t.navServers;
       case AppTab.console:
-        return 'Konsole';
+        return t.navConsole;
       case AppTab.snippets:
-        return 'Snippets';
+        return t.navSnippets;
       case AppTab.admin:
-        return 'Admin';
+        return t.navAdmin;
       case AppTab.settings:
-        return 'Einstellungen';
+        return t.navSettings;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final openSessions = controller.sessions.length;
     final user = controller.user;
     final settingsActive = controller.activeTab == AppTab.settings;
@@ -64,13 +66,13 @@ class NeoAccessShell extends StatelessWidget {
       header: NeoSidebarBrandCard(
         palette: p,
         logo: const NeoAccessBrandMark(size: 38),
-        appName: 'NeoAccess',
+        appName: t.appTitle,
         eyebrow: 'CONTROL SURFACE',
       ),
       items: <Widget>[
         NeoSidebarButton(
           palette: p,
-          label: 'Server',
+          label: t.navServers,
           icon: Icons.dns_outlined,
           active: controller.activeTab == AppTab.servers,
           trailing: controller.hosts.isNotEmpty
@@ -80,7 +82,7 @@ class NeoAccessShell extends StatelessWidget {
         ),
         NeoSidebarButton(
           palette: p,
-          label: 'Konsole',
+          label: t.navConsole,
           icon: Icons.terminal_rounded,
           active: controller.activeTab == AppTab.console,
           trailing: openSessions > 0
@@ -90,7 +92,7 @@ class NeoAccessShell extends StatelessWidget {
         ),
         NeoSidebarButton(
           palette: p,
-          label: 'Snippets',
+          label: t.navSnippets,
           icon: Icons.code_rounded,
           active: controller.activeTab == AppTab.snippets,
           onTap: () => controller.setTab(AppTab.snippets),
@@ -98,7 +100,7 @@ class NeoAccessShell extends StatelessWidget {
         if (user?.isAdmin == true)
           NeoSidebarButton(
             palette: p,
-            label: 'Admin',
+            label: t.navAdmin,
             icon: Icons.admin_panel_settings_outlined,
             active: controller.activeTab == AppTab.admin,
             onTap: () => controller.setTab(AppTab.admin),
@@ -106,8 +108,8 @@ class NeoAccessShell extends StatelessWidget {
       ],
       footer: NeoSidebarAccountCard(
         palette: p,
-        name: user?.username ?? 'Account',
-        subtitle: 'Einstellungen',
+        name: user?.username ?? t.settingsPageProfile,
+        subtitle: t.navSettings,
         active: settingsActive,
         trailing: Icon(
           Icons.settings_outlined,
@@ -127,15 +129,15 @@ class NeoAccessShell extends StatelessWidget {
             palette: p,
             sidebar: sidebar,
             body: body,
-            title: Text(_tabTitle(controller.activeTab)),
+            title: Text(_tabTitle(t, controller.activeTab)),
             mobileBottomBar: NavigationBar(
               selectedIndex: controller.activeTab.index.clamp(0, 3),
               onDestinationSelected: (idx) =>
                   controller.setTab(AppTab.values[idx]),
               destinations: <NavigationDestination>[
-                const NavigationDestination(
-                  icon: Icon(Icons.dns_outlined),
-                  label: 'Server',
+                NavigationDestination(
+                  icon: const Icon(Icons.dns_outlined),
+                  label: t.navServers,
                 ),
                 NavigationDestination(
                   icon: Badge(
@@ -143,15 +145,15 @@ class NeoAccessShell extends StatelessWidget {
                     label: Text('$openSessions'),
                     child: const Icon(Icons.terminal_rounded),
                   ),
-                  label: 'Konsole',
+                  label: t.navConsole,
                 ),
-                const NavigationDestination(
-                  icon: Icon(Icons.code_rounded),
-                  label: 'Snippets',
+                NavigationDestination(
+                  icon: const Icon(Icons.code_rounded),
+                  label: t.navSnippets,
                 ),
-                const NavigationDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  label: 'Einstellungen',
+                NavigationDestination(
+                  icon: const Icon(Icons.settings_outlined),
+                  label: t.navSettings,
                 ),
               ],
             ),

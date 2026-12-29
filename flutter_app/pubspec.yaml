@@ -10,12 +10,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
   material_ui: ^1.14.0
   neolabs_flutter:
     git:
       url: https://github.com/NeoLabs-Systems/neolabs-flutter.git
       ref: d4bb8892fc22964711d378b9ab083c6b615d2303
-  xterm2: ^5.5.0
   web_socket_channel: ^3.0.3
   shared_preferences: ^2.5.3
   qr_flutter: ^4.1.0
@@ -28,3 +30,4 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true
