@@ -48,14 +48,12 @@ func (e *Extension) Manifest() extensions.Manifest {
 	return extensions.Manifest{
 		ID:             ExtensionID,
 		Name:           "Docker & Compose Manager",
-		Description:    "Inspect containers and Compose stacks, control lifecycle actions, view logs, and jump into container shells over SSH.",
+		Description:    "Adds native Docker protocol support to servers so you can inspect containers, Compose stacks, logs, and shells directly in Console tabs.",
 		Category:       "integration",
 		Version:        "1.0.0",
 		Author:         "NeoLabs",
 		Icon:           "docker",
-		HasWorkspace:   true,
-		WorkspaceLabel: "Containers",
-		WorkspaceIcon:  "docker",
+		HasWorkspace:   false,
 		DefaultEnabled: false,
 		Capabilities:   []string{"docker.list", "docker.control", "docker.logs", "docker.compose"},
 		ConfigSchema: []extensions.ConfigField{
@@ -225,8 +223,8 @@ func (e *Extension) resolveTarget(
 		httpx.ErrorCode(w, http.StatusNotFound, "Host not found", "NOT_FOUND")
 		return u, st, hosts.ResolvedHost{}, false
 	}
-	if !target.HasProtocol(hosts.ProtoSSH) && !target.HasProtocol(hosts.ProtoProxmox) {
-		httpx.ErrorCode(w, http.StatusBadRequest, "Docker Manager requires an SSH or Proxmox host", "UNSUPPORTED_PROTOCOL")
+	if !target.HasProtocol(hosts.ProtoDocker) && !target.HasProtocol(hosts.ProtoSSH) && !target.HasProtocol(hosts.ProtoProxmox) {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Docker Manager requires a Docker, SSH, or Proxmox host", "UNSUPPORTED_PROTOCOL")
 		return u, st, hosts.ResolvedHost{}, false
 	}
 	return u, st, target, true

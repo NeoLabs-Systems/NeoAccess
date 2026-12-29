@@ -44,14 +44,12 @@ func (e *Extension) Manifest() extensions.Manifest {
 	return extensions.Manifest{
 		ID:             ExtensionID,
 		Name:           "SFTP File Manager",
-		Description:    "Browse directories, edit config files inline, upload, download, and manage files over your existing SSH connections.",
+		Description:    "Adds native SFTP protocol support to servers so you can browse directories, edit files inline, and transfer data directly from Console tabs.",
 		Category:       "integration",
 		Version:        "1.0.0",
 		Author:         "NeoLabs",
 		Icon:           "folder",
-		HasWorkspace:   true,
-		WorkspaceLabel: "File Manager",
-		WorkspaceIcon:  "folder",
+		HasWorkspace:   false,
 		DefaultEnabled: false,
 		Capabilities:   []string{"sftp.browse", "sftp.edit", "sftp.transfer"},
 		ConfigSchema: []extensions.ConfigField{
@@ -323,8 +321,8 @@ func (e *Extension) withSFTP(
 		httpx.ErrorCode(w, http.StatusNotFound, "Host not found", "NOT_FOUND")
 		return
 	}
-	if !target.HasProtocol(hosts.ProtoSSH) && !target.HasProtocol(hosts.ProtoProxmox) {
-		httpx.ErrorCode(w, http.StatusBadRequest, "SFTP requires an SSH or Proxmox host", "UNSUPPORTED_PROTOCOL")
+	if !target.HasProtocol(hosts.ProtoSFTP) && !target.HasProtocol(hosts.ProtoSSH) && !target.HasProtocol(hosts.ProtoProxmox) {
+		httpx.ErrorCode(w, http.StatusBadRequest, "SFTP requires an SFTP, SSH, or Proxmox host", "UNSUPPORTED_PROTOCOL")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)

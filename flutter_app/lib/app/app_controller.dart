@@ -182,6 +182,8 @@ class NeoAccessController extends ChangeNotifier {
       .where(
         (h) =>
             h.enabledProtocols.contains(HostProtocol.ssh) ||
+            h.enabledProtocols.contains(HostProtocol.sftp) ||
+            h.enabledProtocols.contains(HostProtocol.docker) ||
             h.enabledProtocols.contains(HostProtocol.proxmox),
       )
       .toList();

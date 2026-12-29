@@ -124,12 +124,22 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     super.dispose();
   }
 
+  bool _isProtocolAvailable(HostProtocol proto) {
+    final extId = proto.requiredExtensionId;
+    return extId == null || widget.controller.isExtensionEnabled(extId);
+  }
+
+  bool _isSshBacked(HostProtocol proto) =>
+      proto == HostProtocol.ssh ||
+      proto == HostProtocol.sftp ||
+      proto == HostProtocol.docker;
+
   List<HostAuthType> _allowedAuthTypes() {
     if (_selectedProtocols.contains(HostProtocol.proxmox) ||
         _selectedProtocols.contains(HostProtocol.jetkvm)) {
       return const [HostAuthType.apiToken, HostAuthType.password, HostAuthType.sshKey];
     }
-    if (_selectedProtocols.contains(HostProtocol.ssh)) {
+    if (_selectedProtocols.any(_isSshBacked)) {
       return const [HostAuthType.password, HostAuthType.sshKey];
     }
     return const [HostAuthType.password, HostAuthType.none];
@@ -137,13 +147,15 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
 
   void _selectCategory(HostCategory next) {
     if (_category == next) return;
-    final protos = HostProtocol.forCategory(next);
+    final all = HostProtocol.forCategory(next);
+    final available = all.where(_isProtocolAvailable).toList();
+    final first = available.isNotEmpty ? available.first : all.first;
     setState(() {
       _category = next;
       _selectedProtocols
         ..clear()
-        ..add(protos.first);
-      _selectProtocolInternal(protos.first);
+        ..add(first);
+      _selectProtocolInternal(first);
     });
   }
 
@@ -157,7 +169,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
         }
       } else {
         _selectedProtocols.add(proto);
-        if (proto == HostProtocol.proxmox || proto == HostProtocol.jetkvm) {
+        if (proto.category == HostCategory.platform) {
           _category = HostCategory.platform;
         }
       }
@@ -207,7 +219,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     final cfg = <String, dynamic>{
       'protocols': _selectedProtocols.map((p) => p.value).toList(),
     };
-    if (_selectedProtocols.contains(HostProtocol.ssh)) {
+    if (_selectedProtocols.any(_isSshBacked)) {
       if (_startupCmdCtrl.text.trim().isNotEmpty) {
         cfg['startupCommand'] = _startupCmdCtrl.text.trim();
       }
@@ -216,7 +228,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       }
       final ka = int.tryParse(_keepaliveCtrl.text.trim());
       if (ka != null && ka > 0) cfg['keepaliveSeconds'] = ka;
-      if (_protocol != HostProtocol.ssh) {
+      if (!_isSshBacked(_protocol)) {
         final sp = int.tryParse(_proxmoxSshPortCtrl.text.trim());
         if (sp != null && sp > 0 && sp <= 65535) cfg['sshPort'] = sp;
       }
@@ -544,7 +556,9 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
             child: _CategoryTile(
               icon: Icons.terminal_rounded,
               title: t.hostEditorCategoryRemote,
-              subtitle: 'SSH, VNC, ARD',
+              subtitle: _isProtocolAvailable(HostProtocol.sftp)
+                  ? 'SSH, SFTP, VNC, ARD'
+                  : 'SSH, VNC, ARD',
               selected: _category == HostCategory.remote,
               onTap: () => _selectCategory(HostCategory.remote),
             ),
@@ -554,7 +568,9 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
             child: _CategoryTile(
               icon: Icons.hub_outlined,
               title: t.hostEditorCategoryPlatform,
-              subtitle: 'Proxmox VE, JetKVM',
+              subtitle: _isProtocolAvailable(HostProtocol.docker)
+                  ? 'Proxmox VE, Docker, JetKVM'
+                  : 'Proxmox VE, JetKVM',
               selected: _category == HostCategory.platform,
               onTap: () => _selectCategory(HostCategory.platform),
             ),
@@ -567,13 +583,20 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       Wrap(
         spacing: 8,
         runSpacing: 8,
-        children: HostProtocol.values.map((proto) {
-          return FilterChip(
-            selected: _selectedProtocols.contains(proto),
-            label: Text(proto.label),
-            onSelected: (_) => _toggleProtocol(proto),
-          );
-        }).toList(),
+        children: HostProtocol.values
+            .where(
+              (proto) =>
+                  _isProtocolAvailable(proto) ||
+                  _selectedProtocols.contains(proto),
+            )
+            .map((proto) {
+              return FilterChip(
+                selected: _selectedProtocols.contains(proto),
+                label: Text(proto.label),
+                onSelected: (_) => _toggleProtocol(proto),
+              );
+            })
+            .toList(),
       ),
       const SizedBox(height: 16),
       TextField(
@@ -621,8 +644,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
         ],
       ),
       if (_selectedProtocols.length > 1 &&
-          ((_selectedProtocols.contains(HostProtocol.ssh) &&
-                  _protocol != HostProtocol.ssh) ||
+          ((_selectedProtocols.any(_isSshBacked) && !_isSshBacked(_protocol)) ||
               ((_selectedProtocols.contains(HostProtocol.vnc) ||
                       _selectedProtocols.contains(HostProtocol.ard)) &&
                   _protocol != HostProtocol.vnc &&
@@ -630,8 +652,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
         const SizedBox(height: 12),
         Row(
           children: <Widget>[
-            if (_selectedProtocols.contains(HostProtocol.ssh) &&
-                _protocol != HostProtocol.ssh)
+            if (_selectedProtocols.any(_isSshBacked) &&
+                !_isSshBacked(_protocol))
               Expanded(
                 child: TextField(
                   controller: _proxmoxSshPortCtrl,
@@ -644,8 +666,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
                   decoration: InputDecoration(labelText: t.hostEditorSshPort),
                 ),
               ),
-            if (_selectedProtocols.contains(HostProtocol.ssh) &&
-                _protocol != HostProtocol.ssh &&
+            if (_selectedProtocols.any(_isSshBacked) &&
+                !_isSshBacked(_protocol) &&
                 (_selectedProtocols.contains(HostProtocol.vnc) ||
                     _selectedProtocols.contains(HostProtocol.ard)) &&
                 _protocol != HostProtocol.vnc &&

@@ -102,11 +102,15 @@ class ProtocolBadge extends StatelessWidget {
     switch (protocol) {
       case HostProtocol.ssh:
         return p.accent;
+      case HostProtocol.sftp:
+        return p.success;
       case HostProtocol.vnc:
       case HostProtocol.ard:
         return p.info;
       case HostProtocol.proxmox:
         return p.warning;
+      case HostProtocol.docker:
+        return p.info;
       case HostProtocol.jetkvm:
         return p.accentAlt;
     }
@@ -116,11 +120,15 @@ class ProtocolBadge extends StatelessWidget {
     switch (protocol) {
       case HostProtocol.ssh:
         return Icons.terminal_rounded;
+      case HostProtocol.sftp:
+        return Icons.folder_outlined;
       case HostProtocol.vnc:
       case HostProtocol.ard:
         return Icons.desktop_windows_outlined;
       case HostProtocol.proxmox:
         return Icons.dns_outlined;
+      case HostProtocol.docker:
+        return Icons.inventory_2_outlined;
       case HostProtocol.jetkvm:
         return Icons.memory_rounded;
     }

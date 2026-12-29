@@ -24,9 +24,11 @@ const (
 	CategoryPlatform = "platform" // Platforms & hardware integrations (Proxmox, JetKVM)
 
 	ProtoSSH     = "ssh"
+	ProtoSFTP    = "sftp"
 	ProtoVNC     = "vnc"
 	ProtoARD     = "ard"
 	ProtoProxmox = "proxmox"
+	ProtoDocker  = "docker"
 	ProtoJetKVM  = "jetkvm"
 
 	AuthPassword = "password"
@@ -671,7 +673,7 @@ func normalizeHostPayload(p *hostPayload) {
 		p.Protocol = ProtoSSH
 	}
 	if p.Category == "" {
-		if p.Protocol == ProtoProxmox || p.Protocol == ProtoJetKVM {
+		if p.Protocol == ProtoProxmox || p.Protocol == ProtoDocker || p.Protocol == ProtoJetKVM {
 			p.Category = CategoryPlatform
 		} else {
 			p.Category = CategoryRemote
@@ -707,7 +709,7 @@ func defaultPort(proto string) int {
 
 func validProtocol(proto string) bool {
 	switch proto {
-	case ProtoSSH, ProtoVNC, ProtoARD, ProtoProxmox, ProtoJetKVM:
+	case ProtoSSH, ProtoSFTP, ProtoVNC, ProtoARD, ProtoProxmox, ProtoDocker, ProtoJetKVM:
 		return true
 	default:
 		return false

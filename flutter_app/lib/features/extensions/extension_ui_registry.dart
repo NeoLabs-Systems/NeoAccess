@@ -3,9 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_controller.dart';
 import '../../l10n/gen/app_localizations.dart';
 import 'broadcast_workspace_dialog.dart';
-import 'docker_workspace_dialog.dart';
 import 'recorder_player_dialog.dart';
-import 'sftp_workspace_dialog.dart';
 
 typedef ExtensionWorkspaceOpener =
     Future<void> Function(
@@ -39,18 +37,6 @@ class NeoExtensionUiRegistry {
             controller: controller,
           ),
           localizedLabel: (t) => t.extensionsOpenRecordings,
-        ),
-        'sftp-manager': ExtensionWorkspaceBinding(
-          open: (context, controller) => showSftpWorkspaceDialog(
-            context,
-            controller: controller,
-          ),
-        ),
-        'docker-manager': ExtensionWorkspaceBinding(
-          open: (context, controller) => showDockerWorkspaceDialog(
-            context,
-            controller: controller,
-          ),
         ),
         'broadcast-runner': ExtensionWorkspaceBinding(
           open: (context, controller) => showBroadcastWorkspaceDialog(

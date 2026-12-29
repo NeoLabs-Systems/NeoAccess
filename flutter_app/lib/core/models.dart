@@ -16,9 +16,11 @@ enum HostCategory {
 
 enum HostProtocol {
   ssh('ssh', 'SSH', 22, HostCategory.remote),
+  sftp('sftp', 'SFTP', 22, HostCategory.remote),
   vnc('vnc', 'VNC', 5900, HostCategory.remote),
   ard('ard', 'Apple Remote Desktop', 5900, HostCategory.remote),
   proxmox('proxmox', 'Proxmox VE', 8006, HostCategory.platform),
+  docker('docker', 'Docker', 22, HostCategory.platform),
   jetkvm('jetkvm', 'JetKVM', 443, HostCategory.platform);
 
   const HostProtocol(this.value, this.label, this.defaultPort, this.category);
@@ -30,10 +32,19 @@ enum HostProtocol {
 
   String get shortLabel => switch (this) {
     HostProtocol.ssh => 'SSH',
+    HostProtocol.sftp => 'SFTP',
     HostProtocol.vnc => 'VNC',
     HostProtocol.ard => 'ARD',
     HostProtocol.proxmox => 'PROXMOX',
+    HostProtocol.docker => 'DOCKER',
     HostProtocol.jetkvm => 'JETKVM',
+  };
+
+  /// Extension ID required to unlock this protocol, or null for built-in protocols.
+  String? get requiredExtensionId => switch (this) {
+    HostProtocol.sftp => 'sftp-manager',
+    HostProtocol.docker => 'docker-manager',
+    _ => null,
   };
 
   static List<HostProtocol> forCategory(HostCategory cat) =>
