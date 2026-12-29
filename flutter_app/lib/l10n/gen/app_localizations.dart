@@ -1381,6 +1381,120 @@ abstract class AppL10n {
   /// **'Open sessions'**
   String get settingsSystemOpenSessions;
 
+  /// No description provided for @settingsUsernameDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Used to sign in to this server.'**
+  String get settingsUsernameDesc;
+
+  /// No description provided for @settingsThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get settingsThisDevice;
+
+  /// No description provided for @settingsFestiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Festive themes'**
+  String get settingsFestiveTitle;
+
+  /// No description provided for @settingsFestiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show subtle seasonal effects like winter snow.'**
+  String get settingsFestiveDesc;
+
+  /// No description provided for @settingsQrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'QR sign-in'**
+  String get settingsQrTitle;
+
+  /// No description provided for @settingsScanLoginQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan login QR'**
+  String get settingsScanLoginQr;
+
+  /// No description provided for @settingsScanLoginQrDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR login requests from signed-out devices and approve them from this session.'**
+  String get settingsScanLoginQrDesc;
+
+  /// No description provided for @settingsQrCameraTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get settingsQrCameraTitle;
+
+  /// No description provided for @settingsQrCameraHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point your camera at the QR code on the other screen.'**
+  String get settingsQrCameraHint;
+
+  /// No description provided for @settingsQrCameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera QR scanning is unavailable in this browser. Scan the code with your phone camera while signed in to approve.'**
+  String get settingsQrCameraUnavailable;
+
+  /// No description provided for @settingsQrApproveDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve sign-in?'**
+  String get settingsQrApproveDeviceTitle;
+
+  /// No description provided for @settingsQrApproveDeviceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow this device to sign in to your account?'**
+  String get settingsQrApproveDeviceDesc;
+
+  /// No description provided for @settingsQrDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get settingsQrDecline;
+
+  /// No description provided for @hostEditorIgnoreTls.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore self-signed TLS certificate'**
+  String get hostEditorIgnoreTls;
+
+  /// No description provided for @hostEditorIgnoreTlsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended for homelab Proxmox VE nodes with self-signed certificates.'**
+  String get hostEditorIgnoreTlsDesc;
+
+  /// No description provided for @hostEditorSshPort.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH port'**
+  String get hostEditorSshPort;
+
+  /// No description provided for @hostEditorSshUser.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH user (optional)'**
+  String get hostEditorSshUser;
+
+  /// No description provided for @proxmoxIgnoreTlsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore TLS certificate & retry'**
+  String get proxmoxIgnoreTlsRetry;
+
+  /// No description provided for @proxmoxOpenSsh.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH'**
+  String get proxmoxOpenSsh;
+
   /// No description provided for @paletteHint.
   ///
   /// In en, this message translates to:

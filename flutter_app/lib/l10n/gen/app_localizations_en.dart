@@ -691,6 +691,69 @@ class AppL10nEn extends AppL10n {
   String get settingsSystemOpenSessions => 'Open sessions';
 
   @override
+  String get settingsUsernameDesc => 'Used to sign in to this server.';
+
+  @override
+  String get settingsThisDevice => 'This device';
+
+  @override
+  String get settingsFestiveTitle => 'Festive themes';
+
+  @override
+  String get settingsFestiveDesc =>
+      'Show subtle seasonal effects like winter snow.';
+
+  @override
+  String get settingsQrTitle => 'QR sign-in';
+
+  @override
+  String get settingsScanLoginQr => 'Scan login QR';
+
+  @override
+  String get settingsScanLoginQrDesc =>
+      'Scan QR login requests from signed-out devices and approve them from this session.';
+
+  @override
+  String get settingsQrCameraTitle => 'Scan QR code';
+
+  @override
+  String get settingsQrCameraHint =>
+      'Point your camera at the QR code on the other screen.';
+
+  @override
+  String get settingsQrCameraUnavailable =>
+      'Camera QR scanning is unavailable in this browser. Scan the code with your phone camera while signed in to approve.';
+
+  @override
+  String get settingsQrApproveDeviceTitle => 'Approve sign-in?';
+
+  @override
+  String get settingsQrApproveDeviceDesc =>
+      'Allow this device to sign in to your account?';
+
+  @override
+  String get settingsQrDecline => 'Decline';
+
+  @override
+  String get hostEditorIgnoreTls => 'Ignore self-signed TLS certificate';
+
+  @override
+  String get hostEditorIgnoreTlsDesc =>
+      'Recommended for homelab Proxmox VE nodes with self-signed certificates.';
+
+  @override
+  String get hostEditorSshPort => 'SSH port';
+
+  @override
+  String get hostEditorSshUser => 'SSH user (optional)';
+
+  @override
+  String get proxmoxIgnoreTlsRetry => 'Ignore TLS certificate & retry';
+
+  @override
+  String get proxmoxOpenSsh => 'SSH';
+
+  @override
   String get paletteHint => 'Jump to a server, snippet or page…';
 
   @override

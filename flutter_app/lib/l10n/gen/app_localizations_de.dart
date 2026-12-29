@@ -695,6 +695,72 @@ class AppL10nDe extends AppL10n {
   String get settingsSystemOpenSessions => 'Offene Sitzungen';
 
   @override
+  String get settingsUsernameDesc =>
+      'Wird für die Anmeldung auf diesem Server verwendet.';
+
+  @override
+  String get settingsThisDevice => 'Dieses Gerät';
+
+  @override
+  String get settingsFestiveTitle => 'Saisonale Themen';
+
+  @override
+  String get settingsFestiveDesc =>
+      'Dezente saisonale Effekte wie Winterschnee anzeigen.';
+
+  @override
+  String get settingsQrTitle => 'QR-Anmeldung';
+
+  @override
+  String get settingsScanLoginQr => 'Anmelde-QR scannen';
+
+  @override
+  String get settingsScanLoginQrDesc =>
+      'Scannen Sie QR-Anmeldeanfragen von abgemeldeten Geräten und bestätigen Sie sie über diese Sitzung.';
+
+  @override
+  String get settingsQrCameraTitle => 'QR-Code scannen';
+
+  @override
+  String get settingsQrCameraHint =>
+      'Richten Sie die Kamera auf den QR-Code auf dem anderen Bildschirm.';
+
+  @override
+  String get settingsQrCameraUnavailable =>
+      'Kamera-QR-Scanning wird in diesem Browser nicht unterstützt. Scannen Sie den Code mit Ihrer Smartphone-Kamera, während Sie angemeldet sind.';
+
+  @override
+  String get settingsQrApproveDeviceTitle => 'Anmeldung bestätigen?';
+
+  @override
+  String get settingsQrApproveDeviceDesc =>
+      'Diesem Gerät erlauben, sich bei Ihrem Konto anzumelden?';
+
+  @override
+  String get settingsQrDecline => 'Ablehnen';
+
+  @override
+  String get hostEditorIgnoreTls =>
+      'Selbstsigniertes TLS-Zertifikat ignorieren';
+
+  @override
+  String get hostEditorIgnoreTlsDesc =>
+      'Empfohlen für Homelab-Proxmox-VE-Nodes mit selbstsignierten Zertifikaten.';
+
+  @override
+  String get hostEditorSshPort => 'SSH-Port';
+
+  @override
+  String get hostEditorSshUser => 'SSH-Benutzer (optional)';
+
+  @override
+  String get proxmoxIgnoreTlsRetry =>
+      'TLS-Zertifikat ignorieren & erneut versuchen';
+
+  @override
+  String get proxmoxOpenSsh => 'SSH';
+
+  @override
   String get paletteHint =>
       'Zu einem Server, Snippet oder einer Seite springen…';
 

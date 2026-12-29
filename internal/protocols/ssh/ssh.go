@@ -112,8 +112,8 @@ func (g *Gateway) handleQuickExec(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusNotFound, "Host not found", "NOT_FOUND")
 		return
 	}
-	if target.Protocol != hosts.ProtoSSH {
-		httpx.ErrorCode(w, http.StatusBadRequest, "Quick-Exec requires an SSH host", "UNSUPPORTED_PROTOCOL")
+	if target.Protocol != hosts.ProtoSSH && target.Protocol != hosts.ProtoProxmox {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Quick-Exec requires an SSH or Proxmox host", "UNSUPPORTED_PROTOCOL")
 		return
 	}
 
@@ -176,8 +176,8 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Host not found", http.StatusNotFound)
 		return
 	}
-	if target.Protocol != hosts.ProtoSSH {
-		http.Error(w, "Host does not use SSH protocol", http.StatusBadRequest)
+	if target.Protocol != hosts.ProtoSSH && target.Protocol != hosts.ProtoProxmox {
+		http.Error(w, "Host does not support SSH", http.StatusBadRequest)
 		return
 	}
 
@@ -194,10 +194,11 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	go conn.KeepAlive(ctx, 25*time.Second)
 
+	sshPort := resolveSSHPort(target)
 	_ = conn.SendJSON(map[string]any{
 		"type":   "status",
 		"status": "connecting",
-		"detail": fmt.Sprintf("Connecting to %s:%d...", target.Hostname, target.Port),
+		"detail": fmt.Sprintf("Connecting to %s:%d...", target.Hostname, sshPort),
 	})
 
 	sshClient, seenFingerprint, err := g.dialSSH(ctx, userID, target)
@@ -353,14 +354,53 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	conn.Close(websocket.StatusNormalClosure, "session ended")
 }
 
+func resolveSSHPort(target hosts.ResolvedHost) int {
+	if target.Protocol == hosts.ProtoProxmox {
+		switch v := target.Config["sshPort"].(type) {
+		case float64:
+			if int(v) > 0 && int(v) <= 65535 {
+				return int(v)
+			}
+		case int:
+			if v > 0 && v <= 65535 {
+				return v
+			}
+		}
+		return 22
+	}
+	if target.Port > 0 {
+		return target.Port
+	}
+	return 22
+}
+
+func resolveSSHUser(target hosts.ResolvedHost, fallback string) string {
+	if target.Protocol == hosts.ProtoProxmox {
+		if u, ok := target.Config["sshUser"].(string); ok && strings.TrimSpace(u) != "" {
+			return strings.TrimSpace(u)
+		}
+		// Strip Proxmox realm/token suffix like "root@pam!neoaccess" -> "root"
+		u := strings.TrimSpace(fallback)
+		if idx := strings.IndexAny(u, "@!"); idx > 0 {
+			u = u[:idx]
+		}
+		if u != "" {
+			return u
+		}
+		return "root"
+	}
+	if strings.TrimSpace(fallback) != "" {
+		return strings.TrimSpace(fallback)
+	}
+	return "root"
+}
+
 func (g *Gateway) dialSSH(ctx context.Context, userID int64, target hosts.ResolvedHost) (*ssh.Client, string, error) {
 	authMethods, username, err := g.buildAuth(ctx, userID, target)
 	if err != nil {
 		return nil, "", err
 	}
-	if username == "" {
-		username = "root"
-	}
+	username = resolveSSHUser(target, username)
 
 	var seenFingerprint string
 	hostKeyCB := func(hostname string, remote net.Addr, key ssh.PublicKey) error {
@@ -379,7 +419,7 @@ func (g *Gateway) dialSSH(ctx context.Context, userID int64, target hosts.Resolv
 		Timeout:         12 * time.Second,
 	}
 
-	addr := net.JoinHostPort(target.Hostname, strconv.Itoa(target.Port))
+	addr := net.JoinHostPort(target.Hostname, strconv.Itoa(resolveSSHPort(target)))
 	client, err := ssh.Dial("tcp", addr, clientCfg)
 	if err != nil {
 		return nil, "", fmt.Errorf("SSH connection failed: %v", err)

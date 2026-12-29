@@ -139,7 +139,7 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
   }
 
   Widget _buildSessionPane(ConsoleTabSession session) {
-    switch (session.host.protocol) {
+    switch (session.effectiveProtocol) {
       case HostProtocol.ssh:
         return SshTerminalPane(
           key: ValueKey<String>('ssh-${session.id}'),
@@ -210,9 +210,9 @@ class _SessionTabPill extends StatelessWidget {
               ),
               const SizedBox(width: 7),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 160),
+                constraints: const BoxConstraints(maxWidth: 180),
                 child: Text(
-                  session.host.name,
+                  session.tabLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

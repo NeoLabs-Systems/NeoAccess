@@ -190,7 +190,7 @@ func (s *Service) prepareClient(ctx context.Context, target hosts.ResolvedHost) 
 		tokenID := strings.TrimSpace(target.Username)
 		secret := strings.TrimSpace(target.AuthSecret)
 		if tokenID == "" || secret == "" {
-			return nil, "", "", "", fmt.Errorf("Proxmox API-Token ID und Secret erforderlich")
+			return nil, "", "", "", fmt.Errorf("Proxmox API token ID and secret are required")
 		}
 		return client, baseURL, fmt.Sprintf("PVEAPIToken=%s=%s", tokenID, secret), "", nil
 	}
@@ -215,11 +215,11 @@ func (s *Service) prepareClient(ctx context.Context, target hosts.ResolvedHost) 
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, "", "", "", fmt.Errorf("Proxmox Login fehlgeschlagen: %v", err)
+		return nil, "", "", "", fmt.Errorf("Proxmox login failed: %v", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", "", "", fmt.Errorf("Proxmox Login abgelehnt (%d)", resp.StatusCode)
+		return nil, "", "", "", fmt.Errorf("Proxmox login rejected (%d)", resp.StatusCode)
 	}
 	var ticketResp struct {
 		Data struct {
@@ -228,7 +228,7 @@ func (s *Service) prepareClient(ctx context.Context, target hosts.ResolvedHost) 
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&ticketResp); err != nil || ticketResp.Data.Ticket == "" {
-		return nil, "", "", "", fmt.Errorf("Ungültige Proxmox Ticket-Antwort")
+		return nil, "", "", "", fmt.Errorf("Invalid Proxmox ticket response")
 	}
 	return client, baseURL, "COOKIE:" + ticketResp.Data.Ticket, ticketResp.Data.CSRF, nil
 }

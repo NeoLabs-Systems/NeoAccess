@@ -423,11 +423,22 @@ class _HostCard extends StatelessWidget {
                     color: p.textMuted,
                   ),
                   onSelected: (v) {
+                    if (v == 'ssh') {
+                      controller.openHostSession(
+                        host,
+                        protocolOverride: HostProtocol.ssh,
+                      );
+                    }
                     if (v == 'test') onTest();
                     if (v == 'edit') onEdit();
                     if (v == 'delete') onDelete();
                   },
                   itemBuilder: (_) => <PopupMenuEntry<String>>[
+                    if (host.protocol == HostProtocol.proxmox)
+                      PopupMenuItem(
+                        value: 'ssh',
+                        child: Text(t.proxmoxOpenSsh),
+                      ),
                     PopupMenuItem(
                       value: 'test',
                       child: Text(t.hostEditorTestConnection),

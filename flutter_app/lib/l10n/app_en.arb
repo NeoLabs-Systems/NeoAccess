@@ -260,6 +260,27 @@
   "settingsSystemServersCount": "Saved servers",
   "settingsSystemOpenSessions": "Open sessions",
 
+  "settingsUsernameDesc": "Used to sign in to this server.",
+  "settingsThisDevice": "This device",
+  "settingsFestiveTitle": "Festive themes",
+  "settingsFestiveDesc": "Show subtle seasonal effects like winter snow.",
+  "settingsQrTitle": "QR sign-in",
+  "settingsScanLoginQr": "Scan login QR",
+  "settingsScanLoginQrDesc": "Scan QR login requests from signed-out devices and approve them from this session.",
+  "settingsQrCameraTitle": "Scan QR code",
+  "settingsQrCameraHint": "Point your camera at the QR code on the other screen.",
+  "settingsQrCameraUnavailable": "Camera QR scanning is unavailable in this browser. Scan the code with your phone camera while signed in to approve.",
+  "settingsQrApproveDeviceTitle": "Approve sign-in?",
+  "settingsQrApproveDeviceDesc": "Allow this device to sign in to your account?",
+  "settingsQrDecline": "Decline",
+
+  "hostEditorIgnoreTls": "Ignore self-signed TLS certificate",
+  "hostEditorIgnoreTlsDesc": "Recommended for homelab Proxmox VE nodes with self-signed certificates.",
+  "hostEditorSshPort": "SSH port",
+  "hostEditorSshUser": "SSH user (optional)",
+  "proxmoxIgnoreTlsRetry": "Ignore TLS certificate & retry",
+  "proxmoxOpenSsh": "SSH",
+
   "paletteHint": "Jump to a server, snippet or page…",
   "paletteEmpty": "No matching results."
 }

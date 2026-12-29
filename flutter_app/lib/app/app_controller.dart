@@ -15,10 +15,19 @@ class ConsoleTabSession {
   const ConsoleTabSession({
     required this.id,
     required this.host,
+    this.protocolOverride,
   });
 
   final String id;
   final HostItem host;
+  final HostProtocol? protocolOverride;
+
+  HostProtocol get effectiveProtocol => protocolOverride ?? host.protocol;
+
+  String get tabLabel =>
+      protocolOverride != null && protocolOverride != host.protocol
+      ? '${host.name} (${protocolOverride!.label})'
+      : host.name;
 
   void sendText(String text, {bool execute = false}) {
     final payload = execute && !text.endsWith('\n') ? '$text\r' : text;
@@ -33,6 +42,9 @@ class NeoAccessController extends ChangeNotifier {
   final NeoAccessApi api;
   late final NeoThemeModeController themeController = NeoThemeModeController(
     onPersist: _persistThemeMode,
+  );
+  late final NeoFestiveController festiveController = NeoFestiveController(
+    onPersist: _persistFestiveEnabled,
   );
 
   bool _initializing = true;
@@ -69,8 +81,13 @@ class NeoAccessController extends ChangeNotifier {
 
   List<HostGroup> get groups => _groups;
   List<HostItem> get hosts => _hosts;
-  List<HostItem> get sshHosts =>
-      _hosts.where((h) => h.protocol == HostProtocol.ssh).toList();
+  List<HostItem> get sshHosts => _hosts
+      .where(
+        (h) =>
+            h.protocol == HostProtocol.ssh ||
+            h.protocol == HostProtocol.proxmox,
+      )
+      .toList();
   List<SnippetItem> get snippets => _snippets;
   HostTestResult? testResultFor(String hostId) => _testResults[hostId];
 
@@ -90,6 +107,9 @@ class NeoAccessController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final savedTheme = prefs.getString('neoaccess_theme_mode');
       await themeController.setMode(parseNeoThemeMode(savedTheme));
+
+      final savedFestive = prefs.get('neoaccess_festive_enabled');
+      await festiveController.setEnabled(parseNeoFestiveEnabled(savedFestive));
 
       final savedLocale = prefs.getString('neoaccess_locale');
       if (savedLocale == 'en' || savedLocale == 'de') {
@@ -117,6 +137,11 @@ class NeoAccessController extends ChangeNotifier {
   Future<void> _persistThemeMode(String encoded) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('neoaccess_theme_mode', encoded);
+  }
+
+  Future<void> _persistFestiveEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('neoaccess_festive_enabled', enabled);
   }
 
   Future<void> setLocale(Locale? next) async {
@@ -286,11 +311,33 @@ class NeoAccessController extends ChangeNotifier {
     await refreshWorkspace();
   }
 
-  void openHostSession(HostItem host) {
+  Future<void> setProxmoxIgnoreTls(HostItem host, bool ignoreTls) async {
+    final nextConfig = Map<String, dynamic>.from(host.config);
+    nextConfig['tlsVerify'] = !ignoreTls;
+    await saveHost(
+      id: host.id,
+      payload: <String, dynamic>{
+        'category': host.category.value,
+        'name': host.name,
+        'hostname': host.hostname,
+        'port': host.port,
+        'protocol': host.protocol.value,
+        'username': host.username,
+        'authType': host.authType.value,
+        'groupId': host.groupId,
+        'config': nextConfig,
+        'tags': host.tags,
+        'notes': host.notes,
+      },
+    );
+  }
+
+  void openHostSession(HostItem host, {HostProtocol? protocolOverride}) {
     _sessionCounter++;
     final sess = ConsoleTabSession(
       id: 'sess-$_sessionCounter-${host.id}',
       host: host,
+      protocolOverride: protocolOverride,
     );
     _sessions.add(sess);
     _activeSessionId = sess.id;
@@ -308,20 +355,22 @@ class NeoAccessController extends ChangeNotifier {
     final idx = _sessions.indexWhere((s) => s.id == sessionId);
     if (idx < 0) return;
     _sessions.removeAt(idx);
-    if (_activeSessionId == sessionId) {
-      if (_sessions.isEmpty) {
-        _activeSessionId = null;
-      } else {
-        final nextIdx = idx >= _sessions.length ? _sessions.length - 1 : idx;
-        _activeSessionId = _sessions[nextIdx].id;
+    if (_sessions.isEmpty) {
+      _activeSessionId = null;
+      if (_activeTab == AppTab.console) {
+        _focusMode = false;
+        _activeTab = AppTab.servers;
       }
+    } else if (_activeSessionId == sessionId) {
+      final nextIdx = idx >= _sessions.length ? _sessions.length - 1 : idx;
+      _activeSessionId = _sessions[nextIdx].id;
     }
     notifyListeners();
   }
 
   bool runSnippetInActiveConsole(SnippetItem snippet, {bool execute = true}) {
     final active = activeSession;
-    if (active == null || active.host.protocol != HostProtocol.ssh) {
+    if (active == null || active.effectiveProtocol != HostProtocol.ssh) {
       return false;
     }
     active.sendText(snippet.command, execute: execute);
@@ -342,6 +391,7 @@ class NeoAccessController extends ChangeNotifier {
   void dispose() {
     _sessions.clear();
     themeController.dispose();
+    festiveController.dispose();
     api.close();
     super.dispose();
   }

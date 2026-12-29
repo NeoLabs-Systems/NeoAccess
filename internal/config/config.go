@@ -5,21 +5,28 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 )
 
-// Config holds the runtime configuration for the NeoAccess server.
+// Config holds the runtime configuration for the NeoAccess server, following
+// the shared NeoLabs environment variable conventions (NeoCloud / NeoRouter).
 type Config struct {
 	Addr              string
+	PublicURL         string
+	AllowedOrigins    []string
 	DataDir           string
 	AppDir            string
 	SessionSecret     string
 	VaultKey          string
 	AllowRegistration bool
 	TrustProxy        bool
+	SecureCookies     bool
+	LogLevel          string
+	AnalyticsEnabled  bool
 	Version           string
 }
 
@@ -28,17 +35,48 @@ type persistedSecrets struct {
 	VaultKey      string `json:"vault_key"`
 }
 
-// Load reads environment variables, applies NeoLabs defaults, and ensures
-// persistent session and vault keys exist in DataDir/.secrets (0600).
+// Load reads NeoLabs-standard environment variables (with backward-compatible
+// NEOACCESS_* fallbacks), applies safe defaults, and ensures persistent
+// session and master encryption keys exist in DataDir/.secrets (0600).
 func Load(version string) (Config, error) {
+	addr := strings.TrimSpace(os.Getenv("NEOACCESS_ADDR"))
+	if addr == "" {
+		host := envFirst("", "NEOACCESS_HOST", "HOST")
+		port := envFirst("8090", "NEOACCESS_PORT", "PORT")
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		addr = net.JoinHostPort(host, port)
+	}
+
+	publicURL := strings.TrimRight(envFirst("", "PUBLIC_URL", "NEOACCESS_PUBLIC_URL"), "/")
+	isHTTPSPublic := strings.HasPrefix(strings.ToLower(publicURL), "https://")
+
+	trustProxy := envBoolFirst(isHTTPSPublic, "TRUST_PROXY", "NEOACCESS_TRUST_PROXY")
+	secureCookies := envBoolFirst(isHTTPSPublic, "SECURE_COOKIES", "NEOACCESS_SECURE_COOKIES")
+
+	var allowedOrigins []string
+	if rawOrigins := envFirst("", "ALLOWED_ORIGINS", "NEOACCESS_ALLOWED_ORIGINS"); rawOrigins != "" {
+		for _, part := range strings.Split(rawOrigins, ",") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				allowedOrigins = append(allowedOrigins, trimmed)
+			}
+		}
+	}
+
 	cfg := Config{
-		Addr:              envOr("NEOACCESS_ADDR", "127.0.0.1:8090"),
-		DataDir:           envOr("NEOACCESS_DATA_DIR", "./data"),
-		AppDir:            envOr("NEOACCESS_APP_DIR", "./flutter_app/build/web"),
-		SessionSecret:     strings.TrimSpace(os.Getenv("NEOACCESS_SESSION_SECRET")),
-		VaultKey:          strings.TrimSpace(os.Getenv("NEOACCESS_VAULT_KEY")),
-		AllowRegistration: envBool("NEOACCESS_ALLOW_REGISTRATION", false),
-		TrustProxy:        envBool("NEOACCESS_TRUST_PROXY", false),
+		Addr:              addr,
+		PublicURL:         publicURL,
+		AllowedOrigins:    allowedOrigins,
+		DataDir:           envFirst("./data", "NEOACCESS_DATA_DIR", "DATA_DIR"),
+		AppDir:            envFirst("./flutter_app/build/web", "NEOACCESS_APP_DIR"),
+		SessionSecret:     envFirst("", "SESSION_SECRET", "NEOACCESS_SESSION_SECRET"),
+		VaultKey:          envFirst("", "NEOACCESS_MASTER_KEY", "NEOACCESS_VAULT_KEY"),
+		AllowRegistration: envBoolFirst(false, "NEOACCESS_ALLOW_SIGNUP", "NEOACCESS_ALLOW_REGISTRATION"),
+		TrustProxy:        trustProxy,
+		SecureCookies:     secureCookies,
+		LogLevel:          strings.ToLower(envFirst("info", "NEOACCESS_LOG_LEVEL", "LOG_LEVEL")),
+		AnalyticsEnabled:  envBoolFirst(true, "ANALYTICS_ENABLED"),
 		Version:           version,
 	}
 
@@ -100,21 +138,24 @@ func randomHex(n int) (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-func envOr(key, fallback string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		return v
+func envFirst(fallback string, keys ...string) string {
+	for _, key := range keys {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+			return v
+		}
 	}
 	return fallback
 }
 
-func envBool(key string, fallback bool) bool {
-	v := strings.TrimSpace(os.Getenv(key))
-	if v == "" {
-		return fallback
+func envBoolFirst(fallback bool, keys ...string) bool {
+	for _, key := range keys {
+		v := strings.TrimSpace(os.Getenv(key))
+		if v == "" {
+			continue
+		}
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
+		}
 	}
-	b, err := strconv.ParseBool(v)
-	if err != nil {
-		return fallback
-	}
-	return b
+	return fallback
 }

@@ -5,6 +5,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import '../../app/app_controller.dart';
 import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
+import 'qr_scanner_dialog.dart';
 
 const double _railBreakpoint = 760;
 const double _railWidth = 268;
@@ -46,7 +47,7 @@ extension on _SettingsScope {
 }
 
 /// 1:1 NeoLabs Settings screen aligned with NeoAgent's structure and wording:
-/// Account (Profile, Sign-in & security) + App (General, System).
+/// Account (Profile, Sign-in & security) + App (General).
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.controller});
 
@@ -239,19 +240,27 @@ class _ProfileSection extends StatelessWidget {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
     final user = controller.user;
+    final username = user?.username ?? '-';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         NeoSettingsGroup(
           palette: p,
           title: t.settingsPageProfile,
-          description: t.settingsPageProfileDescription,
           children: <Widget>[
             NeoSettingsRow(
               palette: p,
               label: t.authUsername,
-              description: user?.username ?? '-',
-              tag: user?.isAdmin == true ? t.adminRoleAdmin : null,
+              description: t.settingsUsernameDesc,
+              control: Text(
+                '@$username',
+                style: TextStyle(
+                  fontFamily: kNeoFontMono,
+                  package: kNeoFontPackage,
+                  fontSize: 13.5,
+                  color: p.textPrimary,
+                ),
+              ),
             ),
             NeoSettingsRow(
               palette: p,
@@ -261,19 +270,11 @@ class _ProfileSection extends StatelessWidget {
                   : '—',
               blurDescription: user?.email.isNotEmpty == true,
             ),
-            NeoSettingsRow(
-              palette: p,
-              label: t.settingsProfileRole,
-              description: user?.isAdmin == true
-                  ? t.adminRoleAdmin
-                  : t.adminRoleUser,
-            ),
           ],
         ),
         NeoSettingsGroup(
           palette: p,
-          title: t.authSignOut,
-          description: t.settingsProfileSignOutDesc,
+          title: t.settingsThisDevice,
           children: <Widget>[
             NeoSettingsRow(
               palette: p,
@@ -281,7 +282,7 @@ class _ProfileSection extends StatelessWidget {
               description: t.settingsProfileSignOutDesc,
               control: OutlinedButton.icon(
                 onPressed: () => controller.logout(),
-                icon: const Icon(Icons.logout_rounded, size: 16),
+                icon: const Icon(Icons.logout_rounded, size: 17),
                 label: Text(t.authSignOut),
               ),
             ),
@@ -305,14 +306,11 @@ class _SecuritySectionState extends State<_SecuritySection> {
   String? _pendingSecret;
   String? _pendingUri;
   final _codeCtrl = TextEditingController();
-  final _qrLinkCtrl = TextEditingController();
   bool _busy = false;
-  bool _qrBusy = false;
 
   @override
   void dispose() {
     _codeCtrl.dispose();
-    _qrLinkCtrl.dispose();
     super.dispose();
   }
 
@@ -393,24 +391,6 @@ class _SecuritySectionState extends State<_SecuritySection> {
     passCtrl.dispose();
   }
 
-  Future<void> _approveQr() async {
-    final t = AppL10n.of(context);
-    final link = _qrLinkCtrl.text.trim();
-    if (link.isEmpty) return;
-    setState(() => _qrBusy = true);
-    try {
-      await widget.controller.approveQrLink(link);
-      _qrLinkCtrl.clear();
-      if (mounted) showNeoToast(context, t.qrApproveSuccess);
-    } on FormatException {
-      if (mounted) showNeoToast(context, t.qrApproveInvalid, isError: true);
-    } catch (e) {
-      if (mounted) showNeoToast(context, e.toString(), isError: true);
-    } finally {
-      if (mounted) setState(() => _qrBusy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
@@ -422,28 +402,34 @@ class _SecuritySectionState extends State<_SecuritySection> {
       children: <Widget>[
         NeoSettingsGroup(
           palette: p,
+          title: t.settingsQrTitle,
+          children: <Widget>[
+            NeoSettingsRow(
+              palette: p,
+              label: t.settingsScanLoginQr,
+              description: t.settingsScanLoginQrDesc,
+              control: FilledButton.icon(
+                onPressed: () => startQrLoginApprovalFlow(
+                  context,
+                  widget.controller,
+                ),
+                icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                label: Text(t.settingsScanLoginQr),
+              ),
+            ),
+          ],
+        ),
+        NeoSettingsGroup(
+          palette: p,
           title: t.settings2faTitle,
           description: enabled
               ? t.settings2faEnabledDesc
               : t.settings2faDisabledDesc,
+          trailing: _StatusPill(
+            label: enabled ? t.commonEnabled : t.commonDisabled,
+            color: enabled ? p.success : p.warning,
+          ),
           children: <Widget>[
-            NeoSettingsRow(
-              palette: p,
-              label: t.settings2faTitle,
-              tag: enabled ? t.commonEnabled : t.commonDisabled,
-              description: enabled
-                  ? t.settings2faEnabledDesc
-                  : t.settings2faDisabledDesc,
-              control: enabled
-                  ? OutlinedButton(
-                      onPressed: _disableDialog,
-                      child: Text(t.settings2faDisableButton),
-                    )
-                  : FilledButton(
-                      onPressed: _busy ? null : _startSetup,
-                      child: Text(t.settings2faEnableButton),
-                    ),
-            ),
             if (_pendingUri != null && _pendingSecret != null)
               Padding(
                 padding: const EdgeInsets.all(20),
@@ -496,7 +482,10 @@ class _SecuritySectionState extends State<_SecuritySection> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          Row(
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: <Widget>[
                               SizedBox(
                                 width: 190,
@@ -510,10 +499,19 @@ class _SecuritySectionState extends State<_SecuritySection> {
                                   onSubmitted: (_) => _confirmEnable(),
                                 ),
                               ),
-                              const SizedBox(width: 10),
                               FilledButton(
                                 onPressed: _busy ? null : _confirmEnable,
                                 child: Text(t.settings2faConfirmEnable),
+                              ),
+                              TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => setState(() {
+                                        _pendingSecret = null;
+                                        _pendingUri = null;
+                                        _codeCtrl.clear();
+                                      }),
+                                child: Text(t.commonCancel),
                               ),
                             ],
                           ),
@@ -522,39 +520,53 @@ class _SecuritySectionState extends State<_SecuritySection> {
                     ),
                   ],
                 ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: enabled
+                      ? OutlinedButton(
+                          onPressed: _disableDialog,
+                          child: Text(t.settings2faDisableButton),
+                        )
+                      : FilledButton(
+                          onPressed: _busy ? null : _startSetup,
+                          child: Text(t.settings2faEnableButton),
+                        ),
+                ),
               ),
-          ],
-        ),
-        NeoSettingsGroup(
-          palette: p,
-          title: t.qrApproveTitle,
-          description: t.qrApproveDescription,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TextField(
-                      controller: _qrLinkCtrl,
-                      decoration: InputDecoration(
-                        labelText: t.qrApproveFieldLabel,
-                        hintText: t.qrApproveFieldHint,
-                      ),
-                      onSubmitted: (_) => _approveQr(),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton(
-                    onPressed: _qrBusy ? null : _approveQr,
-                    child: Text(t.qrApproveButton),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ],
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(NeoRadius.pill),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
     );
   }
 }
@@ -605,6 +617,13 @@ class _GeneralSection extends StatelessWidget {
                 ),
               ),
             ),
+            if (controller.festiveController.isSeasonActive)
+              NeoFestiveSettingsRow(
+                palette: p,
+                controller: controller.festiveController,
+                label: t.settingsFestiveTitle,
+                description: t.settingsFestiveDesc,
+              ),
           ],
         ),
         NeoSettingsGroup(
@@ -644,4 +663,3 @@ class _GeneralSection extends StatelessWidget {
     );
   }
 }
-

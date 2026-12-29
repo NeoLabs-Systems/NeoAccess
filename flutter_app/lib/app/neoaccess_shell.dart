@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
@@ -6,6 +8,7 @@ import '../core/widgets.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/console/console_screen.dart';
 import '../features/hosts/hosts_screen.dart';
+import '../features/settings/qr_scanner_dialog.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/snippets/snippets_screen.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -16,10 +19,44 @@ class _OpenCommandPaletteIntent extends Intent {
   const _OpenCommandPaletteIntent();
 }
 
-class NeoAccessShell extends StatelessWidget {
+class NeoAccessShell extends StatefulWidget {
   const NeoAccessShell({super.key, required this.controller});
 
   final NeoAccessController controller;
+
+  @override
+  State<NeoAccessShell> createState() => _NeoAccessShellState();
+}
+
+class _NeoAccessShellState extends State<NeoAccessShell> {
+  static bool _handledInitialQr = false;
+
+  NeoAccessController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_handledInitialQr) {
+      final qp = Uri.base.queryParameters;
+      final challenge = qp['challenge']?.trim() ?? '';
+      final secret = qp['secret']?.trim() ?? '';
+      if (qp['qr_login'] == '1' && challenge.isNotEmpty && secret.isNotEmpty) {
+        _handledInitialQr = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            unawaited(
+              showQrApprovalConfirmDialog(
+                context,
+                controller,
+                challengeId: challenge,
+                secret: secret,
+              ),
+            );
+          }
+        });
+      }
+    }
+  }
 
   Widget _buildBody() {
     switch (controller.activeTab) {

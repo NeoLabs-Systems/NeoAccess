@@ -67,6 +67,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		Secrets:    []string{cfg.SessionSecret},
 		MaxAge:     30 * 24 * time.Hour,
 		TrustProxy: cfg.TrustProxy,
+		Secure:     cfg.SecureCookies,
 		SameSite:   http.SameSiteLaxMode,
 		Rolling:    true,
 		Path:       "/",

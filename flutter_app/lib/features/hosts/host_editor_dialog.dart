@@ -45,9 +45,11 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
   final _keepaliveCtrl = TextEditingController();
   final _proxmoxNodeCtrl = TextEditingController();
   final _proxmoxRealmCtrl = TextEditingController();
+  final _proxmoxSshPortCtrl = TextEditingController();
+  final _proxmoxSshUserCtrl = TextEditingController();
   final _wolMacCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
-  bool _tlsVerify = true;
+  bool _tlsVerify = false;
   bool _vncViewOnly = false;
 
   bool _saving = false;
@@ -77,14 +79,18 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       _keepaliveCtrl.text = (cfg['keepaliveSeconds']?.toString()) ?? '30';
       _proxmoxNodeCtrl.text = (cfg['proxmoxNode'] as String?) ?? '';
       _proxmoxRealmCtrl.text = (cfg['proxmoxRealm'] as String?) ?? 'pam';
+      _proxmoxSshPortCtrl.text = (cfg['sshPort']?.toString()) ?? '22';
+      _proxmoxSshUserCtrl.text = (cfg['sshUser'] as String?) ?? '';
       _wolMacCtrl.text = (cfg['wolMac'] as String?) ?? '';
-      _tlsVerify = cfg['tlsVerify'] != false;
+      _tlsVerify = cfg['tlsVerify'] == true;
       _vncViewOnly = cfg['viewOnly'] == true;
       _notesCtrl.text = h.notes;
     } else {
       _portCtrl.text = '22';
       _keepaliveCtrl.text = '30';
       _proxmoxRealmCtrl.text = 'pam';
+      _proxmoxSshPortCtrl.text = '22';
+      _tlsVerify = false;
     }
   }
 
@@ -103,6 +109,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     _keepaliveCtrl.dispose();
     _proxmoxNodeCtrl.dispose();
     _proxmoxRealmCtrl.dispose();
+    _proxmoxSshPortCtrl.dispose();
+    _proxmoxSshUserCtrl.dispose();
     _wolMacCtrl.dispose();
     _notesCtrl.dispose();
     super.dispose();
@@ -186,6 +194,13 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       }
       if (_proxmoxRealmCtrl.text.trim().isNotEmpty) {
         cfg['proxmoxRealm'] = _proxmoxRealmCtrl.text.trim();
+      }
+      final sp = int.tryParse(_proxmoxSshPortCtrl.text.trim());
+      if (sp != null && sp > 0 && sp <= 65535) {
+        cfg['sshPort'] = sp;
+      }
+      if (_proxmoxSshUserCtrl.text.trim().isNotEmpty) {
+        cfg['sshUser'] = _proxmoxSshUserCtrl.text.trim();
       }
       cfg['tlsVerify'] = _tlsVerify;
     }
@@ -597,6 +612,19 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
           ),
         ],
       ),
+      if (_protocol == HostProtocol.proxmox) ...<Widget>[
+        const SizedBox(height: 12),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(t.hostEditorIgnoreTls),
+          subtitle: Text(
+            t.hostEditorIgnoreTlsDesc,
+            style: TextStyle(fontSize: 12, color: p.textSecondary),
+          ),
+          value: !_tlsVerify,
+          onChanged: (ignore) => setState(() => _tlsVerify = !ignore),
+        ),
+      ],
     ];
   }
 
@@ -767,12 +795,38 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: TextField(
+                controller: _proxmoxSshPortCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: t.hostEditorSshPort,
+                  hintText: '22',
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: TextField(
+                controller: _proxmoxSshUserCtrl,
+                decoration: InputDecoration(
+                  labelText: t.hostEditorSshUser,
+                  hintText: 'root',
+                ),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(t.hostEditorTlsVerify),
-          value: _tlsVerify,
-          onChanged: (v) => setState(() => _tlsVerify = v),
+          title: Text(t.hostEditorIgnoreTls),
+          value: !_tlsVerify,
+          onChanged: (ignore) => setState(() => _tlsVerify = !ignore),
         ),
         const SizedBox(height: 12),
       ],

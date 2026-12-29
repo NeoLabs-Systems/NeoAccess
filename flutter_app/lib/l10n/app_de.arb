@@ -229,6 +229,27 @@
   "settingsSystemServersCount": "Gespeicherte Server",
   "settingsSystemOpenSessions": "Offene Sitzungen",
 
+  "settingsUsernameDesc": "Wird für die Anmeldung auf diesem Server verwendet.",
+  "settingsThisDevice": "Dieses Gerät",
+  "settingsFestiveTitle": "Saisonale Themen",
+  "settingsFestiveDesc": "Dezente saisonale Effekte wie Winterschnee anzeigen.",
+  "settingsQrTitle": "QR-Anmeldung",
+  "settingsScanLoginQr": "Anmelde-QR scannen",
+  "settingsScanLoginQrDesc": "Scannen Sie QR-Anmeldeanfragen von abgemeldeten Geräten und bestätigen Sie sie über diese Sitzung.",
+  "settingsQrCameraTitle": "QR-Code scannen",
+  "settingsQrCameraHint": "Richten Sie die Kamera auf den QR-Code auf dem anderen Bildschirm.",
+  "settingsQrCameraUnavailable": "Kamera-QR-Scanning wird in diesem Browser nicht unterstützt. Scannen Sie den Code mit Ihrer Smartphone-Kamera, während Sie angemeldet sind.",
+  "settingsQrApproveDeviceTitle": "Anmeldung bestätigen?",
+  "settingsQrApproveDeviceDesc": "Diesem Gerät erlauben, sich bei Ihrem Konto anzumelden?",
+  "settingsQrDecline": "Ablehnen",
+
+  "hostEditorIgnoreTls": "Selbstsigniertes TLS-Zertifikat ignorieren",
+  "hostEditorIgnoreTlsDesc": "Empfohlen für Homelab-Proxmox-VE-Nodes mit selbstsignierten Zertifikaten.",
+  "hostEditorSshPort": "SSH-Port",
+  "hostEditorSshUser": "SSH-Benutzer (optional)",
+  "proxmoxIgnoreTlsRetry": "TLS-Zertifikat ignorieren & erneut versuchen",
+  "proxmoxOpenSsh": "SSH",
+
   "paletteHint": "Zu einem Server, Snippet oder einer Seite springen…",
   "paletteEmpty": "Keine passenden Ergebnisse."
 }
