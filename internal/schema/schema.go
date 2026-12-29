@@ -16,6 +16,7 @@ func Steps() []dbx.Step {
 		migration004QrLogin,
 		migration005LoginFailures,
 		migration006Extensions,
+		migration007AccountProfile,
 	}
 }
 
@@ -215,4 +216,9 @@ func migration006Extensions(ctx context.Context, tx *sql.Tx) error {
 		}
 	}
 	return nil
+}
+
+func migration007AccountProfile(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''`)
+	return err
 }

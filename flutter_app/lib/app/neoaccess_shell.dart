@@ -157,7 +157,7 @@ class _NeoAccessShellState extends State<NeoAccessShell> {
       ],
       footer: NeoSidebarAccountCard(
         palette: p,
-        name: user?.username ?? t.settingsPageProfile,
+        name: user?.effectiveName ?? t.settingsPageProfile,
         subtitle: t.navSettings,
         active: settingsActive,
         trailing: Icon(

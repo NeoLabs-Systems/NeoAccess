@@ -90,6 +90,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	}
 
 	authSvc := auth.New(db, box, cfg.AllowRegistration)
+	authSvc.SetSessionStore(sessStore)
 	adminSvc := admin.New(db, authSvc, cfg.Version)
 	vaultSvc := vault.New(db, box)
 	hostsSvc := hosts.New(db, box)

@@ -72,6 +72,7 @@ class AccessUser {
   const AccessUser({
     required this.id,
     required this.username,
+    this.displayName = '',
     required this.email,
     required this.isAdmin,
     this.totpEnabled = false,
@@ -81,15 +82,20 @@ class AccessUser {
 
   final int id;
   final String username;
+  final String displayName;
   final String email;
   final bool isAdmin;
   final bool totpEnabled;
   final bool disabled;
   final String createdAt;
 
+  String get effectiveName =>
+      displayName.trim().isNotEmpty ? displayName.trim() : username;
+
   factory AccessUser.fromJson(Map<String, dynamic> json) => AccessUser(
     id: (json['id'] as num?)?.toInt() ?? 0,
     username: (json['username'] as String?) ?? '',
+    displayName: (json['displayName'] as String?) ?? '',
     email: (json['email'] as String?) ?? '',
     isAdmin: json['isAdmin'] == true,
     totpEnabled: json['totpEnabled'] == true,

@@ -986,4 +986,117 @@ class AppL10nEn extends AppL10n {
   String timeDaysAgo(int count) {
     return '${count}d ago';
   }
+
+  @override
+  String get settingsDisplayName => 'Display name';
+
+  @override
+  String get settingsDisplayNameDesc =>
+      'Shown in the sidebar. Leave blank to use your username.';
+
+  @override
+  String get settingsDisplayNameSaved => 'Display name saved.';
+
+  @override
+  String settingsEmailCurrent(String email) {
+    return 'Current email: $email';
+  }
+
+  @override
+  String get settingsEmailNotSet => 'Not set';
+
+  @override
+  String get settingsEmailPasswordHelp =>
+      'Required to add or change your account email.';
+
+  @override
+  String get settings2faOrRecoveryCode => '2FA or recovery code';
+
+  @override
+  String get settingsSaveEmail => 'Save email';
+
+  @override
+  String get settingsEmailSaved => 'Email address updated.';
+
+  @override
+  String get settingsYourData => 'Your data';
+
+  @override
+  String get settingsExportMyData => 'Export my data';
+
+  @override
+  String get settingsExportDesc =>
+      'Download a JSON copy of your profile, server configs, and snippets (without secrets).';
+
+  @override
+  String get settingsExportButton => 'Export';
+
+  @override
+  String get settingsExportedToast => 'Account export downloaded.';
+
+  @override
+  String get settingsDeleteAccount => 'Delete account';
+
+  @override
+  String get settingsDeleteAccountDesc =>
+      'Permanently delete your account, servers, snippets, and recordings.';
+
+  @override
+  String get settingsDeleteAccountTitle => 'Delete account permanently';
+
+  @override
+  String get settingsDeleteAccountMessage =>
+      'This permanently erases all of your data and cannot be undone. Type your username to confirm.';
+
+  @override
+  String get settingsDeleteAdminBlocked =>
+      'Administrator accounts cannot be deleted while you are the only admin.';
+
+  @override
+  String settingsTypeToConfirm(String phrase) {
+    return 'Type \"$phrase\" to confirm';
+  }
+
+  @override
+  String get settingsPasswordSection => 'Password';
+
+  @override
+  String get settingsNewPassword => 'New password';
+
+  @override
+  String get settingsConfirmNewPassword => 'Confirm new password';
+
+  @override
+  String get settingsChangePassword => 'Change password';
+
+  @override
+  String get settingsPasswordChanged =>
+      'Password updated. Other sessions have been signed out.';
+
+  @override
+  String get settingsPasswordMismatch => 'The new passwords do not match.';
+
+  @override
+  String get settingsPasswordTooShort => 'Use at least 8 characters.';
+
+  @override
+  String get settingsActiveSessions => 'Active sessions';
+
+  @override
+  String get settingsActiveSessionsDesc =>
+      'Devices currently signed in to your NeoAccess account.';
+
+  @override
+  String get settingsSessionRevoke => 'Revoke';
+
+  @override
+  String get settingsSessionSignOutAll => 'Sign out everywhere';
+
+  @override
+  String get settingsSessionEmpty => 'No active sessions found.';
+
+  @override
+  String settingsSessionLastSeen(String ago) {
+    return 'Last seen $ago';
+  }
 }

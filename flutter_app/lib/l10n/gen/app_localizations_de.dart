@@ -994,4 +994,118 @@ class AppL10nDe extends AppL10n {
   String timeDaysAgo(int count) {
     return 'vor $count Tagen';
   }
+
+  @override
+  String get settingsDisplayName => 'Anzeigename';
+
+  @override
+  String get settingsDisplayNameDesc =>
+      'Wird in der Seitenleiste angezeigt. Leer lassen, um deinen Benutzernamen zu verwenden.';
+
+  @override
+  String get settingsDisplayNameSaved => 'Anzeigename gespeichert.';
+
+  @override
+  String settingsEmailCurrent(String email) {
+    return 'Aktuelle E-Mail: $email';
+  }
+
+  @override
+  String get settingsEmailNotSet => 'Nicht festgelegt';
+
+  @override
+  String get settingsEmailPasswordHelp =>
+      'Erforderlich, um deine Konto-E-Mail hinzuzufügen oder zu ändern.';
+
+  @override
+  String get settings2faOrRecoveryCode => '2FA- oder Wiederherstellungscode';
+
+  @override
+  String get settingsSaveEmail => 'E-Mail speichern';
+
+  @override
+  String get settingsEmailSaved => 'E-Mail-Adresse aktualisiert.';
+
+  @override
+  String get settingsYourData => 'Deine Daten';
+
+  @override
+  String get settingsExportMyData => 'Daten exportieren';
+
+  @override
+  String get settingsExportDesc =>
+      'Lade eine JSON-Kopie deines Profils, deiner Server-Konfigurationen und Snippets herunter (ohne Zugangsdaten).';
+
+  @override
+  String get settingsExportButton => 'Exportieren';
+
+  @override
+  String get settingsExportedToast => 'Konto-Export heruntergeladen.';
+
+  @override
+  String get settingsDeleteAccount => 'Konto löschen';
+
+  @override
+  String get settingsDeleteAccountDesc =>
+      'Löscht dein Konto, alle Server, Snippets und Aufnahmen unwiderruflich.';
+
+  @override
+  String get settingsDeleteAccountTitle => 'Konto dauerhaft löschen';
+
+  @override
+  String get settingsDeleteAccountMessage =>
+      'Dadurch werden alle deine Daten unwiderruflich gelöscht. Gib zur Bestätigung deinen Benutzernamen ein.';
+
+  @override
+  String get settingsDeleteAdminBlocked =>
+      'Administrator-Konten können nicht gelöscht werden, solange du der einzige Admin bist.';
+
+  @override
+  String settingsTypeToConfirm(String phrase) {
+    return 'Gib „$phrase“ zur Bestätigung ein';
+  }
+
+  @override
+  String get settingsPasswordSection => 'Passwort';
+
+  @override
+  String get settingsNewPassword => 'Neues Passwort';
+
+  @override
+  String get settingsConfirmNewPassword => 'Neues Passwort bestätigen';
+
+  @override
+  String get settingsChangePassword => 'Passwort ändern';
+
+  @override
+  String get settingsPasswordChanged =>
+      'Passwort aktualisiert. Andere Sitzungen wurden abgemeldet.';
+
+  @override
+  String get settingsPasswordMismatch =>
+      'Die neuen Passwörter stimmen nicht überein.';
+
+  @override
+  String get settingsPasswordTooShort => 'Verwende mindestens 8 Zeichen.';
+
+  @override
+  String get settingsActiveSessions => 'Aktive Sitzungen';
+
+  @override
+  String get settingsActiveSessionsDesc =>
+      'Geräte, die aktuell in deinem NeoAccess-Konto angemeldet sind.';
+
+  @override
+  String get settingsSessionRevoke => 'Beenden';
+
+  @override
+  String get settingsSessionSignOutAll => 'Überall abmelden';
+
+  @override
+  String get settingsSessionEmpty => 'Keine aktiven Sitzungen gefunden.';
+
+  @override
+  String settingsSessionLastSeen(String ago) {
+    return 'Zuletzt aktiv $ago';
+  }
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:neolabs_flutter/neolabs_flutter.dart';
@@ -19,13 +20,15 @@ class AuthStatus {
   final AccessUser? user;
 }
 
-class NeoAccessApi {
+class NeoAccessApi implements NeoAccountTransport {
   NeoAccessApi({String? baseUrl})
     : _http = createNeoHttpClient(sessionCookieName: 'neoaccess.sid'),
       _baseUrl = _resolveBaseUrl(baseUrl);
 
   final NeoHttpClient _http;
   final String _baseUrl;
+
+  late final NeoAccountApi accountApi = NeoAccountApi(this);
 
   static String _resolveBaseUrl(String? explicit) {
     if (explicit != null && explicit.trim().isNotEmpty) {
@@ -49,6 +52,48 @@ class NeoAccessApi {
         'cols': cols.toString(),
         'rows': rows.toString(),
       },
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> json(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) => _json(method, path, body: body);
+
+  @override
+  Future<NeoDownload> download(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final resp = await _http.send(
+      method,
+      _uri(path),
+      headers: body != null
+          ? const <String, String>{'Content-Type': 'application/json'}
+          : null,
+      body: body != null ? jsonEncode(body) : null,
+    );
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw NeoApiException.fromResponse(
+        resp.statusCode,
+        resp.body,
+        headers: resp.headers,
+      );
+    }
+    final disposition =
+        resp.headers['content-disposition'] ??
+        resp.headers['Content-Disposition'];
+    final mime =
+        resp.headers['content-type'] ??
+        resp.headers['Content-Type'] ??
+        'application/json';
+    return NeoDownload(
+      bytes: Uint8List.fromList(utf8.encode(resp.body)),
+      filename: NeoDownload.filenameFrom(disposition, 'neoaccess-export.json'),
+      mimeType: mime,
     );
   }
 
@@ -148,6 +193,46 @@ class NeoAccessApi {
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
+  Future<AccessUser> updateDisplayName(String displayName) async {
+    final data = await _json(
+      'PUT',
+      '/api/account/profile',
+      body: <String, dynamic>{'displayName': displayName},
+    );
+    return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<AccessUser> updateEmail({
+    required String email,
+    required String currentPassword,
+    String code = '',
+  }) async {
+    final data = await _json(
+      'PUT',
+      '/api/account/email',
+      body: <String, dynamic>{
+        'email': email,
+        'currentPassword': currentPassword,
+        if (code.trim().isNotEmpty) 'code': code.trim(),
+      },
+    );
+    return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _json(
+      'PUT',
+      '/api/account/password',
+      body: <String, dynamic>{
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> setup2FA(String password) => _json(
     'POST',
     '/api/auth/2fa/setup',
@@ -163,11 +248,14 @@ class NeoAccessApi {
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
-  Future<AccessUser> disable2FA(String password) async {
+  Future<AccessUser> disable2FA(String password, {String code = ''}) async {
     final data = await _json(
       'POST',
       '/api/auth/2fa/disable',
-      body: <String, dynamic>{'password': password},
+      body: <String, dynamic>{
+        'password': password,
+        if (code.trim().isNotEmpty) 'code': code.trim(),
+      },
     );
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }

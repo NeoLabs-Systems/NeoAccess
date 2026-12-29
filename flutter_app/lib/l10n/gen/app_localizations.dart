@@ -1908,6 +1908,204 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{count}d ago'**
   String timeDaysAgo(int count);
+
+  /// No description provided for @settingsDisplayName.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get settingsDisplayName;
+
+  /// No description provided for @settingsDisplayNameDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown in the sidebar. Leave blank to use your username.'**
+  String get settingsDisplayNameDesc;
+
+  /// No description provided for @settingsDisplayNameSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name saved.'**
+  String get settingsDisplayNameSaved;
+
+  /// No description provided for @settingsEmailCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current email: {email}'**
+  String settingsEmailCurrent(String email);
+
+  /// No description provided for @settingsEmailNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get settingsEmailNotSet;
+
+  /// No description provided for @settingsEmailPasswordHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Required to add or change your account email.'**
+  String get settingsEmailPasswordHelp;
+
+  /// No description provided for @settings2faOrRecoveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'2FA or recovery code'**
+  String get settings2faOrRecoveryCode;
+
+  /// No description provided for @settingsSaveEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Save email'**
+  String get settingsSaveEmail;
+
+  /// No description provided for @settingsEmailSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address updated.'**
+  String get settingsEmailSaved;
+
+  /// No description provided for @settingsYourData.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get settingsYourData;
+
+  /// No description provided for @settingsExportMyData.
+  ///
+  /// In en, this message translates to:
+  /// **'Export my data'**
+  String get settingsExportMyData;
+
+  /// No description provided for @settingsExportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a JSON copy of your profile, server configs, and snippets (without secrets).'**
+  String get settingsExportDesc;
+
+  /// No description provided for @settingsExportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get settingsExportButton;
+
+  /// No description provided for @settingsExportedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Account export downloaded.'**
+  String get settingsExportedToast;
+
+  /// No description provided for @settingsDeleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get settingsDeleteAccount;
+
+  /// No description provided for @settingsDeleteAccountDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete your account, servers, snippets, and recordings.'**
+  String get settingsDeleteAccountDesc;
+
+  /// No description provided for @settingsDeleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account permanently'**
+  String get settingsDeleteAccountTitle;
+
+  /// No description provided for @settingsDeleteAccountMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently erases all of your data and cannot be undone. Type your username to confirm.'**
+  String get settingsDeleteAccountMessage;
+
+  /// No description provided for @settingsDeleteAdminBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator accounts cannot be deleted while you are the only admin.'**
+  String get settingsDeleteAdminBlocked;
+
+  /// No description provided for @settingsTypeToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Type \"{phrase}\" to confirm'**
+  String settingsTypeToConfirm(String phrase);
+
+  /// No description provided for @settingsPasswordSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get settingsPasswordSection;
+
+  /// No description provided for @settingsNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get settingsNewPassword;
+
+  /// No description provided for @settingsConfirmNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm new password'**
+  String get settingsConfirmNewPassword;
+
+  /// No description provided for @settingsChangePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get settingsChangePassword;
+
+  /// No description provided for @settingsPasswordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Password updated. Other sessions have been signed out.'**
+  String get settingsPasswordChanged;
+
+  /// No description provided for @settingsPasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The new passwords do not match.'**
+  String get settingsPasswordMismatch;
+
+  /// No description provided for @settingsPasswordTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters.'**
+  String get settingsPasswordTooShort;
+
+  /// No description provided for @settingsActiveSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Active sessions'**
+  String get settingsActiveSessions;
+
+  /// No description provided for @settingsActiveSessionsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices currently signed in to your NeoAccess account.'**
+  String get settingsActiveSessionsDesc;
+
+  /// No description provided for @settingsSessionRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get settingsSessionRevoke;
+
+  /// No description provided for @settingsSessionSignOutAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out everywhere'**
+  String get settingsSessionSignOutAll;
+
+  /// No description provided for @settingsSessionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No active sessions found.'**
+  String get settingsSessionEmpty;
+
+  /// No description provided for @settingsSessionLastSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen {ago}'**
+  String settingsSessionLastSeen(String ago);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

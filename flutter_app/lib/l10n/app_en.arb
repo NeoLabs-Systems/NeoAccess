@@ -393,5 +393,54 @@
     "placeholders": {
       "count": { "type": "int" }
     }
+  },
+
+  "settingsDisplayName": "Display name",
+  "settingsDisplayNameDesc": "Shown in the sidebar. Leave blank to use your username.",
+  "settingsDisplayNameSaved": "Display name saved.",
+  "settingsEmailCurrent": "Current email: {email}",
+  "@settingsEmailCurrent": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "settingsEmailNotSet": "Not set",
+  "settingsEmailPasswordHelp": "Required to add or change your account email.",
+  "settings2faOrRecoveryCode": "2FA or recovery code",
+  "settingsSaveEmail": "Save email",
+  "settingsEmailSaved": "Email address updated.",
+  "settingsYourData": "Your data",
+  "settingsExportMyData": "Export my data",
+  "settingsExportDesc": "Download a JSON copy of your profile, server configs, and snippets (without secrets).",
+  "settingsExportButton": "Export",
+  "settingsExportedToast": "Account export downloaded.",
+  "settingsDeleteAccount": "Delete account",
+  "settingsDeleteAccountDesc": "Permanently delete your account, servers, snippets, and recordings.",
+  "settingsDeleteAccountTitle": "Delete account permanently",
+  "settingsDeleteAccountMessage": "This permanently erases all of your data and cannot be undone. Type your username to confirm.",
+  "settingsDeleteAdminBlocked": "Administrator accounts cannot be deleted while you are the only admin.",
+  "settingsTypeToConfirm": "Type \"{phrase}\" to confirm",
+  "@settingsTypeToConfirm": {
+    "placeholders": {
+      "phrase": { "type": "String" }
+    }
+  },
+  "settingsPasswordSection": "Password",
+  "settingsNewPassword": "New password",
+  "settingsConfirmNewPassword": "Confirm new password",
+  "settingsChangePassword": "Change password",
+  "settingsPasswordChanged": "Password updated. Other sessions have been signed out.",
+  "settingsPasswordMismatch": "The new passwords do not match.",
+  "settingsPasswordTooShort": "Use at least 8 characters.",
+  "settingsActiveSessions": "Active sessions",
+  "settingsActiveSessionsDesc": "Devices currently signed in to your NeoAccess account.",
+  "settingsSessionRevoke": "Revoke",
+  "settingsSessionSignOutAll": "Sign out everywhere",
+  "settingsSessionEmpty": "No active sessions found.",
+  "settingsSessionLastSeen": "Last seen {ago}",
+  "@settingsSessionLastSeen": {
+    "placeholders": {
+      "ago": { "type": "String" }
+    }
   }
 }
