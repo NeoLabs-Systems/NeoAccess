@@ -152,9 +152,13 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/keys", s.authSvc.RequireAuth(s.handleCreateKey))
 	mux.HandleFunc("DELETE /api/keys/{id}", s.authSvc.RequireAuth(s.handleDeleteKey))
 
-	// Machine-readable agent docs
+	// Human-readable HTML + machine-readable Markdown API & agent docs
 	mux.HandleFunc("GET /api/docs", s.handleAPIDocs)
-	mux.HandleFunc("GET /llms.txt", s.handleAPIDocs)
+	mux.HandleFunc("GET /api/docs.md", s.handleAPIDocsMarkdown)
+	mux.HandleFunc("GET /llms.txt", s.handleAPIDocsMarkdown)
+	mux.HandleFunc("GET /api", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/api/docs", http.StatusMovedPermanently)
+	})
 
 	// External Agent API (/api/v1/*)
 	s.registerAgentAPI(mux)

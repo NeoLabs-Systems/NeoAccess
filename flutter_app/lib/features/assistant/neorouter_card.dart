@@ -6,11 +6,12 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
 import '../../core/widgets.dart';
+import '../../l10n/gen/app_localizations.dart';
 import 'external_url.dart';
 
-/// Shared NeoRouter connection card matching NeoCloud / NeoAgent's Admin &
-/// Settings NeoRouter UI. Supports both OAuth 2.0 device flow sign-in and
-/// direct URL + API key configuration.
+/// Shared NeoRouter connection card matching NeoCloud / NeoAgent's Admin ›
+/// Providers & Settings › AI UI. Supports both OAuth 2.0 device flow sign-in
+/// and direct URL + API key configuration.
 class NeoRouterConnectCard extends StatefulWidget {
   const NeoRouterConnectCard({
     super.key,
@@ -63,15 +64,17 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
   }
 
   void _openLink(String url) {
+    final t = AppL10n.of(context);
     if (!openExternalUrl(url)) {
       unawaited(Clipboard.setData(ClipboardData(text: url)));
       if (mounted) {
-        showNeoToast(context, 'Approval link copied to clipboard');
+        showNeoToast(context, t.aiNeoRouterLinkCopied);
       }
     }
   }
 
   Future<void> _connect() async {
+    final t = AppL10n.of(context);
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => _NeoRouterConnectDialog(
@@ -83,7 +86,7 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
 
     // Direct API key mode finishes immediately.
     if (result['status'] == 'completed') {
-      showNeoToast(context, 'NeoRouter connected');
+      showNeoToast(context, t.aiNeoRouterConnectedToast);
       await _load();
       await widget.controller.refreshAiStatus();
       widget.onChanged?.call();
@@ -106,14 +109,16 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
         final status = (st['status'] as String?) ?? '';
         if (status == 'completed') {
           if (!mounted) return;
-          showNeoToast(context, 'NeoRouter connected');
+          showNeoToast(context, t.aiNeoRouterConnectedToast);
           await _load();
           await widget.controller.refreshAiStatus();
           widget.onChanged?.call();
           return;
         }
         if (status == 'failed') {
-          throw Exception((st['error'] as String?) ?? 'NeoRouter sign-in failed');
+          throw Exception(
+            (st['error'] as String?) ?? 'NeoRouter sign-in failed',
+          );
         }
       }
     } catch (e) {
@@ -132,23 +137,24 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
   }
 
   Future<void> _disconnect() async {
+    final t = AppL10n.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Disconnect NeoRouter?'),
+        title: Text(t.aiNeoRouterDisconnectTitle),
         content: Text(
           _isServer
-              ? 'This disconnects the server-wide NeoRouter connection. Accounts without a personal NeoRouter will lose AI access.'
-              : 'This disconnects your personal NeoRouter connection and falls back to the server default if available.',
+              ? t.aiNeoRouterDisconnectServerBody
+              : t.aiNeoRouterDisconnectUserBody,
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(t.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Disconnect'),
+            child: Text(t.aiNeoRouterDisconnect),
           ),
         ],
       ),
@@ -160,7 +166,7 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
       await _load();
       await widget.controller.refreshAiStatus();
       widget.onChanged?.call();
-      if (mounted) showNeoToast(context, 'NeoRouter disconnected');
+      if (mounted) showNeoToast(context, t.aiNeoRouterDisconnectedToast);
     } catch (e) {
       if (mounted) {
         showNeoToast(
@@ -177,6 +183,7 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final pending = _pending;
 
     Widget row;
@@ -186,7 +193,7 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
       row = NeoSettingsRow(
         palette: p,
         label: 'NeoRouter',
-        description: 'Waiting for approval in NeoRouter · Code: $code',
+        description: t.aiNeoRouterWaiting(code),
         control: Wrap(
           spacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -198,14 +205,14 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
             if (url.isNotEmpty)
               TextButton(
                 onPressed: () => _openLink(url),
-                child: const Text('Open again'),
+                child: Text(t.aiNeoRouterOpenAgain),
               ),
             TextButton(
               onPressed: () => setState(() {
                 _attempt++;
                 _pending = null;
               }),
-              child: const Text('Cancel'),
+              child: Text(t.commonCancel),
             ),
           ],
         ),
@@ -214,7 +221,7 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
       row = NeoSettingsRow(
         palette: p,
         label: 'NeoRouter',
-        description: _loadError ?? 'Checking NeoRouter connection…',
+        description: _loadError ?? t.aiNeoRouterChecking,
         control: _loadError == null
             ? const SizedBox.square(
                 dimension: 16,
@@ -222,7 +229,7 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
               )
             : TextButton(
                 onPressed: () => unawaited(_load()),
-                child: const Text('Retry'),
+                child: Text(t.commonRefresh),
               ),
       );
     } else {
@@ -233,23 +240,24 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
           serverRaw is Map<String, dynamic> && serverRaw['connected'] == true;
 
       if (!connected) {
-        final desc = _isServer
-            ? 'Connect your NeoRouter instance to provide AI models to all users.'
+        final String? desc = _isServer
+            ? null
             : (serverConnected
-                  ? 'Using the server NeoRouter by default. Connect your own to override.'
-                  : 'Connect your personal NeoRouter instance to power the AI assistant.');
+                  ? t.aiNeoRouterServerInUse
+                  : t.aiNeoRouterUserDesc);
         row = NeoSettingsRow(
           palette: p,
           label: 'NeoRouter',
           description: desc,
           control: Wrap(
-            spacing: 10,
+            spacing: 12,
+            runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              _StatusBadge(label: 'Not set up', color: p.textMuted),
+              _StatusPill(label: t.aiNeoRouterNotSetUp, color: p.textMuted),
               OutlinedButton(
                 onPressed: _busy ? null : _connect,
-                child: const Text('Connect'),
+                child: Text(t.aiNeoRouterConnect),
               ),
             ],
           ),
@@ -259,21 +267,22 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
         row = NeoSettingsRow(
           palette: p,
           label: 'NeoRouter',
-          description: address.isNotEmpty ? address : 'Connected',
+          description: address.isNotEmpty ? address : null,
           blurDescription: address.isNotEmpty,
           control: Wrap(
-            spacing: 10,
+            spacing: 12,
+            runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              _StatusBadge(label: 'Connected', color: p.success),
+              _StatusPill(label: t.aiNeoRouterConnected, color: p.success),
               OutlinedButton(
                 onPressed: _busy ? null : _connect,
-                child: const Text('Reconnect'),
+                child: Text(t.aiNeoRouterReconnect),
               ),
               IconButton(
-                tooltip: 'Disconnect',
+                tooltip: t.aiNeoRouterDisconnect,
                 onPressed: _busy ? null : _disconnect,
-                icon: Icon(Icons.delete_outline_rounded, size: 18, color: p.danger),
+                icon: const Icon(Icons.delete_outline, size: 18),
               ),
             ],
           ),
@@ -283,17 +292,15 @@ class _NeoRouterConnectCardState extends State<NeoRouterConnectCard> {
 
     return NeoSettingsGroup(
       palette: p,
-      title: _isServer ? 'NeoRouter (Server)' : 'Personal NeoRouter',
-      description: _isServer
-          ? 'Routes AI assistant requests across your configured NeoRouter providers.'
-          : 'Optional account-level NeoRouter connection.',
+      title: _isServer ? t.aiNeoRouterServerTitle : t.aiNeoRouterUserTitle,
+      description: _isServer ? t.aiNeoRouterServerDesc : t.aiNeoRouterUserDesc,
       children: <Widget>[row],
     );
   }
 }
 
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.label, required this.color});
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -303,9 +310,8 @@ class _StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(NeoRadius.pill),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Text(
         label,
@@ -348,13 +354,14 @@ class _NeoRouterConnectDialogState extends State<_NeoRouterConnectDialog> {
   }
 
   Future<void> _submit() async {
+    final t = AppL10n.of(context);
     final addr = _addressCtrl.text.trim();
     if (addr.isEmpty) {
-      setState(() => _error = 'Enter your NeoRouter address.');
+      setState(() => _error = t.aiNeoRouterAddressRequired);
       return;
     }
     if (_manualKey && _apiKeyCtrl.text.trim().isEmpty) {
-      setState(() => _error = 'Enter a NeoRouter API key.');
+      setState(() => _error = t.aiNeoRouterKeyRequired);
       return;
     }
     setState(() {
@@ -370,9 +377,7 @@ class _NeoRouterConnectDialogState extends State<_NeoRouterConnectDialog> {
       if (mounted) Navigator.of(context).pop(res);
     } catch (e) {
       if (mounted) {
-        setState(
-          () => _error = e is NeoApiException ? e.message : '$e',
-        );
+        setState(() => _error = e is NeoApiException ? e.message : '$e');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -382,8 +387,9 @@ class _NeoRouterConnectDialogState extends State<_NeoRouterConnectDialog> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     return AlertDialog(
-      title: const Text('Connect NeoRouter'),
+      title: Text(t.aiNeoRouterConnectTitle),
       content: SizedBox(
         width: 440,
         child: Column(
@@ -391,15 +397,17 @@ class _NeoRouterConnectDialogState extends State<_NeoRouterConnectDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              'Enter the address of your NeoRouter instance to sign in with one click, or supply an API key directly.',
-              style: TextStyle(fontSize: 13, color: p.textSecondary),
+              t.aiNeoRouterConnectBody,
+              style: TextStyle(fontSize: 13, color: p.textSecondary, height: 1.4),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             TextField(
               controller: _addressCtrl,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'NeoRouter address',
+              autocorrect: false,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: t.aiNeoRouterAddressLabel,
                 hintText: 'https://router.example.com',
               ),
               onSubmitted: (_) => _submitting ? null : _submit(),
@@ -408,8 +416,8 @@ class _NeoRouterConnectDialogState extends State<_NeoRouterConnectDialog> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Use API key directly'),
-              subtitle: const Text('Skip browser OAuth sign-in'),
+              title: Text(t.aiNeoRouterManualKey),
+              subtitle: Text(t.aiNeoRouterManualKeyDesc),
               value: _manualKey,
               onChanged: (v) => setState(() => _manualKey = v),
             ),
@@ -418,9 +426,11 @@ class _NeoRouterConnectDialogState extends State<_NeoRouterConnectDialog> {
               TextField(
                 controller: _apiKeyCtrl,
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'API key',
-                  hintText: 'nr_...',
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: t.aiNeoRouterApiKeyLabel,
+                  hintText: 'nrt_...',
                 ),
                 onSubmitted: (_) => _submitting ? null : _submit(),
               ),
@@ -435,7 +445,7 @@ class _NeoRouterConnectDialogState extends State<_NeoRouterConnectDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(t.commonCancel),
         ),
         FilledButton(
           onPressed: _submitting ? null : _submit,
@@ -444,7 +454,11 @@ class _NeoRouterConnectDialogState extends State<_NeoRouterConnectDialog> {
                   dimension: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(_manualKey ? 'Save connection' : 'Continue'),
+              : Text(
+                  _manualKey
+                      ? t.aiNeoRouterSaveConnection
+                      : t.aiNeoRouterContinue,
+                ),
         ),
       ],
     );

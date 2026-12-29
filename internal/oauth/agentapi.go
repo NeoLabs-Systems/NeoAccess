@@ -76,15 +76,20 @@ func (s *Service) requireKey(scope string, next func(http.ResponseWriter, *http.
 }
 
 func (s *Service) v1Me(w http.ResponseWriter, r *http.Request, key APIKey) {
-	var username, email, displayName, role string
+	var username, email, displayName string
+	var isAdmin int
 	err := s.db.R.QueryRowContext(
 		r.Context(),
-		`SELECT username, COALESCE(email, ''), COALESCE(display_name, ''), role FROM users WHERE id = ?`,
+		`SELECT username, COALESCE(email, ''), COALESCE(display_name, ''), is_admin FROM users WHERE id = ?`,
 		key.UserID,
-	).Scan(&username, &email, &displayName, &role)
+	).Scan(&username, &email, &displayName, &isAdmin)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to load user profile")
 		return
+	}
+	role := "user"
+	if isAdmin != 0 {
+		role = "admin"
 	}
 	origin := s.publicOrigin(r)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
@@ -94,6 +99,7 @@ func (s *Service) v1Me(w http.ResponseWriter, r *http.Request, key APIKey) {
 			"email":       email,
 			"displayName": displayName,
 			"role":        role,
+			"isAdmin":     isAdmin != 0,
 		},
 		"key": map[string]any{
 			"id":        key.ID,
@@ -494,7 +500,7 @@ func (s *Service) v1CreateGroup(w http.ResponseWriter, r *http.Request, key APIK
 func (s *Service) v1ListSnippets(w http.ResponseWriter, r *http.Request, key APIKey) {
 	rows, err := s.db.R.QueryContext(
 		r.Context(),
-		`SELECT id, name, description, command, tags_json, created_at, updated_at
+		`SELECT id, name, description, command, tags_json, host_id, created_at, updated_at
 		 FROM snippets WHERE user_id = ? ORDER BY LOWER(name)`,
 		key.UserID,
 	)
@@ -506,7 +512,8 @@ func (s *Service) v1ListSnippets(w http.ResponseWriter, r *http.Request, key API
 	out := make([]map[string]any, 0)
 	for rows.Next() {
 		var id, name, desc, cmd, tagsJSON, createdAt, updatedAt string
-		if err := rows.Scan(&id, &name, &desc, &cmd, &tagsJSON, &createdAt, &updatedAt); err != nil {
+		var hostID sql.NullString
+		if err := rows.Scan(&id, &name, &desc, &cmd, &tagsJSON, &hostID, &createdAt, &updatedAt); err != nil {
 			httpx.Error(w, http.StatusInternalServerError, "Failed to decode snippet")
 			return
 		}
@@ -515,7 +522,7 @@ func (s *Service) v1ListSnippets(w http.ResponseWriter, r *http.Request, key API
 		if tags == nil {
 			tags = []string{}
 		}
-		out = append(out, map[string]any{
+		item := map[string]any{
 			"id":          id,
 			"name":        name,
 			"description": desc,
@@ -523,7 +530,11 @@ func (s *Service) v1ListSnippets(w http.ResponseWriter, r *http.Request, key API
 			"tags":        tags,
 			"createdAt":   createdAt,
 			"updatedAt":   updatedAt,
-		})
+		}
+		if hostID.Valid && strings.TrimSpace(hostID.String) != "" {
+			item["hostId"] = hostID.String
+		}
+		out = append(out, item)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"snippets": out})
 }
@@ -534,6 +545,7 @@ func (s *Service) v1CreateSnippet(w http.ResponseWriter, r *http.Request, key AP
 		Description string   `json:"description"`
 		Command     string   `json:"command"`
 		Tags        []string `json:"tags"`
+		HostID      *string  `json:"hostId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "Invalid JSON payload")
@@ -545,6 +557,16 @@ func (s *Service) v1CreateSnippet(w http.ResponseWriter, r *http.Request, key AP
 		httpx.Error(w, http.StatusBadRequest, "name and command are required")
 		return
 	}
+	var hostID sql.NullString
+	if body.HostID != nil && strings.TrimSpace(*body.HostID) != "" {
+		trimmed := strings.TrimSpace(*body.HostID)
+		var exists int
+		if err := s.db.R.QueryRowContext(r.Context(), `SELECT 1 FROM hosts WHERE id = ? AND user_id = ?`, trimmed, key.UserID).Scan(&exists); err != nil {
+			httpx.Error(w, http.StatusBadRequest, "hostId does not match any server owned by this user")
+			return
+		}
+		hostID = sql.NullString{String: trimmed, Valid: true}
+	}
 	tags := body.Tags
 	if tags == nil {
 		tags = []string{}
@@ -553,21 +575,25 @@ func (s *Service) v1CreateSnippet(w http.ResponseWriter, r *http.Request, key AP
 	id := uuid.NewString()
 	_, err := s.db.W.ExecContext(
 		r.Context(),
-		`INSERT INTO snippets (id, user_id, name, description, command, tags_json) VALUES (?, ?, ?, ?, ?, ?)`,
-		id, key.UserID, body.Name, strings.TrimSpace(body.Description), body.Command, string(tagsJSON),
+		`INSERT INTO snippets (id, user_id, name, description, command, tags_json, host_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		id, key.UserID, body.Name, strings.TrimSpace(body.Description), body.Command, string(tagsJSON), hostID,
 	)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to create snippet")
 		return
 	}
+	respSnippet := map[string]any{
+		"id":          id,
+		"name":        body.Name,
+		"description": strings.TrimSpace(body.Description),
+		"command":     body.Command,
+		"tags":        tags,
+	}
+	if hostID.Valid {
+		respSnippet["hostId"] = hostID.String
+	}
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{
-		"snippet": map[string]any{
-			"id":          id,
-			"name":        body.Name,
-			"description": strings.TrimSpace(body.Description),
-			"command":     body.Command,
-			"tags":        tags,
-		},
+		"snippet": respSnippet,
 	})
 }
 

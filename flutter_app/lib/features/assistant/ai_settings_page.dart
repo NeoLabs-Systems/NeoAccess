@@ -5,6 +5,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
 import '../../core/widgets.dart';
+import '../../l10n/gen/app_localizations.dart';
 import 'neorouter_card.dart';
 
 /// Settings › AI page, modeled after NeoCloud's Settings › AI.
@@ -44,13 +45,14 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   }
 
   Future<void> _setEnabled(bool enabled) async {
+    final t = AppL10n.of(context);
     setState(() => _saving = true);
     try {
       await widget.controller.updateUserAiSettings(enabled: enabled);
       if (mounted) {
         showNeoToast(
           context,
-          enabled ? 'AI Assistant enabled' : 'AI Assistant disabled',
+          enabled ? t.aiUserEnabledToast : t.aiUserDisabledToast,
         );
       }
     } catch (e) {
@@ -67,10 +69,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   }
 
   Future<void> _setModel(String model) async {
+    final t = AppL10n.of(context);
     setState(() => _saving = true);
     try {
       await widget.controller.updateUserAiSettings(model: model);
-      if (mounted) showNeoToast(context, 'Model updated');
+      if (mounted) showNeoToast(context, t.aiModelUpdatedToast);
     } catch (e) {
       if (mounted) {
         showNeoToast(
@@ -87,6 +90,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     final c = widget.controller;
     final isAdmin = c.user?.isAdmin == true;
 
@@ -100,18 +104,16 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     if (!c.aiServerEnabled) {
       return NeoAccessEmptyState(
         icon: Icons.auto_awesome_outlined,
-        title: 'AI Assistant is turned off',
-        description: isAdmin
-            ? 'Enable the AI Assistant and connect NeoRouter under Admin › AI to make it available for accounts.'
-            : 'An administrator has not enabled the AI Assistant on this server yet.',
+        title: t.aiDisabledTitle,
+        description: isAdmin ? t.aiDisabledAdminDesc : t.aiDisabledUserDesc,
         action: isAdmin
             ? FilledButton.icon(
                 onPressed: () {
-                  c.setAdminTab('ai');
+                  c.setAdminTab('providers');
                   c.setTab(AppTab.admin);
                 },
-                icon: const Icon(Icons.admin_panel_settings_outlined, size: 17),
-                label: const Text('Open Admin › AI'),
+                icon: const Icon(Icons.key_outlined, size: 17),
+                label: Text(t.aiOpenAdminProviders),
               )
             : null,
       );
@@ -127,16 +129,15 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
       children: <Widget>[
         NeoSettingsGroup(
           palette: p,
-          title: 'AI Assistant',
-          description:
-              'Adds a NeoAgent-style assistant button in the bottom-right corner that can inspect and manage your servers, run SSH commands with your approval, and create snippets.',
+          title: t.aiAdminTitle,
+          description: t.aiUserDescription,
           children: <Widget>[
             NeoSettingsRow(
               palette: p,
-              label: 'Enable AI Assistant',
+              label: t.aiAdminEnable,
               description: c.aiAvailable
-                  ? 'Show the AI Assistant launcher on this account.'
-                  : 'Connect NeoRouter (in Admin › AI or below) to start chatting.',
+                  ? t.aiUserEnableDesc
+                  : t.aiUserConnectHint,
               control: Switch(
                 value: c.aiUserEnabled,
                 onChanged: _saving ? null : (v) => unawaited(_setEnabled(v)),
@@ -145,8 +146,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
             if (_models.isNotEmpty)
               NeoSettingsRow(
                 palette: p,
-                label: 'Model',
-                description: 'Model used for assistant replies and tool calls.',
+                label: t.aiModelLabel,
+                description: t.aiModelDescription,
                 control: SizedBox(
                   width: 240,
                   child: DropdownButtonFormField<String>(

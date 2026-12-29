@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
+import '../../l10n/gen/app_localizations.dart';
+import 'external_url.dart';
 
 class _NeoAccessAgentTransport implements NeoAgentTransport {
   _NeoAccessAgentTransport(this.controller);
@@ -53,7 +57,8 @@ class _NeoAccessAgentTransport implements NeoAgentTransport {
 }
 
 /// Wraps the authenticated NeoAccess shell in [NeoAssistantHost] with the
-/// NeoAgent-style animated dot-matrix mascot in the bottom-right corner.
+/// NeoAgent-style animated dot-matrix mascot in the bottom-right corner and
+/// Markdown formatting matching NeoRouter & neolabs-flutter.
 /// Only visible when AI is enabled server-wide AND opted in under Settings › AI.
 class NeoAccessAssistantOverlay extends StatefulWidget {
   const NeoAccessAssistantOverlay({
@@ -71,7 +76,13 @@ class NeoAccessAssistantOverlay extends StatefulWidget {
 }
 
 class _NeoAccessAssistantOverlayState extends State<NeoAccessAssistantOverlay> {
-  late final NeoAgentSession _session;
+  final GlobalKey _childKey = GlobalKey();
+  NeoAgentSession? _session;
+  String? _sessionFor;
+
+  static final NeoAssistantAvatarBuilder _avatar = neoMascotAvatar(
+    product: 'NeoAccess',
+  );
 
   static const Map<String, IconData> _toolIcons = <String, IconData>{
     'list_servers': Icons.dns_outlined,
@@ -88,87 +99,203 @@ class _NeoAccessAssistantOverlayState extends State<NeoAccessAssistantOverlay> {
     'delete_snippet': Icons.delete_outline_rounded,
   };
 
-  static const List<NeoAssistantStarter> _starters = <NeoAssistantStarter>[
+  @override
+  void dispose() {
+    _session?.dispose();
+    super.dispose();
+  }
+
+  NeoAgentSession _sessionOf(NeoAssistantStrings strings, String language) {
+    final who = '${widget.controller.user?.id}/$language';
+    if (_session == null || _sessionFor != who) {
+      _session?.dispose();
+      _sessionFor = who;
+      _session = NeoAgentSession(
+        transport: _NeoAccessAgentTransport(widget.controller),
+        strings: strings,
+        onLink: _openLink,
+        icons: _toolIcons,
+      )..load();
+    }
+    return _session!..strings = strings;
+  }
+
+  void _openLink(String target) {
+    final normalized = target.trim().toLowerCase();
+    for (final tab in AppTab.values) {
+      if (tab.name == normalized) {
+        if (tab == AppTab.admin && widget.controller.user?.isAdmin != true) {
+          return;
+        }
+        widget.controller.setTab(tab);
+        if (MediaQuery.sizeOf(context).width < NeoBreakpoints.mobile) {
+          _session?.controller.hide();
+        }
+        return;
+      }
+    }
+    if (target.startsWith('http://') || target.startsWith('https://')) {
+      openExternalUrl(target);
+    }
+  }
+
+  List<NeoAssistantStarter> _starters(AppL10n t) => <NeoAssistantStarter>[
     NeoAssistantStarter(
       icon: Icons.monitor_heart_outlined,
-      title: 'Check server status',
-      caption: 'List my servers and test connectivity',
-      prompt: 'List my servers and test if they are reachable.',
+      title: t.assistStartStatusTitle,
+      caption: t.assistStartStatusCaption,
+      prompt: t.assistStartStatusPrompt,
     ),
     NeoAssistantStarter(
       icon: Icons.terminal_rounded,
-      title: 'Run an SSH command',
-      caption: 'Inspect uptime, disk usage, or logs over SSH',
-      prompt: 'List my SSH servers so I can run a quick health check command.',
+      title: t.assistStartSshTitle,
+      caption: t.assistStartSshCaption,
+      prompt: t.assistStartSshPrompt,
     ),
     NeoAssistantStarter(
       icon: Icons.add_box_outlined,
-      title: 'Add a new server',
-      caption: 'Create an SSH, SFTP, Docker, VNC, or Proxmox host',
-      prompt: 'Help me add a new server to NeoAccess.',
+      title: t.assistStartAddTitle,
+      caption: t.assistStartAddCaption,
+      prompt: t.assistStartAddPrompt,
     ),
     NeoAssistantStarter(
       icon: Icons.code_rounded,
-      title: 'Create a snippet',
-      caption: 'Save a reusable shell command for quick execution',
-      prompt: 'Create a useful system diagnostics snippet for Linux servers.',
+      title: t.assistStartSnippetTitle,
+      caption: t.assistStartSnippetCaption,
+      prompt: t.assistStartSnippetPrompt,
     ),
   ];
 
-  NeoAssistantStrings _strings() => NeoAssistantStrings(
-    title: 'NeoAccess Assistant',
-    subtitle: '/ neoaccess',
-    eyebrow: 'NEOACCESS · AI',
-    greeting: 'How can I help with your servers?',
-    intro:
-        'I can inspect and manage your servers, create snippets, and run SSH commands end-to-end (always asking your approval before changing anything or running commands).',
-    placeholder: 'Ask to inspect servers, run SSH commands, create snippets…',
-    statusLine: widget.controller.aiAvailable
-        ? 'Connected via NeoRouter · ${widget.controller.aiModel}'
-        : 'NeoRouter not connected yet',
-    sendHint: 'Enter to send',
-    launcherTooltip: 'NeoAccess AI Assistant',
-    closeLabel: 'Close',
-    newChat: 'New chat',
-    thinking: 'Working…',
-    stepsCount: (n) => n == 1 ? '1 step' : '$n steps',
-    waitingForOk: 'Waiting for your approval',
-    allowOnce: 'Allow once',
-    notNow: 'Not now',
-    copy: 'Copy',
-    copied: 'Copied',
-    failed: 'Request failed',
-    messageLabel: 'Message',
-    sendLabel: 'Send',
-  );
+  NeoAssistantStrings _strings(AppL10n t, Locale locale) {
+    final now = DateTime.now();
+    final tag = locale.toLanguageTag();
+    return NeoAssistantStrings(
+      title: t.assistTitle,
+      subtitle: '/ neoaccess',
+      eyebrow:
+          '${DateFormat.EEEE(tag).format(now)} · ${DateFormat.MMMd(tag).format(now)}',
+      greeting: now.hour < 12
+          ? t.assistMorning
+          : now.hour < 18
+          ? t.assistAfternoon
+          : t.assistEvening,
+      intro: t.assistIntro,
+      placeholder: t.assistPlaceholder,
+      statusLine: widget.controller.aiAvailable
+          ? t.assistStatusConnected(widget.controller.aiModel)
+          : t.assistStatusDisconnected,
+      sendHint: t.assistSendHint,
+      launcherTooltip: t.assistOpen,
+      closeLabel: t.commonClose,
+      newChat: t.assistNewChat,
+      thinking: t.assistThinking,
+      stepsCount: t.assistSteps,
+      waitingForOk: t.assistWaiting,
+      allowOnce: t.assistAllow,
+      notNow: t.assistNotNow,
+      copy: t.commonCopy,
+      copied: t.commonCopied,
+      failed: t.assistFailed,
+      messageLabel: t.assistMessage,
+      sendLabel: t.assistSend,
+    );
+  }
 
-  @override
-  void initState() {
-    super.initState();
-    _session = NeoAgentSession(
-      transport: _NeoAccessAgentTransport(widget.controller),
-      strings: _strings(),
-      icons: _toolIcons,
+  Widget _buildMarkdown(BuildContext context, String text) {
+    final p = paletteOf(context);
+    final body = TextStyle(fontSize: 14.5, height: 1.55, color: p.textPrimary);
+    final mono = TextStyle(
+      fontFamily: kNeoFontMono,
+      package: kNeoFontPackage,
+      fontSize: 12.5,
+      height: 1.5,
+      color: p.textPrimary,
+    );
+    return MarkdownBody(
+      data: text,
+      selectable: true,
+      onTapLink: (_, href, _) {
+        if (href != null && href.isNotEmpty) {
+          openExternalUrl(href);
+        }
+      },
+      styleSheet: MarkdownStyleSheet(
+        p: body,
+        strong: body.copyWith(fontWeight: FontWeight.w600),
+        em: body.copyWith(fontStyle: FontStyle.italic),
+        a: body.copyWith(
+          color: p.accent,
+          decoration: TextDecoration.underline,
+          decorationColor: p.accent,
+        ),
+        h1: body.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+        h2: body.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700),
+        h3: body.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+        h4: body.copyWith(fontWeight: FontWeight.w600),
+        h1Padding: const EdgeInsets.only(top: 6),
+        h2Padding: const EdgeInsets.only(top: 6),
+        h3Padding: const EdgeInsets.only(top: 4),
+        blockSpacing: 10,
+        listBullet: body,
+        listIndent: 20,
+        code: mono.copyWith(backgroundColor: p.bgTertiary),
+        codeblockPadding: const EdgeInsets.all(12),
+        codeblockDecoration: BoxDecoration(
+          color: p.bgTertiary,
+          borderRadius: BorderRadius.circular(NeoRadius.control),
+          border: Border.all(color: p.border),
+        ),
+        blockquote: body.copyWith(color: p.textSecondary),
+        blockquotePadding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+        blockquoteDecoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(color: p.accent.withValues(alpha: 0.6), width: 3),
+          ),
+        ),
+        // Tables keep their natural width and scroll sideways in the bubble.
+        tableColumnWidth: const IntrinsicColumnWidth(),
+        tableHead: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: p.textPrimary,
+        ),
+        tableBody: TextStyle(fontSize: 12.5, color: p.textPrimary),
+        tableBorder: TableBorder.all(color: p.border),
+        tableCellsPadding: const EdgeInsets.symmetric(
+          horizontal: 8,
+          vertical: 4,
+        ),
+        horizontalRuleDecoration: BoxDecoration(
+          border: Border(top: BorderSide(color: p.border)),
+        ),
+      ),
     );
   }
 
   @override
-  void dispose() {
-    _session.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final strings = _strings();
-    _session.strings = strings;
+    final child = KeyedSubtree(key: _childKey, child: widget.child);
+    if (!widget.controller.showAssistant || widget.controller.user == null) {
+      if (_session != null) {
+        _session!.dispose();
+        _session = null;
+        _sessionFor = null;
+      }
+      return child;
+    }
+    final t = AppL10n.of(context);
+    final locale = Localizations.localeOf(context);
+    final strings = _strings(t, locale);
+    final session = _sessionOf(strings, locale.languageCode);
     return NeoAssistantHost(
-      enabled: widget.controller.showAssistant,
-      controller: _session.controller,
+      enabled: true,
+      controller: session.controller,
       strings: strings,
-      avatarBuilder: neoMascotAvatar(product: 'NeoAccess'),
-      starters: _starters,
-      child: widget.child,
+      avatarBuilder: _avatar,
+      textBuilder: _buildMarkdown,
+      onLink: _openLink,
+      starters: _starters(t),
+      child: child,
     );
   }
 }

@@ -1,4 +1,5 @@
-# Publishes the NeoAccess landing page and Download Centre (landing/) to GitHub Pages.
+# Publishes the NeoAccess landing page, Download Centre, and /api/docs reference
+# (cmd/neoaccess-docs) to GitHub Pages, matching NeoRouter's site workflow.
 name: Build Site
 
 on:
@@ -7,6 +8,10 @@ on:
       - main
     paths:
       - landing/**
+      - internal/oauth/**
+      - cmd/neoaccess-docs/**
+      - go.mod
+      - go.sum
       - .github/workflows/build-site.yml
   workflow_dispatch:
 
@@ -27,15 +32,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
       - name: Set up Pages
         uses: actions/configure-pages@v6
         with:
           enablement: true
 
+      - name: Build API docs
+        run: go run ./cmd/neoaccess-docs --origin "$NEOACCESS_DOCS_ORIGIN" --out build/api-docs
+        env:
+          NEOACCESS_DOCS_ORIGIN: ${{ vars.NEOACCESS_DOCS_ORIGIN }}
+
       - name: Assemble site
         run: |
-          mkdir -p _site
+          mkdir -p _site/api/docs
           cp -r landing/* _site/
+          cp build/api-docs/index.html _site/api/docs/index.html
+          cp build/api-docs/index.md _site/api/docs/index.md
+          cp build/api-docs/index.html _site/api/index.html
+          cp build/api-docs/index.md _site/api/index.md
+          cp build/api-docs/index.md _site/llms.txt
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5

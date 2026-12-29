@@ -37,18 +37,17 @@ extension on _SettingsPage {
   String label(AppL10n t) => switch (this) {
     _SettingsPage.profile => t.settingsPageProfile,
     _SettingsPage.security => t.settingsPageSecurity,
-    _SettingsPage.connectedApps => 'Connected apps & API',
+    _SettingsPage.connectedApps => t.settingsPageConnectedApps,
     _SettingsPage.general => t.settingsPageGeneral,
-    _SettingsPage.ai => 'AI',
+    _SettingsPage.ai => t.settingsPageAi,
   };
 
   String description(AppL10n t) => switch (this) {
     _SettingsPage.profile => t.settingsPageProfileDescription,
     _SettingsPage.security => t.settingsPageSecurityDescription,
-    _SettingsPage.connectedApps =>
-      'OAuth 2.0 apps, external agents, and scoped API keys.',
+    _SettingsPage.connectedApps => t.settingsPageConnectedAppsDesc,
     _SettingsPage.general => t.settingsPageGeneralDescription,
-    _SettingsPage.ai => 'AI assistant, model selection, and NeoRouter.',
+    _SettingsPage.ai => t.settingsPageAiDesc,
   };
 }
 
@@ -79,7 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     final saved = widget.controller.settingsPage;
     for (final p in _SettingsPage.values) {
-      if (p.name == saved) {
+      if (p.name == saved && _isPageVisible(p)) {
         _selected = p;
         break;
       }
@@ -92,9 +91,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
+  bool _isPageVisible(_SettingsPage page) {
+    if (page == _SettingsPage.ai) {
+      return widget.controller.aiServerEnabled ||
+          widget.controller.user?.isAdmin == true;
+    }
+    return true;
+  }
+
   List<_SettingsPage> _filteredPages(AppL10n t) {
     final q = _search.text.trim().toLowerCase();
     return _SettingsPage.values
+        .where(_isPageVisible)
         .where(
           (page) =>
               q.isEmpty ||
@@ -106,6 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _open(_SettingsPage page) {
+    if (!_isPageVisible(page)) return;
     widget.controller.setSettingsPage(page.name);
     setState(() {
       _selected = page;
@@ -122,7 +131,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < _railBreakpoint;
-        final shown = _selected ?? _SettingsPage.profile;
+        final selected = _selected != null && _isPageVisible(_selected!)
+            ? _selected
+            : null;
+        final shown = selected ?? _SettingsPage.profile;
 
         final sections = <NeoSettingsNavSection>[
           for (final scope in _SettingsScope.values)
@@ -144,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           palette: p,
           breakpoint: _railBreakpoint,
           railWidth: _railWidth,
-          showNavigationOnCompact: _selected == null,
+          showNavigationOnCompact: selected == null,
           navigation: NeoSettingsNav(
             palette: p,
             title: t.navSettings,

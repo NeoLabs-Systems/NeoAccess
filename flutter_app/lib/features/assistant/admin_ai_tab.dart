@@ -5,10 +5,12 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
 import '../../core/widgets.dart';
+import '../../l10n/gen/app_localizations.dart';
 import 'neorouter_card.dart';
 
-/// Admin › AI tab: server-wide AI switch, default model selection, and
-/// server-wide NeoRouter connection card.
+/// Admin › Providers tab, aligned with NeoCloud & NeoAgent:
+/// NeoRouter provider connection first, followed by server-wide AI Assistant
+/// controls and default model selection.
 class AdminAiTab extends StatefulWidget {
   const AdminAiTab({super.key, required this.controller});
 
@@ -56,6 +58,7 @@ class _AdminAiTabState extends State<AdminAiTab> {
   }
 
   Future<void> _save({bool? enabled, String? model}) async {
+    final t = AppL10n.of(context);
     setState(() => _saving = true);
     try {
       final cfg = await widget.controller.api.updateAdminAiConfig(
@@ -68,7 +71,7 @@ class _AdminAiTabState extends State<AdminAiTab> {
         _enabled = cfg['enabled'] == true;
         _model = (cfg['model'] as String?) ?? 'auto:default';
       });
-      showNeoToast(context, 'AI settings saved');
+      showNeoToast(context, t.aiAdminSaved);
     } catch (e) {
       if (mounted) {
         showNeoToast(
@@ -85,6 +88,7 @@ class _AdminAiTabState extends State<AdminAiTab> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final t = AppL10n.of(context);
     if (_loading) {
       return const Padding(
         padding: EdgeInsets.all(48),
@@ -100,17 +104,25 @@ class _AdminAiTabState extends State<AdminAiTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        NeoRouterConnectCard(
+          controller: widget.controller,
+          scope: 'server',
+          onChanged: () => unawaited(_load()),
+        ),
         NeoSettingsGroup(
           palette: p,
-          title: 'AI Assistant',
-          description:
-              'Control whether accounts on this NeoAccess server can opt into the AI Assistant.',
+          title: t.aiAdminTitle,
+          description: t.aiAdminDescription,
+          trailing: IconButton(
+            tooltip: t.commonRefresh,
+            onPressed: _saving ? null : () => unawaited(_load()),
+            icon: const Icon(Icons.refresh_rounded, size: 19),
+          ),
           children: <Widget>[
             NeoSettingsRow(
               palette: p,
-              label: 'Enable AI Assistant',
-              description:
-                  'Users can then enable the assistant individually under Settings › AI.',
+              label: t.aiAdminEnable,
+              description: t.aiAdminEnableDescription,
               control: Switch(
                 value: _enabled,
                 onChanged: _saving
@@ -121,10 +133,10 @@ class _AdminAiTabState extends State<AdminAiTab> {
             if (_models.isNotEmpty)
               NeoSettingsRow(
                 palette: p,
-                label: 'Default model',
-                description: 'Used for accounts that have not picked a model.',
-                control: SizedBox(
-                  width: 240,
+                label: t.aiAdminDefaultModel,
+                description: t.aiAdminDefaultModelDescription,
+                control: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
                   child: DropdownButtonFormField<String>(
                     initialValue: selectedModel,
                     isDense: true,
@@ -154,11 +166,6 @@ class _AdminAiTabState extends State<AdminAiTab> {
                 ),
               ),
           ],
-        ),
-        NeoRouterConnectCard(
-          controller: widget.controller,
-          scope: 'server',
-          onChanged: () => unawaited(_load()),
         ),
       ],
     );

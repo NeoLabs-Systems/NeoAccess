@@ -93,8 +93,8 @@ func TestOAuthDiscoveryAndDocs(t *testing.T) {
 		t.Fatalf("unexpected docs_url: %v", meta["docs_url"])
 	}
 
-	// /api/docs and /llms.txt
-	for _, path := range []string{"/api/docs", "/llms.txt"} {
+	// /api/docs (default/agent), /api/docs.md, /api/docs?format=md, and /llms.txt return Markdown
+	for _, path := range []string{"/api/docs", "/api/docs.md", "/api/docs?format=md", "/llms.txt"} {
 		r, err := http.Get(srv.URL + path)
 		if err != nil {
 			t.Fatalf("GET %s: %v", path, err)
@@ -111,6 +111,44 @@ func TestOAuthDiscoveryAndDocs(t *testing.T) {
 		if !strings.Contains(buf.String(), srv.URL+"/api/v1") {
 			t.Fatalf("%s missing origin base URL", path)
 		}
+	}
+
+	// Browser Accept: text/html on /api/docs returns styled HTML docs page
+	htmlReq, _ := http.NewRequest("GET", srv.URL+"/api/docs", nil)
+	htmlReq.Header.Set("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
+	htmlResp, err := http.DefaultClient.Do(htmlReq)
+	if err != nil {
+		t.Fatalf("GET /api/docs HTML: %v", err)
+	}
+	htmlBuf := new(bytes.Buffer)
+	_, _ = htmlBuf.ReadFrom(htmlResp.Body)
+	htmlResp.Body.Close()
+	if htmlResp.StatusCode != http.StatusOK {
+		t.Fatalf("/api/docs HTML status %d", htmlResp.StatusCode)
+	}
+	if ct := htmlResp.Header.Get("Content-Type"); !strings.Contains(ct, "text/html") {
+		t.Fatalf("/api/docs HTML unexpected content-type %q", ct)
+	}
+	htmlStr := htmlBuf.String()
+	for _, want := range []string{"<h1>NeoAccess API</h1>", `<div class="table"><table>`, srv.URL + "/api/v1", `/api/docs.md`} {
+		if !strings.Contains(htmlStr, want) {
+			t.Fatalf("/api/docs HTML missing %q", want)
+		}
+	}
+
+	// GET /api redirects permanently to /api/docs (like NeoRouter)
+	noRedirect := &http.Client{
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	redirResp, err := noRedirect.Get(srv.URL + "/api")
+	if err != nil {
+		t.Fatalf("GET /api: %v", err)
+	}
+	redirResp.Body.Close()
+	if redirResp.StatusCode != http.StatusMovedPermanently || redirResp.Header.Get("Location") != "/api/docs" {
+		t.Fatalf("expected 301 -> /api/docs, got %d -> %q", redirResp.StatusCode, redirResp.Header.Get("Location"))
 	}
 }
 
@@ -323,5 +361,28 @@ func TestOAuthPKCEFlow(t *testing.T) {
 	resp.Body.Close()
 	if !strings.HasPrefix(tokResp.AccessToken, "nac_") {
 		t.Fatalf("expected nac_ token, got %+v", tokResp)
+	}
+
+	// Verify /api/v1/me works for the issued key (including role/isAdmin).
+	meReq, _ := http.NewRequest("GET", srv.URL+"/api/v1/me", nil)
+	meReq.Header.Set("Authorization", "Bearer "+tokResp.AccessToken)
+	meResp, err := http.DefaultClient.Do(meReq)
+	if err != nil || meResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/v1/me failed: err=%v status=%v", err, meResp)
+	}
+	var meBody struct {
+		User struct {
+			Username string `json:"username"`
+			Role     string `json:"role"`
+			IsAdmin  bool   `json:"isAdmin"`
+		} `json:"user"`
+	}
+	if err := json.NewDecoder(meResp.Body).Decode(&meBody); err != nil {
+		meResp.Body.Close()
+		t.Fatalf("decode /api/v1/me: %v", err)
+	}
+	meResp.Body.Close()
+	if meBody.User.Username != "alicepkce" || meBody.User.Role != "admin" || !meBody.User.IsAdmin {
+		t.Fatalf("unexpected /api/v1/me user: %+v", meBody.User)
 	}
 }

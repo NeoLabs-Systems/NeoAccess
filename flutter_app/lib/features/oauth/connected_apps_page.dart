@@ -4,6 +4,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
 import '../../core/widgets.dart';
+import '../assistant/external_url.dart';
 import 'connect_app_screen.dart';
 
 /// Settings > Connected apps & API page.
@@ -289,9 +290,10 @@ class _ConnectedAppsPageState extends State<ConnectedAppsPage> {
                   ),
                   const SizedBox(height: 8),
                   _EndpointRow(
-                    label: 'API reference (Markdown)',
+                    label: 'API docs & reference',
                     url: docsUrl,
                     onCopy: () => _copy(docsUrl, 'API Docs URL'),
+                    onOpen: () => openExternalUrl(docsUrl),
                   ),
                   const SizedBox(height: 8),
                   _EndpointRow(
@@ -384,11 +386,13 @@ class _EndpointRow extends StatelessWidget {
     required this.label,
     required this.url,
     required this.onCopy,
+    this.onOpen,
   });
 
   final String label;
   final String url;
   final VoidCallback onCopy;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -428,6 +432,16 @@ class _EndpointRow extends StatelessWidget {
               ],
             ),
           ),
+          if (onOpen != null)
+            IconButton(
+              tooltip: 'Open',
+              onPressed: onOpen,
+              icon: Icon(
+                Icons.open_in_new_rounded,
+                size: 17,
+                color: p.textSecondary,
+              ),
+            ),
           IconButton(
             tooltip: 'Copy',
             onPressed: onCopy,

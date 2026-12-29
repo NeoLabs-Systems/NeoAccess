@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -456,7 +457,7 @@ func (s *Service) buildTools() *agent.Registry {
 
 	reg.Add(agent.Tool{
 		Name:        "create_snippet",
-		Description: "Create a reusable command snippet for the current user.",
+		Description: "Create a reusable command snippet for the current user, optionally bound to a default server.",
 		Label:       "Creating snippet",
 		Write:       true,
 		Params: map[string]any{
@@ -466,16 +467,22 @@ func (s *Service) buildTools() *agent.Registry {
 				"command":     map[string]any{"type": "string", "description": "Shell command body"},
 				"description": map[string]any{"type": "string", "description": "Short description"},
 				"tags":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Optional tags"},
+				"hostId":      map[string]any{"type": "string", "description": "Optional default server ID"},
+				"hostName":    map[string]any{"type": "string", "description": "Optional default server name"},
 			},
 			"required": []string{"name", "command"},
 		},
 		Confirm: func(args map[string]any) agent.Confirm {
+			rows := []agent.Row{
+				{Label: "Name", Value: strArg(args, "name")},
+				{Label: "Command", Value: strArg(args, "command")},
+			}
+			if srv := strArgDefault(args, "hostName", strArg(args, "hostId")); srv != "" {
+				rows = append(rows, agent.Row{Label: "Server", Value: srv})
+			}
 			return agent.Confirm{
 				Title: "Create snippet \"" + strArg(args, "name") + "\"",
-				Rows: []agent.Row{
-					{Label: "Name", Value: strArg(args, "name")},
-					{Label: "Command", Value: strArg(args, "command")},
-				},
+				Rows:  rows,
 			}
 		},
 		Run: func(ctx context.Context, args map[string]any) (agent.Result, error) {
@@ -488,18 +495,30 @@ func (s *Service) buildTools() *agent.Registry {
 			if name == "" || command == "" {
 				return agent.Result{}, errors.New("snippet name and command are required")
 			}
+			var hostID sql.NullString
+			if rawHostID, rawHostName := strings.TrimSpace(strArg(args, "hostId")), strings.TrimSpace(strArg(args, "hostName")); rawHostID != "" || rawHostName != "" {
+				h, findErr := s.findUserHost(ctx, uid, rawHostID, rawHostName)
+				if findErr != nil {
+					return agent.Result{}, findErr
+				}
+				hostID = sql.NullString{String: h.ID, Valid: true}
+			}
 			tagsJSON, _ := json.Marshal(strSliceArg(args, "tags"))
 			id := uuid.NewString()
 			_, err = s.db.W.ExecContext(
 				ctx,
-				`INSERT INTO snippets (id, user_id, name, description, command, tags_json) VALUES (?, ?, ?, ?, ?, ?)`,
-				id, uid, name, strings.TrimSpace(strArg(args, "description")), command, string(tagsJSON),
+				`INSERT INTO snippets (id, user_id, name, description, command, tags_json, host_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				id, uid, name, strings.TrimSpace(strArg(args, "description")), command, string(tagsJSON), hostID,
 			)
 			if err != nil {
 				return agent.Result{}, err
 			}
+			data := map[string]any{"id": id, "name": name, "command": command}
+			if hostID.Valid {
+				data["hostId"] = hostID.String
+			}
 			return agent.Result{
-				Data:    map[string]any{"id": id, "name": name, "command": command},
+				Data:    data,
 				Summary: "Created snippet " + name,
 			}, nil
 		},
@@ -771,7 +790,7 @@ func (s *Service) listUserGroups(ctx context.Context, userID int64) ([]map[strin
 func (s *Service) listUserSnippets(ctx context.Context, userID int64) ([]map[string]any, error) {
 	rows, err := s.db.R.QueryContext(
 		ctx,
-		`SELECT id, name, description, command, tags_json FROM snippets WHERE user_id = ? ORDER BY LOWER(name)`,
+		`SELECT id, name, description, command, tags_json, host_id FROM snippets WHERE user_id = ? ORDER BY LOWER(name)`,
 		userID,
 	)
 	if err != nil {
@@ -781,18 +800,23 @@ func (s *Service) listUserSnippets(ctx context.Context, userID int64) ([]map[str
 	out := make([]map[string]any, 0)
 	for rows.Next() {
 		var id, name, desc, cmd, tagsJSON string
-		if err := rows.Scan(&id, &name, &desc, &cmd, &tagsJSON); err != nil {
+		var hostID sql.NullString
+		if err := rows.Scan(&id, &name, &desc, &cmd, &tagsJSON, &hostID); err != nil {
 			return nil, err
 		}
 		var tags []string
 		_ = json.Unmarshal([]byte(tagsJSON), &tags)
-		out = append(out, map[string]any{
+		item := map[string]any{
 			"id":          id,
 			"name":        name,
 			"description": desc,
 			"command":     cmd,
 			"tags":        tags,
-		})
+		}
+		if hostID.Valid && strings.TrimSpace(hostID.String) != "" {
+			item["hostId"] = hostID.String
+		}
+		out = append(out, item)
 	}
 	return out, rows.Err()
 }

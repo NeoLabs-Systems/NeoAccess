@@ -307,6 +307,7 @@ class SnippetItem {
     required this.description,
     required this.command,
     required this.tags,
+    this.hostId,
   });
 
   final String id;
@@ -314,17 +315,22 @@ class SnippetItem {
   final String description;
   final String command;
   final List<String> tags;
+  final String? hostId;
 
-  factory SnippetItem.fromJson(Map<String, dynamic> json) => SnippetItem(
-    id: (json['id'] as String?) ?? '',
-    name: (json['name'] as String?) ?? '',
-    description: (json['description'] as String?) ?? '',
-    command: (json['command'] as String?) ?? '',
-    tags: ((json['tags'] as List?) ?? const [])
-        .map((e) => e.toString())
-        .where((e) => e.isNotEmpty)
-        .toList(),
-  );
+  factory SnippetItem.fromJson(Map<String, dynamic> json) {
+    final rawHostId = (json['hostId'] as String?)?.trim();
+    return SnippetItem(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
+      command: (json['command'] as String?) ?? '',
+      tags: ((json['tags'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(),
+      hostId: (rawHostId == null || rawHostId.isEmpty) ? null : rawHostId,
+    );
+  }
 }
 
 class HostTestResult {

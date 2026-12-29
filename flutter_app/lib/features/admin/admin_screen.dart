@@ -8,7 +8,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../assistant/admin_ai_tab.dart';
 import 'admin_update.dart';
 
-enum _AdminTab { users, ai, server }
+enum _AdminTab { users, providers, server }
 
 class _AdminSearchEntry {
   const _AdminSearchEntry(this.title, this.tab, this.keywords);
@@ -51,7 +51,9 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   void initState() {
     super.initState();
-    final saved = widget.controller.adminTab;
+    final saved = widget.controller.adminTab == 'ai'
+        ? 'providers'
+        : widget.controller.adminTab;
     for (final tab in _AdminTab.values) {
       if (tab.name == saved) {
         _tab = tab;
@@ -216,9 +218,9 @@ class _AdminScreenState extends State<AdminScreen> {
         'audit log connections ssh vnc history',
       ),
       _AdminSearchEntry(
-        'AI & NeoRouter',
-        _AdminTab.ai,
-        'ai assistant neorouter model llm router',
+        t.adminTabProviders,
+        _AdminTab.providers,
+        'providers anbieter ai ki assistant neorouter model llm router',
       ),
       _AdminSearchEntry(
         t.adminNavSettings,
@@ -287,7 +289,7 @@ class _AdminScreenState extends State<AdminScreen> {
                             leading: Icon(
                               switch (entry.tab) {
                                 _AdminTab.users => Icons.group_outlined,
-                                _AdminTab.ai => Icons.auto_awesome_outlined,
+                                _AdminTab.providers => Icons.key_outlined,
                                 _AdminTab.server => Icons.dns_outlined,
                               },
                               color: p.accent,
@@ -296,7 +298,7 @@ class _AdminScreenState extends State<AdminScreen> {
                             subtitle: Text(
                               switch (entry.tab) {
                                 _AdminTab.users => t.adminNavUsers,
-                                _AdminTab.ai => 'AI & NeoRouter',
+                                _AdminTab.providers => t.adminTabProviders,
                                 _AdminTab.server => t.adminNavSettings,
                               },
                               style: TextStyle(color: p.textMuted, fontSize: 12),
@@ -318,10 +320,10 @@ class _AdminScreenState extends State<AdminScreen> {
                     onTap: () => _openTab(_AdminTab.users),
                   ),
                   _AdminTabChip(
-                    icon: Icons.auto_awesome_outlined,
-                    label: 'AI & NeoRouter',
-                    active: _tab == _AdminTab.ai,
-                    onTap: () => _openTab(_AdminTab.ai),
+                    icon: Icons.key_outlined,
+                    label: t.adminTabProviders,
+                    active: _tab == _AdminTab.providers,
+                    onTap: () => _openTab(_AdminTab.providers),
                   ),
                   _AdminTabChip(
                     icon: Icons.dns_outlined,
@@ -332,7 +334,7 @@ class _AdminScreenState extends State<AdminScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-              if (_tab == _AdminTab.ai)
+              if (_tab == _AdminTab.providers)
                 AdminAiTab(controller: widget.controller)
               else if (_loading)
                 const Padding(
