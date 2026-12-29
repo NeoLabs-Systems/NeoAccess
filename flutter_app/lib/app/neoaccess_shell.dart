@@ -159,6 +159,14 @@ class _NeoAccessShellState extends State<NeoAccessShell> {
 
     final body = _buildBody();
 
+    const mobileTabs = <AppTab>[
+      AppTab.servers,
+      AppTab.console,
+      AppTab.snippets,
+      AppTab.settings,
+    ];
+    final mobileSelectedIdx = mobileTabs.indexOf(controller.activeTab);
+
     final content =
         controller.focusMode && controller.activeTab == AppTab.console
         ? Scaffold(backgroundColor: p.bgPrimary, body: body)
@@ -168,9 +176,9 @@ class _NeoAccessShellState extends State<NeoAccessShell> {
             body: body,
             title: Text(_tabTitle(t, controller.activeTab)),
             mobileBottomBar: NavigationBar(
-              selectedIndex: controller.activeTab.index.clamp(0, 3),
+              selectedIndex: mobileSelectedIdx >= 0 ? mobileSelectedIdx : 0,
               onDestinationSelected: (idx) =>
-                  controller.setTab(AppTab.values[idx]),
+                  controller.setTab(mobileTabs[idx]),
               destinations: <NavigationDestination>[
                 NavigationDestination(
                   icon: const Icon(Icons.dns_outlined),
