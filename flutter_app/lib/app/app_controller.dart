@@ -11,12 +11,12 @@ import 'package:xterm2/xterm.dart';
 import '../core/api_client.dart';
 import '../core/models.dart';
 
-enum AppTab { servers, console, vault, snippets, settings }
+enum AppTab { servers, console, snippets, settings }
 
 enum SessionConnectionState { connecting, connected, disconnected, error }
 
 /// Live tab inside the Console workspace. Keeps terminal state alive even while
-/// the user switches to Servers, Vault, or Snippets.
+/// the user switches to Servers, Snippets, or Settings.
 class ConsoleTabSession extends ChangeNotifier {
   ConsoleTabSession({
     required this.id,
@@ -198,7 +198,6 @@ class NeoAccessController extends ChangeNotifier {
 
   List<HostGroup> _groups = const [];
   List<HostItem> _hosts = const [];
-  List<VaultCredential> _credentials = const [];
   List<SnippetItem> _snippets = const [];
   final Map<String, HostTestResult> _testResults = <String, HostTestResult>{};
 
@@ -219,7 +218,8 @@ class NeoAccessController extends ChangeNotifier {
 
   List<HostGroup> get groups => _groups;
   List<HostItem> get hosts => _hosts;
-  List<VaultCredential> get credentials => _credentials;
+  List<HostItem> get sshHosts =>
+      _hosts.where((h) => h.protocol == HostProtocol.ssh).toList();
   List<SnippetItem> get snippets => _snippets;
   HostTestResult? testResultFor(String hostId) => _testResults[hostId];
 
@@ -307,7 +307,6 @@ class NeoAccessController extends ChangeNotifier {
     _user = null;
     _hosts = const [];
     _groups = const [];
-    _credentials = const [];
     _snippets = const [];
     _activeTab = AppTab.servers;
     notifyListeners();
@@ -317,17 +316,14 @@ class NeoAccessController extends ChangeNotifier {
     final results = await Future.wait<Object>([
       api.listGroups(),
       api.listHosts(),
-      api.listCredentials(),
       api.listSnippets(),
     ]);
     _groups = results[0] as List<HostGroup>;
     _hosts = results[1] as List<HostItem>;
-    _credentials = results[2] as List<VaultCredential>;
-    _snippets = results[3] as List<SnippetItem>;
+    _snippets = results[2] as List<SnippetItem>;
     notifyListeners();
   }
 
-  // Host & Group operations
   Future<HostItem> saveHost({
     String? id,
     required Map<String, dynamic> payload,
@@ -352,6 +348,10 @@ class NeoAccessController extends ChangeNotifier {
     return res;
   }
 
+  Future<QuickExecResult> quickExecSnippet(String hostId, String command) {
+    return api.execCommand(hostId, command);
+  }
+
   Future<HostGroup> createGroup(String name) async {
     final group = await api.createGroup(name);
     await refreshWorkspace();
@@ -363,38 +363,6 @@ class NeoAccessController extends ChangeNotifier {
     await refreshWorkspace();
   }
 
-  // Vault operations
-  Future<VaultCredential> saveCredential({
-    String? id,
-    required Map<String, dynamic> payload,
-  }) async {
-    final saved = id == null
-        ? await api.createCredential(payload)
-        : await api.updateCredential(id, payload);
-    await refreshWorkspace();
-    return saved;
-  }
-
-  Future<VaultCredential> generateSshKey({
-    required String name,
-    String username = '',
-    String notes = '',
-  }) async {
-    final cred = await api.generateSshKey(
-      name: name,
-      username: username,
-      notes: notes,
-    );
-    await refreshWorkspace();
-    return cred;
-  }
-
-  Future<void> deleteCredential(String id) async {
-    await api.deleteCredential(id);
-    await refreshWorkspace();
-  }
-
-  // Snippet operations
   Future<SnippetItem> saveSnippet({
     String? id,
     required Map<String, dynamic> payload,
@@ -411,7 +379,6 @@ class NeoAccessController extends ChangeNotifier {
     await refreshWorkspace();
   }
 
-  // Console session management
   void openHostSession(HostItem host) {
     _sessionCounter++;
     final sess = ConsoleTabSession(
@@ -457,14 +424,6 @@ class NeoAccessController extends ChangeNotifier {
     _activeTab = AppTab.console;
     notifyListeners();
     return true;
-  }
-
-  VaultCredential? credentialById(String? id) {
-    if (id == null) return null;
-    for (final c in _credentials) {
-      if (c.id == id) return c;
-    }
-    return null;
   }
 
   HostGroup? groupById(String? id) {

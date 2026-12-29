@@ -18,7 +18,7 @@ class HostsScreen extends StatefulWidget {
 class _HostsScreenState extends State<HostsScreen> {
   final _searchCtrl = TextEditingController();
   String? _selectedGroupId;
-  HostProtocol? _selectedProtocol;
+  HostCategory? _selectedCategory;
   bool _compactList = false;
   final Set<String> _testingIds = <String>{};
 
@@ -34,13 +34,14 @@ class _HostsScreenState extends State<HostsScreen> {
       if (_selectedGroupId != null && h.groupId != _selectedGroupId) {
         return false;
       }
-      if (_selectedProtocol != null && h.protocol != _selectedProtocol) {
+      if (_selectedCategory != null && h.category != _selectedCategory) {
         return false;
       }
       if (q.isEmpty) return true;
       return h.name.toLowerCase().contains(q) ||
           h.hostname.toLowerCase().contains(q) ||
           h.username.toLowerCase().contains(q) ||
+          h.protocol.label.toLowerCase().contains(q) ||
           h.tags.any((t) => t.toLowerCase().contains(q));
     }).toList();
   }
@@ -160,7 +161,7 @@ class _HostsScreenState extends State<HostsScreen> {
               eyebrow: 'Infrastruktur',
               title: 'Server',
               subtitle:
-                  'Verwalte SSH-Hosts, Remote-Desktops, Proxmox-Nodes und IP-KVMs an einem Ort.',
+                  'Direktzugriff (SSH, VNC, ARD) und Plattform-Integrationen (Proxmox, JetKVM) an einem Ort.',
               actions: <Widget>[
                 OutlinedButton.icon(
                   onPressed: _createGroup,
@@ -175,7 +176,7 @@ class _HostsScreenState extends State<HostsScreen> {
               ],
             ),
             const SizedBox(height: 22),
-            // Search & view controls bar
+            // Search & view mode bar
             Row(
               children: <Widget>[
                 Expanded(
@@ -183,7 +184,11 @@ class _HostsScreenState extends State<HostsScreen> {
                     controller: _searchCtrl,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      prefixIcon: Icon(Icons.search_rounded, color: p.textMuted, size: 19),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: p.textMuted,
+                        size: 19,
+                      ),
                       hintText: 'Server, IP, Benutzer oder Tag suchen...',
                       suffixIcon: _searchCtrl.text.isNotEmpty
                           ? IconButton(
@@ -216,33 +221,46 @@ class _HostsScreenState extends State<HostsScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            // Group & Protocol filter chips
+            // Category & Group filters
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: <Widget>[
                 FilterChip(
                   label: Text('Alle (${widget.controller.hosts.length})'),
-                  selected: _selectedGroupId == null && _selectedProtocol == null,
+                  selected:
+                      _selectedGroupId == null && _selectedCategory == null,
                   onSelected: (_) => setState(() {
                     _selectedGroupId = null;
-                    _selectedProtocol = null;
+                    _selectedCategory = null;
                   }),
+                ),
+                FilterChip(
+                  label: const Text('Direktzugriff'),
+                  selected: _selectedCategory == HostCategory.remote,
+                  onSelected: (sel) => setState(
+                    () => _selectedCategory = sel ? HostCategory.remote : null,
+                  ),
+                ),
+                FilterChip(
+                  label: const Text('Plattform & Hardware'),
+                  selected: _selectedCategory == HostCategory.platform,
+                  onSelected: (sel) => setState(
+                    () =>
+                        _selectedCategory = sel ? HostCategory.platform : null,
+                  ),
                 ),
                 for (final g in groups)
                   FilterChip(
-                    avatar: Icon(Icons.folder_outlined, size: 15, color: p.textSecondary),
+                    avatar: Icon(
+                      Icons.folder_outlined,
+                      size: 15,
+                      color: p.textSecondary,
+                    ),
                     label: Text(g.name),
                     selected: _selectedGroupId == g.id,
                     onSelected: (sel) =>
                         setState(() => _selectedGroupId = sel ? g.id : null),
-                  ),
-                for (final proto in HostProtocol.values)
-                  FilterChip(
-                    label: Text(proto.label),
-                    selected: _selectedProtocol == proto,
-                    onSelected: (sel) =>
-                        setState(() => _selectedProtocol = sel ? proto : null),
                   ),
               ],
             ),
@@ -254,7 +272,7 @@ class _HostsScreenState extends State<HostsScreen> {
                     ? 'Noch keine Server angelegt'
                     : 'Keine passenden Server gefunden',
                 description: widget.controller.hosts.isEmpty
-                    ? 'Füge deinen ersten SSH-Server, Mac (ARD/VNC), Proxmox-Node oder JetKVM hinzu – per Quick-Eingabe in Sekunden.'
+                    ? 'Füge deinen ersten SSH-Server, Remote-Desktop, Proxmox-Node oder JetKVM hinzu.'
                     : 'Passe deine Suche oder die aktiven Filter an.',
                 action: widget.controller.hosts.isEmpty
                     ? FilledButton.icon(
@@ -275,12 +293,15 @@ class _HostsScreenState extends State<HostsScreen> {
                 onDelete: _deleteHost,
               )
             else
+              // Uniform, perfectly aligned card grid: every card has the exact same height
+              // so rows and primary buttons always sit on one horizontal baseline.
               LayoutBuilder(
                 builder: (context, constraints) {
                   final cols = constraints.maxWidth >= 960
                       ? 3
                       : (constraints.maxWidth >= 600 ? 2 : 1);
                   const gap = 14.0;
+                  const cardHeight = 204.0;
                   final itemWidth =
                       (constraints.maxWidth - gap * (cols - 1)) / cols;
                   return Wrap(
@@ -290,6 +311,7 @@ class _HostsScreenState extends State<HostsScreen> {
                         .map(
                           (h) => SizedBox(
                             width: itemWidth,
+                            height: cardHeight,
                             child: _HostCard(
                               host: h,
                               controller: widget.controller,
@@ -335,9 +357,21 @@ class _HostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
-    final cred = controller.credentialById(host.credentialId);
     final group = controller.groupById(host.groupId);
     final testRes = controller.testResultFor(host.id);
+
+    // Build single-line metadata chips (never wrap to 2 lines so card height stays uniform)
+    final chips = <Widget>[
+      if (group != null) _MetaTag(icon: Icons.folder_outlined, label: group.name),
+      if (host.authType != HostAuthType.none)
+        _MetaTag(
+          icon: host.authType == HostAuthType.sshKey
+              ? Icons.vpn_key_outlined
+              : Icons.lock_outline_rounded,
+          label: host.authType.label,
+        ),
+      for (final tag in host.tags.take(2)) _MetaTag(label: '#$tag'),
+    ];
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -378,18 +412,30 @@ class _HostCard extends StatelessWidget {
                   ],
                 ),
               const Spacer(),
-              PopupMenuButton<String>(
-                icon: Icon(Icons.more_horiz_rounded, size: 18, color: p.textMuted),
-                onSelected: (v) {
-                  if (v == 'test') onTest();
-                  if (v == 'edit') onEdit();
-                  if (v == 'delete') onDelete();
-                },
-                itemBuilder: (_) => const <PopupMenuEntry<String>>[
-                  PopupMenuItem(value: 'test', child: Text('Verbindung testen')),
-                  PopupMenuItem(value: 'edit', child: Text('Bearbeiten')),
-                  PopupMenuItem(value: 'delete', child: Text('Löschen')),
-                ],
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
+                    Icons.more_horiz_rounded,
+                    size: 18,
+                    color: p.textMuted,
+                  ),
+                  onSelected: (v) {
+                    if (v == 'test') onTest();
+                    if (v == 'edit') onEdit();
+                    if (v == 'delete') onDelete();
+                  },
+                  itemBuilder: (_) => const <PopupMenuEntry<String>>[
+                    PopupMenuItem(
+                      value: 'test',
+                      child: Text('Verbindung testen'),
+                    ),
+                    PopupMenuItem(value: 'edit', child: Text('Bearbeiten')),
+                    PopupMenuItem(value: 'delete', child: Text('Löschen')),
+                  ],
+                ),
               ),
             ],
           ),
@@ -413,19 +459,17 @@ class _HostCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: <Widget>[
-              if (group != null)
-                _MetaTag(icon: Icons.folder_outlined, label: group.name),
-              if (cred != null)
-                _MetaTag(icon: Icons.key_rounded, label: cred.name),
-              for (final tag in host.tags.take(3))
-                _MetaTag(label: '#$tag'),
-            ],
+          SizedBox(
+            height: 24,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: chips.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (_, i) => chips[i],
+            ),
           ),
-          const SizedBox(height: 14),
+          const Spacer(),
           Row(
             children: <Widget>[
               Expanded(
@@ -493,10 +537,7 @@ class _HostListView extends StatelessWidget {
                 vertical: 6,
               ),
               leading: ProtocolBadge(protocol: hosts[i].protocol, compact: true),
-              title: Text(
-                hosts[i].name,
-                style: neoSectionTitleStyle(p),
-              ),
+              title: Text(hosts[i].name, style: neoSectionTitleStyle(p)),
               subtitle: Text(
                 hosts[i].addressDisplay,
                 style: TextStyle(
@@ -529,7 +570,11 @@ class _HostListView extends StatelessWidget {
                   IconButton(
                     tooltip: 'Löschen',
                     onPressed: () => onDelete(hosts[i]),
-                    icon: Icon(Icons.delete_outline_rounded, size: 18, color: p.danger),
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: p.danger,
+                    ),
                   ),
                 ],
               ),

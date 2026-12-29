@@ -89,7 +89,7 @@ class ProtocolBadge extends StatelessWidget {
           Icon(_icon(), size: compact ? 11 : 13, color: c),
           const SizedBox(width: 4),
           Text(
-            protocol.label.toUpperCase(),
+            protocol.shortLabel,
             style: TextStyle(
               fontFamily: kNeoFontMono,
               package: kNeoFontPackage,

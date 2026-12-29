@@ -15,15 +15,24 @@ import (
 	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
+	"github.com/NeoLabs-Systems/neolabs-go/secretbox"
 	"github.com/google/uuid"
 )
 
 const (
+	CategoryRemote   = "remote"   // Direct remote access protocols (SSH, VNC, ARD)
+	CategoryPlatform = "platform" // Platforms & hardware integrations (Proxmox, JetKVM)
+
 	ProtoSSH     = "ssh"
 	ProtoVNC     = "vnc"
 	ProtoARD     = "ard"
 	ProtoProxmox = "proxmox"
 	ProtoJetKVM  = "jetkvm"
+
+	AuthPassword = "password"
+	AuthSSHKey   = "ssh_key"
+	AuthAPIToken = "api_token"
+	AuthNone     = "none"
 )
 
 // Group organizes hosts in the Servers tab.
@@ -35,32 +44,46 @@ type Group struct {
 	CreatedAt string `json:"createdAt"`
 }
 
-// Host represents a remote target (SSH server, VNC/ARD host, Proxmox node, or JetKVM).
+// Host represents a remote target or infrastructure platform.
+// Secrets are never returned in API responses; only HasAuthSecret / HasAuthPassphrase flags.
 type Host struct {
-	ID                 string   `json:"id"`
-	GroupID            *string  `json:"groupId,omitempty"`
-	Name               string   `json:"name"`
-	Hostname           string   `json:"hostname"`
-	Port               int      `json:"port"`
-	Protocol           string   `json:"protocol"`
-	Username           string   `json:"username"`
-	CredentialID       *string  `json:"credentialId,omitempty"`
-	Tags               []string `json:"tags"`
-	Notes              string   `json:"notes"`
-	HostKeyFingerprint string   `json:"hostKeyFingerprint,omitempty"`
-	LastConnectedAt    *string  `json:"lastConnectedAt,omitempty"`
-	CreatedAt          string   `json:"createdAt"`
-	UpdatedAt          string   `json:"updatedAt"`
+	ID                 string         `json:"id"`
+	GroupID            *string        `json:"groupId,omitempty"`
+	Category           string         `json:"category"`
+	Name               string         `json:"name"`
+	Hostname           string         `json:"hostname"`
+	Port               int            `json:"port"`
+	Protocol           string         `json:"protocol"`
+	Username           string         `json:"username"`
+	AuthType           string         `json:"authType"`
+	HasAuthSecret      bool           `json:"hasAuthSecret"`
+	HasAuthPassphrase  bool           `json:"hasAuthPassphrase"`
+	CredentialID       *string        `json:"credentialId,omitempty"`
+	Config             map[string]any `json:"config"`
+	Tags               []string       `json:"tags"`
+	Notes              string         `json:"notes"`
+	HostKeyFingerprint string         `json:"hostKeyFingerprint,omitempty"`
+	LastConnectedAt    *string        `json:"lastConnectedAt,omitempty"`
+	CreatedAt          string         `json:"createdAt"`
+	UpdatedAt          string         `json:"updatedAt"`
+}
+
+// ResolvedHost includes decrypted inline auth material for server-side protocol adapters.
+type ResolvedHost struct {
+	Host
+	AuthSecret     string
+	AuthPassphrase string
 }
 
 // Service manages hosts and groups.
 type Service struct {
-	db *dbx.DB
+	db  *dbx.DB
+	box *secretbox.Box
 }
 
 // New creates a hosts Service.
-func New(db *dbx.DB) *Service {
-	return &Service{db: db}
+func New(db *dbx.DB, box *secretbox.Box) *Service {
+	return &Service{db: db, box: box}
 }
 
 // Register mounts host and group routes on mux.
@@ -78,41 +101,75 @@ func (s *Service) Register(mux *http.ServeMux, authSvc *auth.Service) {
 	mux.HandleFunc("DELETE /api/groups/{id}", authSvc.RequireAuth(s.handleDeleteGroup))
 }
 
-// GetByID loads a single host owned by userID.
+// GetByID loads a single sanitized host owned by userID.
 func (s *Service) GetByID(ctx context.Context, userID int64, id string) (Host, error) {
-	var h Host
-	var groupID, credID, lastConn sql.NullString
-	var tagsJSON string
-	err := s.db.R.QueryRowContext(ctx,
-		`SELECT id, group_id, name, hostname, port, protocol, username, credential_id, tags_json, notes,
-		        host_key_fingerprint, last_connected_at, created_at, updated_at
-		 FROM hosts WHERE id = ? AND user_id = ?`,
-		id, userID,
-	).Scan(
-		&h.ID, &groupID, &h.Name, &h.Hostname, &h.Port, &h.Protocol,
-		&h.Username, &credID, &tagsJSON, &h.Notes,
-		&h.HostKeyFingerprint, &lastConn, &h.CreatedAt, &h.UpdatedAt,
-	)
+	rh, err := s.ResolveByID(ctx, userID, id)
 	if err != nil {
 		return Host{}, err
 	}
+	return rh.Host, nil
+}
+
+// ResolveByID loads a host owned by userID and decrypts its inline auth secret.
+func (s *Service) ResolveByID(ctx context.Context, userID int64, id string) (ResolvedHost, error) {
+	var rh ResolvedHost
+	var groupID, credID, lastConn sql.NullString
+	var tagsJSON, configJSON, secEnc, passEnc string
+	err := s.db.R.QueryRowContext(ctx,
+		`SELECT id, group_id, category, name, hostname, port, protocol, username,
+		        auth_type, auth_secret_enc, auth_passphrase_enc, credential_id,
+		        config_json, tags_json, notes, host_key_fingerprint, last_connected_at,
+		        created_at, updated_at
+		 FROM hosts WHERE id = ? AND user_id = ?`,
+		id, userID,
+	).Scan(
+		&rh.ID, &groupID, &rh.Category, &rh.Name, &rh.Hostname, &rh.Port, &rh.Protocol, &rh.Username,
+		&rh.AuthType, &secEnc, &passEnc, &credID,
+		&configJSON, &tagsJSON, &rh.Notes, &rh.HostKeyFingerprint, &lastConn,
+		&rh.CreatedAt, &rh.UpdatedAt,
+	)
+	if err != nil {
+		return ResolvedHost{}, err
+	}
 	if groupID.Valid && groupID.String != "" {
 		v := groupID.String
-		h.GroupID = &v
+		rh.GroupID = &v
 	}
 	if credID.Valid && credID.String != "" {
 		v := credID.String
-		h.CredentialID = &v
+		rh.CredentialID = &v
 	}
 	if lastConn.Valid && lastConn.String != "" {
 		v := lastConn.String
-		h.LastConnectedAt = &v
+		rh.LastConnectedAt = &v
 	}
-	_ = json.Unmarshal([]byte(tagsJSON), &h.Tags)
-	if h.Tags == nil {
-		h.Tags = []string{}
+	_ = json.Unmarshal([]byte(tagsJSON), &rh.Tags)
+	if rh.Tags == nil {
+		rh.Tags = []string{}
 	}
-	return h, nil
+	_ = json.Unmarshal([]byte(configJSON), &rh.Config)
+	if rh.Config == nil {
+		rh.Config = map[string]any{}
+	}
+	if secEnc != "" {
+		rh.HasAuthSecret = true
+		if s.box != nil {
+			rh.AuthSecret, err = s.box.Open(secEnc)
+			if err != nil {
+				return ResolvedHost{}, fmt.Errorf("hosts: decrypt auth secret: %w", err)
+			}
+		}
+	}
+	if passEnc != "" {
+		rh.HasAuthPassphrase = true
+		if s.box != nil {
+			rh.AuthPassphrase, err = s.box.Open(passEnc)
+			if err != nil {
+				return ResolvedHost{}, fmt.Errorf("hosts: decrypt auth passphrase: %w", err)
+			}
+		}
+	}
+	return rh, nil
 }
 
 // RecordConnected updates last_connected_at and optionally stores a TOFU host key fingerprint.
@@ -136,8 +193,10 @@ func (s *Service) RecordConnected(ctx context.Context, userID int64, hostID, fin
 func (s *Service) handleListHosts(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())
 	rows, err := s.db.R.QueryContext(r.Context(),
-		`SELECT id, group_id, name, hostname, port, protocol, username, credential_id, tags_json, notes,
-		        host_key_fingerprint, last_connected_at, created_at, updated_at
+		`SELECT id, group_id, category, name, hostname, port, protocol, username,
+		        auth_type, auth_secret_enc != '', auth_passphrase_enc != '', credential_id,
+		        config_json, tags_json, notes, host_key_fingerprint, last_connected_at,
+		        created_at, updated_at
 		 FROM hosts WHERE user_id = ? ORDER BY lower(name) ASC`,
 		u.ID,
 	)
@@ -151,11 +210,12 @@ func (s *Service) handleListHosts(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var h Host
 		var groupID, credID, lastConn sql.NullString
-		var tagsJSON string
+		var tagsJSON, configJSON string
 		if err := rows.Scan(
-			&h.ID, &groupID, &h.Name, &h.Hostname, &h.Port, &h.Protocol,
-			&h.Username, &credID, &tagsJSON, &h.Notes,
-			&h.HostKeyFingerprint, &lastConn, &h.CreatedAt, &h.UpdatedAt,
+			&h.ID, &groupID, &h.Category, &h.Name, &h.Hostname, &h.Port, &h.Protocol, &h.Username,
+			&h.AuthType, &h.HasAuthSecret, &h.HasAuthPassphrase, &credID,
+			&configJSON, &tagsJSON, &h.Notes, &h.HostKeyFingerprint, &lastConn,
+			&h.CreatedAt, &h.UpdatedAt,
 		); err != nil {
 			httpx.Error(w, http.StatusInternalServerError, "Failed to decode hosts")
 			return
@@ -176,21 +236,30 @@ func (s *Service) handleListHosts(w http.ResponseWriter, r *http.Request) {
 		if h.Tags == nil {
 			h.Tags = []string{}
 		}
+		_ = json.Unmarshal([]byte(configJSON), &h.Config)
+		if h.Config == nil {
+			h.Config = map[string]any{}
+		}
 		items = append(items, h)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"hosts": items})
 }
 
 type hostPayload struct {
-	GroupID      *string  `json:"groupId"`
-	Name         string   `json:"name"`
-	Hostname     string   `json:"hostname"`
-	Port         int      `json:"port"`
-	Protocol     string   `json:"protocol"`
-	Username     string   `json:"username"`
-	CredentialID *string  `json:"credentialId"`
-	Tags         []string `json:"tags"`
-	Notes        string   `json:"notes"`
+	GroupID        *string        `json:"groupId"`
+	Category       string         `json:"category"`
+	Name           string         `json:"name"`
+	Hostname       string         `json:"hostname"`
+	Port           int            `json:"port"`
+	Protocol       string         `json:"protocol"`
+	Username       string         `json:"username"`
+	AuthType       string         `json:"authType"`
+	AuthSecret     *string        `json:"authSecret"`
+	AuthPassphrase *string        `json:"authPassphrase"`
+	CredentialID   *string        `json:"credentialId"`
+	Config         map[string]any `json:"config"`
+	Tags           []string       `json:"tags"`
+	Notes          string         `json:"notes"`
 }
 
 func (s *Service) handleCreateHost(w http.ResponseWriter, r *http.Request) {
@@ -217,13 +286,33 @@ func (s *Service) handleCreateHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var secEnc, passEnc string
+	var err error
+	if body.AuthSecret != nil && *body.AuthSecret != "" && s.box != nil {
+		secEnc, err = s.box.Seal(*body.AuthSecret)
+		if err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to encrypt auth secret")
+			return
+		}
+	}
+	if body.AuthPassphrase != nil && *body.AuthPassphrase != "" && s.box != nil {
+		passEnc, err = s.box.Seal(*body.AuthPassphrase)
+		if err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to encrypt passphrase")
+			return
+		}
+	}
+
 	tagsJSON, _ := json.Marshal(cleanTags(body.Tags))
+	configJSON, _ := json.Marshal(body.Config)
 	id := uuid.NewString()
-	_, err := s.db.W.ExecContext(r.Context(),
-		`INSERT INTO hosts (id, user_id, group_id, name, hostname, port, protocol, username, credential_id, tags_json, notes)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, u.ID, nullableID(body.GroupID), body.Name, body.Hostname, body.Port, body.Protocol,
-		body.Username, nullableID(body.CredentialID), string(tagsJSON), body.Notes,
+	_, err = s.db.W.ExecContext(r.Context(),
+		`INSERT INTO hosts (
+			id, user_id, group_id, category, name, hostname, port, protocol, username,
+			auth_type, auth_secret_enc, auth_passphrase_enc, credential_id, config_json, tags_json, notes
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, u.ID, nullableID(body.GroupID), body.Category, body.Name, body.Hostname, body.Port, body.Protocol,
+		body.Username, body.AuthType, secEnc, passEnc, nullableID(body.CredentialID), string(configJSON), string(tagsJSON), body.Notes,
 	)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to create host")
@@ -240,7 +329,8 @@ func (s *Service) handleCreateHost(w http.ResponseWriter, r *http.Request) {
 func (s *Service) handleUpdateHost(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())
 	id := r.PathValue("id")
-	if _, err := s.GetByID(r.Context(), u.ID, id); err != nil {
+	existing, err := s.ResolveByID(r.Context(), u.ID, id)
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			httpx.ErrorCode(w, http.StatusNotFound, "Host not found", "NOT_FOUND")
 			return
@@ -271,14 +361,41 @@ func (s *Service) handleUpdateHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	secret := existing.AuthSecret
+	if body.AuthSecret != nil && *body.AuthSecret != "" {
+		secret = *body.AuthSecret
+	}
+	passphrase := existing.AuthPassphrase
+	if body.AuthPassphrase != nil && *body.AuthPassphrase != "" {
+		passphrase = *body.AuthPassphrase
+	}
+	var secEnc, passEnc string
+	if secret != "" && s.box != nil {
+		secEnc, err = s.box.Seal(secret)
+		if err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to seal auth secret")
+			return
+		}
+	}
+	if passphrase != "" && s.box != nil {
+		passEnc, err = s.box.Seal(passphrase)
+		if err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to seal passphrase")
+			return
+		}
+	}
+
 	tagsJSON, _ := json.Marshal(cleanTags(body.Tags))
-	_, err := s.db.W.ExecContext(r.Context(),
+	configJSON, _ := json.Marshal(body.Config)
+	_, err = s.db.W.ExecContext(r.Context(),
 		`UPDATE hosts
-		 SET group_id = ?, name = ?, hostname = ?, port = ?, protocol = ?, username = ?, credential_id = ?,
-		     tags_json = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+		 SET group_id = ?, category = ?, name = ?, hostname = ?, port = ?, protocol = ?, username = ?,
+		     auth_type = ?, auth_secret_enc = ?, auth_passphrase_enc = ?, credential_id = ?,
+		     config_json = ?, tags_json = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 		 WHERE id = ? AND user_id = ?`,
-		nullableID(body.GroupID), body.Name, body.Hostname, body.Port, body.Protocol,
-		body.Username, nullableID(body.CredentialID), string(tagsJSON), body.Notes, id, u.ID,
+		nullableID(body.GroupID), body.Category, body.Name, body.Hostname, body.Port, body.Protocol,
+		body.Username, body.AuthType, secEnc, passEnc, nullableID(body.CredentialID),
+		string(configJSON), string(tagsJSON), body.Notes, id, u.ID,
 	)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to update host")
@@ -479,13 +596,32 @@ func normalizeHostPayload(p *hostPayload) {
 	p.Name = strings.TrimSpace(p.Name)
 	p.Hostname = strings.TrimSpace(p.Hostname)
 	p.Protocol = strings.ToLower(strings.TrimSpace(p.Protocol))
+	p.Category = strings.ToLower(strings.TrimSpace(p.Category))
 	p.Username = strings.TrimSpace(p.Username)
+	p.AuthType = strings.ToLower(strings.TrimSpace(p.AuthType))
 	p.Notes = strings.TrimSpace(p.Notes)
 	if p.Protocol == "" {
 		p.Protocol = ProtoSSH
 	}
+	if p.Category == "" {
+		if p.Protocol == ProtoProxmox || p.Protocol == ProtoJetKVM {
+			p.Category = CategoryPlatform
+		} else {
+			p.Category = CategoryRemote
+		}
+	}
+	if p.AuthType == "" {
+		if p.Protocol == ProtoProxmox || p.Protocol == ProtoJetKVM {
+			p.AuthType = AuthAPIToken
+		} else {
+			p.AuthType = AuthPassword
+		}
+	}
 	if p.Port <= 0 {
 		p.Port = defaultPort(p.Protocol)
+	}
+	if p.Config == nil {
+		p.Config = map[string]any{}
 	}
 }
 

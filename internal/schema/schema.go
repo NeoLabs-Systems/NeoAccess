@@ -11,6 +11,7 @@ import (
 func Steps() []dbx.Step {
 	return []dbx.Step{
 		migration001Initial,
+		migration002HostAuthAndConfig,
 	}
 }
 
@@ -37,7 +38,7 @@ func migration001Initial(ctx context.Context, tx *sql.Tx) error {
 			id TEXT PRIMARY KEY,
 			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			name TEXT NOT NULL,
-			kind TEXT NOT NULL, -- password | ssh_key | api_token
+			kind TEXT NOT NULL,
 			username TEXT NOT NULL DEFAULT '',
 			secret_enc TEXT NOT NULL DEFAULT '',
 			passphrase_enc TEXT NOT NULL DEFAULT '',
@@ -55,7 +56,7 @@ func migration001Initial(ctx context.Context, tx *sql.Tx) error {
 			name TEXT NOT NULL,
 			hostname TEXT NOT NULL,
 			port INTEGER NOT NULL DEFAULT 22,
-			protocol TEXT NOT NULL DEFAULT 'ssh', -- ssh | vnc | ard | proxmox | jetkvm
+			protocol TEXT NOT NULL DEFAULT 'ssh',
 			username TEXT NOT NULL DEFAULT '',
 			credential_id TEXT REFERENCES credentials(id) ON DELETE SET NULL,
 			tags_json TEXT NOT NULL DEFAULT '[]',
@@ -89,6 +90,27 @@ func migration001Initial(ctx context.Context, tx *sql.Tx) error {
 		`CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id, created_at DESC)`,
 	}
 
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// migration002HostAuthAndConfig adds extensible host categories, inline encrypted
+// authentication (password / SSH key / API token), and a structured config_json
+// column so protocol- and platform-specific options can grow cleanly without
+// schema churn.
+func migration002HostAuthAndConfig(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`ALTER TABLE hosts ADD COLUMN category TEXT NOT NULL DEFAULT 'remote'`,
+		`ALTER TABLE hosts ADD COLUMN auth_type TEXT NOT NULL DEFAULT 'password'`,
+		`ALTER TABLE hosts ADD COLUMN auth_secret_enc TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE hosts ADD COLUMN auth_passphrase_enc TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE hosts ADD COLUMN config_json TEXT NOT NULL DEFAULT '{}'`,
+		`UPDATE hosts SET category = 'platform' WHERE protocol IN ('proxmox', 'jetkvm')`,
+	}
 	for _, stmt := range stmts {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {
 			return err

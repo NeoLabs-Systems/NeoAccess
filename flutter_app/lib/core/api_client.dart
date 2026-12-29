@@ -39,7 +39,6 @@ class NeoAccessApi {
 
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
 
-  /// Builds the WebSocket URI for an SSH session on the same origin.
   Uri sshWebSocketUri(String hostId, {int cols = 100, int rows = 32}) {
     final base = Uri.parse(_baseUrl);
     final wsScheme = base.scheme == 'https' ? 'wss' : 'ws';
@@ -181,6 +180,15 @@ class NeoAccessApi {
     return HostTestResult.fromJson(data);
   }
 
+  Future<QuickExecResult> execCommand(String hostId, String command) async {
+    final data = await _json(
+      'POST',
+      '/api/hosts/$hostId/exec',
+      body: <String, dynamic>{'command': command},
+    );
+    return QuickExecResult.fromJson(data);
+  }
+
   Future<List<HostGroup>> listGroups() async {
     final data = await _json('GET', '/api/groups');
     return ((data['groups'] as List?) ?? const [])
@@ -200,53 +208,6 @@ class NeoAccessApi {
 
   Future<void> deleteGroup(String id) async {
     await _json('DELETE', '/api/groups/$id');
-  }
-
-  // Vault
-  Future<List<VaultCredential>> listCredentials() async {
-    final data = await _json('GET', '/api/vault/credentials');
-    return ((data['credentials'] as List?) ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map(VaultCredential.fromJson)
-        .toList();
-  }
-
-  Future<VaultCredential> createCredential(Map<String, dynamic> payload) async {
-    final data = await _json('POST', '/api/vault/credentials', body: payload);
-    return VaultCredential.fromJson(data['credential'] as Map<String, dynamic>);
-  }
-
-  Future<VaultCredential> updateCredential(
-    String id,
-    Map<String, dynamic> payload,
-  ) async {
-    final data = await _json(
-      'PUT',
-      '/api/vault/credentials/$id',
-      body: payload,
-    );
-    return VaultCredential.fromJson(data['credential'] as Map<String, dynamic>);
-  }
-
-  Future<VaultCredential> generateSshKey({
-    required String name,
-    String username = '',
-    String notes = '',
-  }) async {
-    final data = await _json(
-      'POST',
-      '/api/vault/generate-key',
-      body: <String, dynamic>{
-        'name': name,
-        'username': username,
-        'notes': notes,
-      },
-    );
-    return VaultCredential.fromJson(data['credential'] as Map<String, dynamic>);
-  }
-
-  Future<void> deleteCredential(String id) async {
-    await _json('DELETE', '/api/vault/credentials/$id');
   }
 
   // Snippets

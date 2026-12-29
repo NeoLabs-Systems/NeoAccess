@@ -1,15 +1,43 @@
-enum HostProtocol {
-  ssh('ssh', 'SSH', 22),
-  vnc('vnc', 'VNC', 5900),
-  ard('ard', 'ARD', 5900),
-  proxmox('proxmox', 'Proxmox', 8006),
-  jetkvm('jetkvm', 'JetKVM', 443);
+enum HostCategory {
+  remote('remote', 'Direktzugriff'),
+  platform('platform', 'Plattform & Hardware');
 
-  const HostProtocol(this.value, this.label, this.defaultPort);
+  const HostCategory(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  static HostCategory fromValue(String? raw) {
+    return (raw ?? '').trim().toLowerCase() == 'platform'
+        ? HostCategory.platform
+        : HostCategory.remote;
+  }
+}
+
+enum HostProtocol {
+  ssh('ssh', 'SSH', 22, HostCategory.remote),
+  vnc('vnc', 'VNC', 5900, HostCategory.remote),
+  ard('ard', 'Apple Remote Desktop', 5900, HostCategory.remote),
+  proxmox('proxmox', 'Proxmox VE', 8006, HostCategory.platform),
+  jetkvm('jetkvm', 'JetKVM', 443, HostCategory.platform);
+
+  const HostProtocol(this.value, this.label, this.defaultPort, this.category);
 
   final String value;
   final String label;
   final int defaultPort;
+  final HostCategory category;
+
+  String get shortLabel => switch (this) {
+    HostProtocol.ssh => 'SSH',
+    HostProtocol.vnc => 'VNC',
+    HostProtocol.ard => 'ARD',
+    HostProtocol.proxmox => 'PROXMOX',
+    HostProtocol.jetkvm => 'JETKVM',
+  };
+
+  static List<HostProtocol> forCategory(HostCategory cat) =>
+      values.where((p) => p.category == cat).toList();
 
   static HostProtocol fromValue(String? raw) {
     final normalized = (raw ?? '').trim().toLowerCase();
@@ -20,22 +48,23 @@ enum HostProtocol {
   }
 }
 
-enum CredentialKind {
-  sshKey('ssh_key', 'SSH-Key'),
+enum HostAuthType {
   password('password', 'Passwort'),
-  apiToken('api_token', 'API-Token');
+  sshKey('ssh_key', 'SSH-Key'),
+  apiToken('api_token', 'API-Token'),
+  none('none', 'Keine / Lokal');
 
-  const CredentialKind(this.value, this.label);
+  const HostAuthType(this.value, this.label);
 
   final String value;
   final String label;
 
-  static CredentialKind fromValue(String? raw) {
+  static HostAuthType fromValue(String? raw) {
     final normalized = (raw ?? '').trim().toLowerCase();
-    for (final k in values) {
-      if (k.value == normalized) return k;
+    for (final t in values) {
+      if (t.value == normalized) return t;
     }
-    return CredentialKind.password;
+    return HostAuthType.password;
   }
 }
 
@@ -88,12 +117,16 @@ class HostItem {
   const HostItem({
     required this.id,
     this.groupId,
+    required this.category,
     required this.name,
     required this.hostname,
     required this.port,
     required this.protocol,
     required this.username,
-    this.credentialId,
+    required this.authType,
+    required this.hasAuthSecret,
+    required this.hasAuthPassphrase,
+    required this.config,
     required this.tags,
     required this.notes,
     this.hostKeyFingerprint,
@@ -102,12 +135,16 @@ class HostItem {
 
   final String id;
   final String? groupId;
+  final HostCategory category;
   final String name;
   final String hostname;
   final int port;
   final HostProtocol protocol;
   final String username;
-  final String? credentialId;
+  final HostAuthType authType;
+  final bool hasAuthSecret;
+  final bool hasAuthPassphrase;
+  final Map<String, dynamic> config;
   final List<String> tags;
   final String notes;
   final String? hostKeyFingerprint;
@@ -122,12 +159,18 @@ class HostItem {
   factory HostItem.fromJson(Map<String, dynamic> json) => HostItem(
     id: (json['id'] as String?) ?? '',
     groupId: json['groupId'] as String?,
+    category: HostCategory.fromValue(json['category'] as String?),
     name: (json['name'] as String?) ?? '',
     hostname: (json['hostname'] as String?) ?? '',
     port: (json['port'] as num?)?.toInt() ?? 22,
     protocol: HostProtocol.fromValue(json['protocol'] as String?),
     username: (json['username'] as String?) ?? '',
-    credentialId: json['credentialId'] as String?,
+    authType: HostAuthType.fromValue(json['authType'] as String?),
+    hasAuthSecret: json['hasAuthSecret'] == true,
+    hasAuthPassphrase: json['hasAuthPassphrase'] == true,
+    config: (json['config'] is Map<String, dynamic>)
+        ? Map<String, dynamic>.from(json['config'] as Map<String, dynamic>)
+        : const <String, dynamic>{},
     tags: ((json['tags'] as List?) ?? const [])
         .map((e) => e.toString())
         .where((e) => e.isNotEmpty)
@@ -136,43 +179,6 @@ class HostItem {
     hostKeyFingerprint: json['hostKeyFingerprint'] as String?,
     lastConnectedAt: json['lastConnectedAt'] as String?,
   );
-}
-
-class VaultCredential {
-  const VaultCredential({
-    required this.id,
-    required this.name,
-    required this.kind,
-    required this.username,
-    required this.hasSecret,
-    required this.hasPassphrase,
-    this.publicKey,
-    this.fingerprint,
-    required this.notes,
-  });
-
-  final String id;
-  final String name;
-  final CredentialKind kind;
-  final String username;
-  final bool hasSecret;
-  final bool hasPassphrase;
-  final String? publicKey;
-  final String? fingerprint;
-  final String notes;
-
-  factory VaultCredential.fromJson(Map<String, dynamic> json) =>
-      VaultCredential(
-        id: (json['id'] as String?) ?? '',
-        name: (json['name'] as String?) ?? '',
-        kind: CredentialKind.fromValue(json['kind'] as String?),
-        username: (json['username'] as String?) ?? '',
-        hasSecret: json['hasSecret'] == true,
-        hasPassphrase: json['hasPassphrase'] == true,
-        publicKey: json['publicKey'] as String?,
-        fingerprint: json['fingerprint'] as String?,
-        notes: (json['notes'] as String?) ?? '',
-      );
 }
 
 class SnippetItem {
@@ -220,6 +226,31 @@ class HostTestResult {
   );
 }
 
+class QuickExecResult {
+  const QuickExecResult({
+    required this.ok,
+    required this.exitCode,
+    required this.stdout,
+    required this.stderr,
+    required this.durationMs,
+  });
+
+  final bool ok;
+  final int exitCode;
+  final String stdout;
+  final String stderr;
+  final int durationMs;
+
+  factory QuickExecResult.fromJson(Map<String, dynamic> json) =>
+      QuickExecResult(
+        ok: json['ok'] == true,
+        exitCode: (json['exitCode'] as num?)?.toInt() ?? -1,
+        stdout: (json['stdout'] as String?) ?? '',
+        stderr: (json['stderr'] as String?) ?? '',
+        durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class ParsedTarget {
   const ParsedTarget({
     this.protocol,
@@ -264,7 +295,6 @@ ParsedTarget parseQuickTarget(String raw) {
     text = text.substring(atIdx + 1).trim();
   }
 
-  // Strip any path suffix
   final slashIdx = text.indexOf('/');
   if (slashIdx >= 0) {
     text = text.substring(0, slashIdx);

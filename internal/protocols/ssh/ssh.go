@@ -1,6 +1,7 @@
 package sshproto
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,16 +14,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
 	"github.com/NeoLabs-Systems/neoaccess/internal/hosts"
 	"github.com/NeoLabs-Systems/neoaccess/internal/sessions"
 	"github.com/NeoLabs-Systems/neoaccess/internal/vault"
+	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/wsgate"
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/ssh"
 )
 
-// Gateway bridges authenticated WebSocket connections to SSH PTY sessions.
+// Gateway bridges authenticated WebSocket connections to SSH PTY sessions
+// and supports one-shot quick-exec for Snippets without an interactive shell.
 type Gateway struct {
 	gate     *wsgate.Gate
 	hosts    *hosts.Service
@@ -31,7 +35,7 @@ type Gateway struct {
 	log      *slog.Logger
 }
 
-// NewGateway creates an SSH WebSocket gateway.
+// NewGateway creates an SSH WebSocket & Quick-Exec gateway.
 func NewGateway(gate *wsgate.Gate, hostsSvc *hosts.Service, vaultSvc *vault.Service, registry *sessions.Registry, log *slog.Logger) *Gateway {
 	return &Gateway{
 		gate:     gate,
@@ -42,9 +46,10 @@ func NewGateway(gate *wsgate.Gate, hostsSvc *hosts.Service, vaultSvc *vault.Serv
 	}
 }
 
-// Register mounts the SSH WebSocket endpoint on mux.
-func (g *Gateway) Register(mux *http.ServeMux) {
+// Register mounts the SSH WebSocket and quick-exec endpoints on mux.
+func (g *Gateway) Register(mux *http.ServeMux, authSvc *auth.Service) {
 	mux.HandleFunc("GET /ws/ssh/{hostId}", g.handleWS)
+	mux.HandleFunc("POST /api/hosts/{id}/exec", authSvc.RequireAuth(g.handleQuickExec))
 }
 
 type controlMessage struct {
@@ -54,6 +59,80 @@ type controlMessage struct {
 	Data string `json:"data,omitempty"`
 }
 
+func (g *Gateway) handleQuickExec(w http.ResponseWriter, r *http.Request) {
+	u, _ := auth.UserFromContext(r.Context())
+	hostID := r.PathValue("id")
+
+	var body struct {
+		Command string `json:"command"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
+		return
+	}
+	cmd := strings.TrimSpace(body.Command)
+	if cmd == "" {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Command is required", "INVALID_COMMAND")
+		return
+	}
+
+	target, err := g.hosts.ResolveByID(r.Context(), u.ID, hostID)
+	if err != nil {
+		httpx.ErrorCode(w, http.StatusNotFound, "Host not found", "NOT_FOUND")
+		return
+	}
+	if target.Protocol != hosts.ProtoSSH {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Quick-Exec requires an SSH host", "UNSUPPORTED_PROTOCOL")
+		return
+	}
+
+	start := time.Now()
+	client, seenFP, err := g.dialSSH(r.Context(), u.ID, target)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{
+			"ok":         false,
+			"exitCode":   -1,
+			"stdout":     "",
+			"stderr":     err.Error(),
+			"durationMs": time.Since(start).Milliseconds(),
+		})
+		return
+	}
+	defer client.Close()
+	g.hosts.RecordConnected(context.Background(), u.ID, target.ID, seenFP)
+
+	sess, err := client.NewSession()
+	if err != nil {
+		httpx.Error(w, http.StatusBadGateway, "Failed to open SSH session: "+err.Error())
+		return
+	}
+	defer sess.Close()
+
+	var stdout, stderr bytes.Buffer
+	sess.Stdout = &stdout
+	sess.Stderr = &stderr
+
+	runErr := sess.Run(cmd)
+	exitCode := 0
+	if runErr != nil {
+		exitCode = 1
+		var exitErr *ssh.ExitError
+		if errors.As(runErr, &exitErr) {
+			exitCode = exitErr.ExitStatus()
+		} else if stderr.Len() == 0 {
+			stderr.WriteString(runErr.Error())
+		}
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":         exitCode == 0,
+		"exitCode":   exitCode,
+		"stdout":     stdout.String(),
+		"stderr":     stderr.String(),
+		"durationMs": time.Since(start).Milliseconds(),
+	})
+}
+
 func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	userID, ok := g.gate.Admit(w, r)
 	if !ok {
@@ -61,7 +140,7 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hostID := r.PathValue("hostId")
-	target, err := g.hosts.GetByID(r.Context(), userID, hostID)
+	target, err := g.hosts.ResolveByID(r.Context(), userID, hostID)
 	if err != nil {
 		http.Error(w, "Host not found", http.StatusNotFound)
 		return
@@ -90,39 +169,11 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		"detail": fmt.Sprintf("Connecting to %s:%d...", target.Hostname, target.Port),
 	})
 
-	authMethods, username, err := g.buildAuth(ctx, userID, target)
-	if err != nil {
-		_ = conn.SendJSON(map[string]any{"type": "error", "message": err.Error()})
-		conn.Close(websocket.StatusNormalClosure, "auth config error")
-		return
-	}
-	if username == "" {
-		username = "root"
-	}
-
-	var seenFingerprint string
-	hostKeyCB := func(hostname string, remote net.Addr, key ssh.PublicKey) error {
-		fp := ssh.FingerprintSHA256(key)
-		seenFingerprint = fp
-		if target.HostKeyFingerprint != "" && target.HostKeyFingerprint != fp {
-			return fmt.Errorf("SSH host key changed (expected %s, got %s)", target.HostKeyFingerprint, fp)
-		}
-		return nil
-	}
-
-	clientCfg := &ssh.ClientConfig{
-		User:            username,
-		Auth:            authMethods,
-		HostKeyCallback: hostKeyCB,
-		Timeout:         12 * time.Second,
-	}
-
-	addr := net.JoinHostPort(target.Hostname, strconv.Itoa(target.Port))
-	sshClient, err := ssh.Dial("tcp", addr, clientCfg)
+	sshClient, seenFingerprint, err := g.dialSSH(ctx, userID, target)
 	if err != nil {
 		_ = conn.SendJSON(map[string]any{
 			"type":    "error",
-			"message": fmt.Sprintf("SSH connection failed: %v", err),
+			"message": err.Error(),
 		})
 		conn.Close(websocket.StatusNormalClosure, "ssh dial failed")
 		return
@@ -178,6 +229,11 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Optional startup command configured on host.
+	if startup, ok := target.Config["startupCommand"].(string); ok && strings.TrimSpace(startup) != "" {
+		_, _ = io.WriteString(stdin, strings.TrimSpace(startup)+"\n")
+	}
+
 	sessionID := uuid.NewString()
 	g.hosts.RecordConnected(context.Background(), userID, target.ID, seenFingerprint)
 	g.registry.Track(context.Background(), sessions.ActiveSession{
@@ -197,7 +253,6 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		"fingerprint": seenFingerprint,
 	})
 
-	// Stream stdout and stderr to the WebSocket as binary frames.
 	pipeOutput := func(src io.Reader) {
 		buf := make([]byte, 8192)
 		for {
@@ -219,14 +274,12 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	go pipeOutput(stdout)
 	go pipeOutput(stderr)
 
-	// Notify client when remote shell exits.
 	doneCh := make(chan error, 1)
 	go func() {
 		doneCh <- sshSess.Wait()
 		cancel()
 	}()
 
-	// Read client input (binary = raw terminal bytes, text = JSON control frames).
 	for {
 		binary, data, err := conn.Read(ctx)
 		if err != nil {
@@ -269,54 +322,102 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	conn.Close(websocket.StatusNormalClosure, "session ended")
 }
 
-func (g *Gateway) buildAuth(ctx context.Context, userID int64, target hosts.Host) ([]ssh.AuthMethod, string, error) {
-	username := strings.TrimSpace(target.Username)
-	if target.CredentialID == nil || *target.CredentialID == "" {
-		return nil, username, errors.New("no credential assigned to this host — select a Vault credential first")
-	}
-
-	cred, err := g.vault.Resolve(ctx, userID, *target.CredentialID)
+func (g *Gateway) dialSSH(ctx context.Context, userID int64, target hosts.ResolvedHost) (*ssh.Client, string, error) {
+	authMethods, username, err := g.buildAuth(ctx, userID, target)
 	if err != nil {
-		return nil, username, errors.New("assigned Vault credential could not be loaded")
+		return nil, "", err
 	}
 	if username == "" {
-		username = strings.TrimSpace(cred.Username)
+		username = "root"
 	}
 
-	var methods []ssh.AuthMethod
-	switch cred.Kind {
-	case vault.KindPassword:
-		if cred.Secret == "" {
-			return nil, username, errors.New("Vault password credential is empty")
+	var seenFingerprint string
+	hostKeyCB := func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+		fp := ssh.FingerprintSHA256(key)
+		seenFingerprint = fp
+		if target.HostKeyFingerprint != "" && target.HostKeyFingerprint != fp {
+			return fmt.Errorf("SSH host key changed (expected %s, got %s)", target.HostKeyFingerprint, fp)
 		}
-		methods = append(methods,
-			ssh.Password(cred.Secret),
-			ssh.KeyboardInteractive(func(user, instruction string, questions []string, echos []bool) ([]string, error) {
-				answers := make([]string, len(questions))
-				for i := range questions {
-					answers[i] = cred.Secret
-				}
-				return answers, nil
-			}),
-		)
-	case vault.KindSSHKey:
-		if strings.TrimSpace(cred.Secret) == "" {
-			return nil, username, errors.New("Vault SSH key credential is empty")
-		}
-		var signer ssh.Signer
-		if cred.Passphrase != "" {
-			signer, err = ssh.ParsePrivateKeyWithPassphrase([]byte(cred.Secret), []byte(cred.Passphrase))
-		} else {
-			signer, err = ssh.ParsePrivateKey([]byte(cred.Secret))
-		}
-		if err != nil {
-			return nil, username, fmt.Errorf("invalid SSH key in Vault: %w", err)
-		}
-		methods = append(methods, ssh.PublicKeys(signer))
-	default:
-		return nil, username, fmt.Errorf("credential kind %q cannot be used for SSH", cred.Kind)
+		return nil
 	}
-	return methods, username, nil
+
+	clientCfg := &ssh.ClientConfig{
+		User:            username,
+		Auth:            authMethods,
+		HostKeyCallback: hostKeyCB,
+		Timeout:         12 * time.Second,
+	}
+
+	addr := net.JoinHostPort(target.Hostname, strconv.Itoa(target.Port))
+	client, err := ssh.Dial("tcp", addr, clientCfg)
+	if err != nil {
+		return nil, "", fmt.Errorf("SSH connection failed: %v", err)
+	}
+	return client, seenFingerprint, nil
+}
+
+func (g *Gateway) buildAuth(ctx context.Context, userID int64, target hosts.ResolvedHost) ([]ssh.AuthMethod, string, error) {
+	username := strings.TrimSpace(target.Username)
+
+	// 1. Prefer inline host credentials (password or SSH key stored directly on host).
+	if target.HasAuthSecret && target.AuthSecret != "" {
+		switch target.AuthType {
+		case hosts.AuthPassword:
+			return passwordAuth(target.AuthSecret), username, nil
+		case hosts.AuthSSHKey:
+			signer, err := parseKey(target.AuthSecret, target.AuthPassphrase)
+			if err != nil {
+				return nil, username, fmt.Errorf("invalid SSH private key: %w", err)
+			}
+			return []ssh.AuthMethod{ssh.PublicKeys(signer)}, username, nil
+		}
+	}
+
+	// 2. Fallback to linked Vault credential if present.
+	if target.CredentialID != nil && *target.CredentialID != "" {
+		cred, err := g.vault.Resolve(ctx, userID, *target.CredentialID)
+		if err != nil {
+			return nil, username, errors.New("linked credential could not be loaded")
+		}
+		if username == "" {
+			username = strings.TrimSpace(cred.Username)
+		}
+		switch cred.Kind {
+		case vault.KindPassword:
+			if cred.Secret == "" {
+				return nil, username, errors.New("password credential is empty")
+			}
+			return passwordAuth(cred.Secret), username, nil
+		case vault.KindSSHKey:
+			signer, err := parseKey(cred.Secret, cred.Passphrase)
+			if err != nil {
+				return nil, username, fmt.Errorf("invalid SSH key: %w", err)
+			}
+			return []ssh.AuthMethod{ssh.PublicKeys(signer)}, username, nil
+		}
+	}
+
+	return nil, username, errors.New("keine Authentifizierung hinterlegt – bitte Passwort oder SSH-Key beim Server eintragen")
+}
+
+func passwordAuth(secret string) []ssh.AuthMethod {
+	return []ssh.AuthMethod{
+		ssh.Password(secret),
+		ssh.KeyboardInteractive(func(user, instruction string, questions []string, echos []bool) ([]string, error) {
+			answers := make([]string, len(questions))
+			for i := range questions {
+				answers[i] = secret
+			}
+			return answers, nil
+		}),
+	}
+}
+
+func parseKey(pemStr, passphrase string) (ssh.Signer, error) {
+	if passphrase != "" {
+		return ssh.ParsePrivateKeyWithPassphrase([]byte(pemStr), []byte(passphrase))
+	}
+	return ssh.ParsePrivateKey([]byte(pemStr))
 }
 
 func parseDim(raw string, fallback int) int {

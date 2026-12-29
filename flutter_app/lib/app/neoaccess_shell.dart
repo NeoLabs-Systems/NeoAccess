@@ -7,7 +7,6 @@ import '../features/console/console_screen.dart';
 import '../features/hosts/hosts_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/snippets/snippets_screen.dart';
-import '../features/vault/vault_screen.dart';
 import 'app_controller.dart';
 import 'command_palette.dart';
 
@@ -26,8 +25,6 @@ class NeoAccessShell extends StatelessWidget {
         return HostsScreen(controller: controller);
       case AppTab.console:
         return ConsoleScreen(controller: controller);
-      case AppTab.vault:
-        return VaultScreen(controller: controller);
       case AppTab.snippets:
         return SnippetsScreen(controller: controller);
       case AppTab.settings:
@@ -41,8 +38,6 @@ class NeoAccessShell extends StatelessWidget {
         return 'Server';
       case AppTab.console:
         return 'Konsole';
-      case AppTab.vault:
-        return 'Vault';
       case AppTab.snippets:
         return 'Snippets';
       case AppTab.settings:
@@ -55,6 +50,7 @@ class NeoAccessShell extends StatelessWidget {
     final p = paletteOf(context);
     final openSessions = controller.sessions.length;
     final user = controller.user;
+    final settingsActive = controller.activeTab == AppTab.settings;
 
     final sidebar = NeoSidebarShell(
       palette: p,
@@ -63,11 +59,6 @@ class NeoAccessShell extends StatelessWidget {
         logo: const NeoAccessBrandMark(size: 34),
         appName: 'NeoAccess',
         eyebrow: 'CONTROL SURFACE',
-        trailing: IconButton(
-          tooltip: 'Schnellzugriff (Strg/Cmd + K)',
-          onPressed: () => showNeoAccessCommandPalette(context, controller),
-          icon: Icon(Icons.search_rounded, size: 18, color: p.textSecondary),
-        ),
       ),
       items: <Widget>[
         NeoSidebarButton(
@@ -92,82 +83,36 @@ class NeoAccessShell extends StatelessWidget {
         ),
         NeoSidebarButton(
           palette: p,
-          label: 'Vault',
-          icon: Icons.key_outlined,
-          active: controller.activeTab == AppTab.vault,
-          onTap: () => controller.setTab(AppTab.vault),
-        ),
-        NeoSidebarButton(
-          palette: p,
           label: 'Snippets',
           icon: Icons.code_rounded,
           active: controller.activeTab == AppTab.snippets,
           onTap: () => controller.setTab(AppTab.snippets),
         ),
-        const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: InkWell(
-            onTap: () => showNeoAccessCommandPalette(context, controller),
-            borderRadius: BorderRadius.circular(NeoRadius.control),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: p.bgTertiary,
-                borderRadius: BorderRadius.circular(NeoRadius.control),
-                border: Border.all(color: p.border),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.search_rounded, size: 15, color: p.textMuted),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Schnellsuche...',
-                      style: TextStyle(fontSize: 12.5, color: p.textMuted),
-                    ),
-                  ),
-                  Text(
-                    '⌘K',
-                    style: TextStyle(
-                      fontFamily: kNeoFontMono,
-                      package: kNeoFontPackage,
-                      fontSize: 11,
-                      color: p.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ],
       footer: NeoSidebarAccountCard(
         palette: p,
         name: user?.username ?? 'Account',
-        subtitle: user?.isAdmin == true ? 'Administrator' : 'Workspace',
-        active: controller.activeTab == AppTab.settings,
-        trailing: Icon(Icons.tune_rounded, size: 17, color: p.textMuted),
+        subtitle: 'Einstellungen',
+        active: settingsActive,
+        trailing: Icon(
+          Icons.settings_outlined,
+          size: 17,
+          color: settingsActive ? p.accent : p.textSecondary,
+        ),
         onTap: () => controller.setTab(AppTab.settings),
       ),
     );
 
     final body = _buildBody();
 
-    final content = controller.focusMode && controller.activeTab == AppTab.console
+    final content =
+        controller.focusMode && controller.activeTab == AppTab.console
         ? Scaffold(backgroundColor: p.bgPrimary, body: body)
         : NeoResponsiveShell(
             palette: p,
             sidebar: sidebar,
             body: body,
             title: Text(_tabTitle(controller.activeTab)),
-            actions: <Widget>[
-              IconButton(
-                tooltip: 'Schnellsuche (Strg/Cmd + K)',
-                onPressed: () => showNeoAccessCommandPalette(context, controller),
-                icon: const Icon(Icons.search_rounded),
-              ),
-            ],
             mobileBottomBar: NavigationBar(
               selectedIndex: controller.activeTab.index.clamp(0, 3),
               onDestinationSelected: (idx) =>
@@ -186,12 +131,12 @@ class NeoAccessShell extends StatelessWidget {
                   label: 'Konsole',
                 ),
                 const NavigationDestination(
-                  icon: Icon(Icons.key_outlined),
-                  label: 'Vault',
-                ),
-                const NavigationDestination(
                   icon: Icon(Icons.code_rounded),
                   label: 'Snippets',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.settings_outlined),
+                  label: 'Einstellungen',
                 ),
               ],
             ),

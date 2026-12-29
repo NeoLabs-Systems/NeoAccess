@@ -80,7 +80,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 
 	authSvc := auth.New(db, cfg.AllowRegistration)
 	vaultSvc := vault.New(db, box)
-	hostsSvc := hosts.New(db)
+	hostsSvc := hosts.New(db, box)
 	snippetsSvc := snippets.New(db)
 	sessReg := sessions.NewRegistry(db)
 
@@ -118,11 +118,14 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	hostsSvc.Register(mux, authSvc)
 	snippetsSvc.Register(mux, authSvc)
 	sessReg.Register(mux, authSvc)
-	sshGW.Register(mux)
+	sshGW.Register(mux, authSvc)
 
 	// Serve Flutter Web SPA under /app/ and redirect / to /app/.
 	mux.HandleFunc("/app", webHandler.ServeApp)
 	mux.HandleFunc("/app/", webHandler.ServeApp)
+	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, filepath.Join(cfg.AppDir, "favicon.png"))
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
 			http.Redirect(w, r, "/app/", http.StatusFound)
