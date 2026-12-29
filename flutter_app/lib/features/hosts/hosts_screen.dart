@@ -110,10 +110,21 @@ class _HostsScreenState extends State<HostsScreen> {
     }
   }
 
+  List<HostProtocol> _availableProtocols(HostItem host) {
+    final active = host.enabledProtocols.where((proto) {
+      final extId = proto.requiredExtensionId;
+      return extId == null || widget.controller.isExtensionEnabled(extId);
+    }).toList();
+    return active.isEmpty ? <HostProtocol>[host.protocol] : active;
+  }
+
   Future<void> _connectHost(HostItem host) async {
-    final protos = host.enabledProtocols;
+    final protos = _availableProtocols(host);
     if (protos.length <= 1) {
-      widget.controller.openHostSession(host);
+      widget.controller.openHostSession(
+        host,
+        protocolOverride: protos.first,
+      );
       return;
     }
     final picked = await showDialog<HostProtocol>(
@@ -560,7 +571,11 @@ class _HostCard extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
-                    for (final proto in host.enabledProtocols)
+                    for (final proto in host.enabledProtocols.where(
+                      (p) =>
+                          p.requiredExtensionId == null ||
+                          controller.isExtensionEnabled(p.requiredExtensionId!),
+                    ))
                       ProtocolBadge(protocol: proto, compact: true),
                     _LiveStatusBadge(
                       result: controller.testResultFor(host.id),

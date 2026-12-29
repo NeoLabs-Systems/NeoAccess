@@ -5,7 +5,10 @@ import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../extensions/broadcast_workspace_dialog.dart';
 import '../proxmox/proxmox_pane.dart';
+import 'docker_pane.dart';
+import 'sftp_pane.dart';
 import 'ssh_terminal_pane.dart';
 import 'vnc_viewer_pane.dart';
 
@@ -27,6 +30,8 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
     final t = AppL10n.of(context);
     final sessions = widget.controller.sessions;
     final active = widget.controller.activeSession;
+    final broadcastEnabled =
+        widget.controller.isExtensionEnabled('broadcast-runner');
 
     if (sessions.isEmpty || active == null) {
       return Center(
@@ -38,10 +43,26 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
               icon: Icons.terminal_rounded,
               title: t.consoleEmptyTitle,
               description: t.consoleEmptyDescription,
-              action: FilledButton.icon(
-                onPressed: () => widget.controller.setTab(AppTab.servers),
-                icon: const Icon(Icons.dns_outlined, size: 17),
-                label: Text(t.navServers),
+              action: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: <Widget>[
+                  FilledButton.icon(
+                    onPressed: () => widget.controller.setTab(AppTab.servers),
+                    icon: const Icon(Icons.dns_outlined, size: 17),
+                    label: Text(t.navServers),
+                  ),
+                  if (broadcastEnabled)
+                    OutlinedButton.icon(
+                      onPressed: () => showBroadcastWorkspaceDialog(
+                        context,
+                        controller: widget.controller,
+                      ),
+                      icon: const Icon(Icons.campaign_outlined, size: 17),
+                      label: const Text('Broadcast'),
+                    ),
+                ],
               ),
             ),
           ),
@@ -126,6 +147,27 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
                 ),
                 const SizedBox(width: 6),
               ],
+              if (broadcastEnabled) ...<Widget>[
+                SizedBox(
+                  height: 30,
+                  child: OutlinedButton.icon(
+                    onPressed: () => showBroadcastWorkspaceDialog(
+                      context,
+                      controller: widget.controller,
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.campaign_outlined, size: 15),
+                    label: const Text(
+                      'Broadcast',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
               IconButton(
                 tooltip: t.consoleQuickOpen,
                 onPressed: () => widget.controller.setTab(AppTab.servers),
@@ -192,6 +234,12 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
           ),
           sessionKey: session.id,
         );
+      case HostProtocol.sftp:
+        return SftpPane(
+          key: ValueKey<String>('sftp-${session.id}'),
+          controller: widget.controller,
+          host: session.host,
+        );
       case HostProtocol.vnc:
       case HostProtocol.ard:
         return VncViewerPane(
@@ -201,6 +249,12 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
       case HostProtocol.proxmox:
         return ProxmoxPane(
           key: ValueKey<String>('pve-${session.id}'),
+          controller: widget.controller,
+          host: session.host,
+        );
+      case HostProtocol.docker:
+        return DockerPane(
+          key: ValueKey<String>('docker-${session.id}'),
           controller: widget.controller,
           host: session.host,
         );

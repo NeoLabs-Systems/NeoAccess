@@ -994,4 +994,422 @@ class AppL10nDe extends AppL10n {
   String timeDaysAgo(int count) {
     return 'vor $count Tagen';
   }
+
+  @override
+  String get settingsDisplayName => 'Anzeigename';
+
+  @override
+  String get settingsDisplayNameDesc =>
+      'Wird in der Seitenleiste angezeigt. Leer lassen, um deinen Benutzernamen zu verwenden.';
+
+  @override
+  String get settingsDisplayNameSaved => 'Anzeigename gespeichert.';
+
+  @override
+  String settingsEmailCurrent(String email) {
+    return 'Aktuelle E-Mail: $email';
+  }
+
+  @override
+  String get settingsEmailNotSet => 'Nicht festgelegt';
+
+  @override
+  String get settingsEmailPasswordHelp =>
+      'Erforderlich, um deine Konto-E-Mail hinzuzufügen oder zu ändern.';
+
+  @override
+  String get settings2faOrRecoveryCode => '2FA- oder Wiederherstellungscode';
+
+  @override
+  String get settingsSaveEmail => 'E-Mail speichern';
+
+  @override
+  String get settingsEmailSaved => 'E-Mail-Adresse aktualisiert.';
+
+  @override
+  String get settingsYourData => 'Deine Daten';
+
+  @override
+  String get settingsExportMyData => 'Daten exportieren';
+
+  @override
+  String get settingsExportDesc =>
+      'Lade eine JSON-Kopie deines Profils, deiner Server-Konfigurationen und Snippets herunter (ohne Zugangsdaten).';
+
+  @override
+  String get settingsExportButton => 'Exportieren';
+
+  @override
+  String get settingsExportedToast => 'Konto-Export heruntergeladen.';
+
+  @override
+  String get settingsDeleteAccount => 'Konto löschen';
+
+  @override
+  String get settingsDeleteAccountDesc =>
+      'Löscht dein Konto, alle Server, Snippets und Aufnahmen unwiderruflich.';
+
+  @override
+  String get settingsDeleteAccountTitle => 'Konto dauerhaft löschen';
+
+  @override
+  String get settingsDeleteAccountMessage =>
+      'Dadurch werden alle deine Daten unwiderruflich gelöscht. Gib zur Bestätigung deinen Benutzernamen ein.';
+
+  @override
+  String get settingsDeleteAdminBlocked =>
+      'Administrator-Konten können nicht gelöscht werden, solange du der einzige Admin bist.';
+
+  @override
+  String settingsTypeToConfirm(String phrase) {
+    return 'Gib „$phrase“ zur Bestätigung ein';
+  }
+
+  @override
+  String get settingsPasswordSection => 'Passwort';
+
+  @override
+  String get settingsNewPassword => 'Neues Passwort';
+
+  @override
+  String get settingsConfirmNewPassword => 'Neues Passwort bestätigen';
+
+  @override
+  String get settingsChangePassword => 'Passwort ändern';
+
+  @override
+  String get settingsPasswordChanged =>
+      'Passwort aktualisiert. Andere Sitzungen wurden abgemeldet.';
+
+  @override
+  String get settingsPasswordMismatch =>
+      'Die neuen Passwörter stimmen nicht überein.';
+
+  @override
+  String get settingsPasswordTooShort => 'Verwende mindestens 8 Zeichen.';
+
+  @override
+  String get settingsActiveSessions => 'Aktive Sitzungen';
+
+  @override
+  String get settingsActiveSessionsDesc =>
+      'Geräte, die aktuell in deinem NeoAccess-Konto angemeldet sind.';
+
+  @override
+  String get settingsSessionRevoke => 'Beenden';
+
+  @override
+  String get settingsSessionSignOutAll => 'Überall abmelden';
+
+  @override
+  String get settingsSessionEmpty => 'Keine aktiven Sitzungen gefunden.';
+
+  @override
+  String settingsSessionLastSeen(String ago) {
+    return 'Zuletzt aktiv $ago';
+  }
+
+  @override
+  String get snippetsDefaultServer => 'Standard-Server';
+
+  @override
+  String get snippetsAskWhenRunning => 'Bei Ausführung fragen';
+
+  @override
+  String get snippetsRunOnAnotherServer => 'Auf anderem Server ausführen…';
+
+  @override
+  String get snippetsRunAgain => 'Erneut ausführen';
+
+  @override
+  String get settingsPageConnectedApps => 'Verbundene Apps & API';
+
+  @override
+  String get settingsPageConnectedAppsDesc =>
+      'OAuth-2.0-Apps, externe Agenten und API-Schlüssel.';
+
+  @override
+  String get settingsPageAi => 'KI';
+
+  @override
+  String get settingsPageAiDesc => 'KI-Assistent, Modellauswahl und NeoRouter.';
+
+  @override
+  String get adminTabProviders => 'Anbieter';
+
+  @override
+  String get aiAdminTitle => 'KI-Assistent';
+
+  @override
+  String get aiAdminDescription =>
+      'Legt fest, ob Konten auf diesem NeoAccess-Server den KI-Assistenten nutzen dürfen.';
+
+  @override
+  String get aiAdminEnable => 'KI-Assistent aktivieren';
+
+  @override
+  String get aiAdminEnableDescription =>
+      'Jedes Konto schaltet den Assistenten weiterhin selbst unter Einstellungen › KI ein.';
+
+  @override
+  String get aiAdminDefaultModel => 'Standardmodell';
+
+  @override
+  String get aiAdminDefaultModelDescription =>
+      'Wird für Konten verwendet, die kein eigenes Modell gewählt haben.';
+
+  @override
+  String get aiAdminSaved => 'KI-Einstellungen gespeichert';
+
+  @override
+  String get aiDisabledTitle => 'Der KI-Assistent ist deaktiviert';
+
+  @override
+  String get aiDisabledAdminDesc =>
+      'Aktiviere den KI-Assistenten und verbinde NeoRouter unter Admin › Anbieter, um ihn für Konten freizugeben.';
+
+  @override
+  String get aiDisabledUserDesc =>
+      'Ein Administrator hat den KI-Assistenten auf diesem Server noch nicht aktiviert.';
+
+  @override
+  String get aiOpenAdminProviders => 'Admin › Anbieter öffnen';
+
+  @override
+  String get aiUserDescription =>
+      'Fügt unten rechts einen KI-Assistenten hinzu, der Server prüfen und verwalten, SSH-Befehle nach deiner Bestätigung ausführen und Snippets erstellen kann.';
+
+  @override
+  String get aiUserEnableDesc => 'Zeigt den KI-Assistenten in diesem Konto an.';
+
+  @override
+  String get aiUserConnectHint =>
+      'Verbinde NeoRouter (unter Admin › Anbieter oder unten), um den Chat zu starten.';
+
+  @override
+  String get aiUserEnabledToast => 'KI-Assistent aktiviert';
+
+  @override
+  String get aiUserDisabledToast => 'KI-Assistent deaktiviert';
+
+  @override
+  String get aiModelLabel => 'Modell';
+
+  @override
+  String get aiModelDescription =>
+      'Modell für Antworten und Aktionen des Assistenten.';
+
+  @override
+  String get aiModelUpdatedToast => 'Modell aktualisiert';
+
+  @override
+  String get aiNeoRouterServerTitle => 'NeoRouter';
+
+  @override
+  String get aiNeoRouterServerDesc =>
+      'Verbinde deinen NeoRouter einmalig, damit jedes Konto hier ihn für den KI-Assistenten nutzen kann.';
+
+  @override
+  String get aiNeoRouterUserTitle => 'Persönlicher NeoRouter';
+
+  @override
+  String get aiNeoRouterUserDesc =>
+      'Nutze deine eigene NeoRouter-Instanz für den KI-Assistenten.';
+
+  @override
+  String get aiNeoRouterServerInUse =>
+      'Dieser Server nutzt bereits einen NeoRouter für alle. Verbinde deinen eigenen, um ihn zu überschreiben.';
+
+  @override
+  String get aiNeoRouterNotSetUp => 'Nicht eingerichtet';
+
+  @override
+  String get aiNeoRouterConnected => 'Verbunden';
+
+  @override
+  String get aiNeoRouterConnect => 'Verbinden';
+
+  @override
+  String get aiNeoRouterReconnect => 'Neu verbinden';
+
+  @override
+  String get aiNeoRouterDisconnect => 'Trennen';
+
+  @override
+  String get aiNeoRouterChecking => 'Prüfe NeoRouter-Verbindung…';
+
+  @override
+  String aiNeoRouterWaiting(String code) {
+    return 'Bestätige NeoAccess in NeoRouter · Code: $code';
+  }
+
+  @override
+  String get aiNeoRouterOpenAgain => 'Erneut öffnen';
+
+  @override
+  String get aiNeoRouterLinkCopied =>
+      'Bestätigungslink in die Zwischenablage kopiert';
+
+  @override
+  String get aiNeoRouterConnectedToast => 'NeoRouter verbunden';
+
+  @override
+  String get aiNeoRouterDisconnectedToast => 'NeoRouter getrennt';
+
+  @override
+  String get aiNeoRouterDisconnectTitle => 'NeoRouter trennen?';
+
+  @override
+  String get aiNeoRouterDisconnectServerBody =>
+      'NeoAccess nutzt diesen serverweiten NeoRouter nicht mehr. Konten ohne eigenen NeoRouter verlieren den KI-Zugriff.';
+
+  @override
+  String get aiNeoRouterDisconnectUserBody =>
+      'Trennt deinen persönlichen NeoRouter und fällt auf den Server-Standard zurück, falls vorhanden.';
+
+  @override
+  String get aiNeoRouterConnectTitle => 'NeoRouter verbinden';
+
+  @override
+  String get aiNeoRouterConnectBody =>
+      'Gib die Adresse deiner NeoRouter-Instanz ein, um dich mit einem Klick anzumelden, oder hinterlege direkt einen API-Schlüssel.';
+
+  @override
+  String get aiNeoRouterAddressLabel => 'NeoRouter-Adresse';
+
+  @override
+  String get aiNeoRouterManualKey => 'API-Schlüssel direkt eingeben';
+
+  @override
+  String get aiNeoRouterManualKeyDesc => 'Browser-OAuth-Anmeldung überspringen';
+
+  @override
+  String get aiNeoRouterApiKeyLabel => 'API-Schlüssel';
+
+  @override
+  String get aiNeoRouterAddressRequired =>
+      'Bitte gib deine NeoRouter-Adresse ein.';
+
+  @override
+  String get aiNeoRouterKeyRequired =>
+      'Bitte gib einen NeoRouter-API-Schlüssel ein.';
+
+  @override
+  String get aiNeoRouterSaveConnection => 'Verbindung speichern';
+
+  @override
+  String get aiNeoRouterContinue => 'Weiter';
+
+  @override
+  String get assistTitle => 'NeoAccess-Assistent';
+
+  @override
+  String get assistMorning => 'Guten Morgen.';
+
+  @override
+  String get assistAfternoon => 'Guten Tag.';
+
+  @override
+  String get assistEvening => 'Guten Abend.';
+
+  @override
+  String get assistIntro =>
+      'Ich kann deine Server prüfen und verwalten, Snippets erstellen und SSH-Befehle ausführen – vor Änderungen oder Befehlen frage ich immer um deine Zustimmung.';
+
+  @override
+  String get assistPlaceholder =>
+      'Server prüfen, SSH-Befehl ausführen, Snippet erstellen…';
+
+  @override
+  String assistStatusConnected(String model) {
+    return 'Verbunden über NeoRouter · $model';
+  }
+
+  @override
+  String get assistStatusDisconnected => 'NeoRouter noch nicht verbunden';
+
+  @override
+  String get assistSendHint => 'Enter zum Senden';
+
+  @override
+  String get assistOpen => 'NeoAccess KI-Assistent';
+
+  @override
+  String get assistNewChat => 'Neuer Chat';
+
+  @override
+  String get assistThinking => 'Arbeitet…';
+
+  @override
+  String assistSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Schritte',
+      one: '1 Schritt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistWaiting => 'Wartet auf deine Freigabe';
+
+  @override
+  String get assistAllow => 'Einmal erlauben';
+
+  @override
+  String get assistNotNow => 'Nicht jetzt';
+
+  @override
+  String get assistFailed => 'Anfrage fehlgeschlagen';
+
+  @override
+  String get assistMessage => 'Nachricht';
+
+  @override
+  String get assistSend => 'Senden';
+
+  @override
+  String get assistStartStatusTitle => 'Serverstatus prüfen';
+
+  @override
+  String get assistStartStatusCaption =>
+      'Meine Server auflisten und Erreichbarkeit testen';
+
+  @override
+  String get assistStartStatusPrompt =>
+      'Liste meine Server auf und teste, ob sie erreichbar sind.';
+
+  @override
+  String get assistStartSshTitle => 'SSH-Befehl ausführen';
+
+  @override
+  String get assistStartSshCaption =>
+      'Uptime, Speicherplatz oder Logs per SSH prüfen';
+
+  @override
+  String get assistStartSshPrompt =>
+      'Liste meine SSH-Server auf, damit ich einen kurzen Statusbefehl ausführen kann.';
+
+  @override
+  String get assistStartAddTitle => 'Neuen Server hinzufügen';
+
+  @override
+  String get assistStartAddCaption =>
+      'SSH-, SFTP-, Docker-, VNC- oder Proxmox-Host anlegen';
+
+  @override
+  String get assistStartAddPrompt =>
+      'Hilf mir, einen neuen Server in NeoAccess hinzuzufügen.';
+
+  @override
+  String get assistStartSnippetTitle => 'Snippet erstellen';
+
+  @override
+  String get assistStartSnippetCaption =>
+      'Wiederverwendbaren Shell-Befehl zum schnellen Ausführen speichern';
+
+  @override
+  String get assistStartSnippetPrompt =>
+      'Erstelle ein nützliches Systemdiagnose-Snippet für Linux-Server.';
 }

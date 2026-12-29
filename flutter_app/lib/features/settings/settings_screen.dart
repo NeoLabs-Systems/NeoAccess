@@ -5,37 +5,49 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import '../../app/app_controller.dart';
 import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../assistant/ai_settings_page.dart';
+import '../oauth/connected_apps_page.dart';
+import 'account_export_helper.dart';
+import 'passkeys_section.dart';
 import 'qr_scanner_dialog.dart';
 
 const double _railBreakpoint = 760;
 const double _railWidth = 268;
 
-enum _SettingsPage { profile, security, general }
+enum _SettingsPage { profile, security, connectedApps, general, ai }
 
 enum _SettingsScope { account, app }
 
 extension on _SettingsPage {
   _SettingsScope get scope =>
-      (this == _SettingsPage.profile || this == _SettingsPage.security)
+      (this == _SettingsPage.profile ||
+          this == _SettingsPage.security ||
+          this == _SettingsPage.connectedApps)
       ? _SettingsScope.account
       : _SettingsScope.app;
 
   IconData get icon => switch (this) {
     _SettingsPage.profile => Icons.person_outline,
     _SettingsPage.security => Icons.shield_outlined,
+    _SettingsPage.connectedApps => Icons.key_outlined,
     _SettingsPage.general => Icons.tune,
+    _SettingsPage.ai => Icons.auto_awesome_outlined,
   };
 
   String label(AppL10n t) => switch (this) {
     _SettingsPage.profile => t.settingsPageProfile,
     _SettingsPage.security => t.settingsPageSecurity,
+    _SettingsPage.connectedApps => t.settingsPageConnectedApps,
     _SettingsPage.general => t.settingsPageGeneral,
+    _SettingsPage.ai => t.settingsPageAi,
   };
 
   String description(AppL10n t) => switch (this) {
     _SettingsPage.profile => t.settingsPageProfileDescription,
     _SettingsPage.security => t.settingsPageSecurityDescription,
+    _SettingsPage.connectedApps => t.settingsPageConnectedAppsDesc,
     _SettingsPage.general => t.settingsPageGeneralDescription,
+    _SettingsPage.ai => t.settingsPageAiDesc,
   };
 }
 
@@ -62,14 +74,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
   _SettingsPage? _selected;
 
   @override
+  void initState() {
+    super.initState();
+    final saved = widget.controller.settingsPage;
+    for (final p in _SettingsPage.values) {
+      if (p.name == saved && _isPageVisible(p)) {
+        _selected = p;
+        break;
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
 
+  bool _isPageVisible(_SettingsPage page) {
+    if (page == _SettingsPage.ai) {
+      return widget.controller.aiServerEnabled ||
+          widget.controller.user?.isAdmin == true;
+    }
+    return true;
+  }
+
   List<_SettingsPage> _filteredPages(AppL10n t) {
     final q = _search.text.trim().toLowerCase();
     return _SettingsPage.values
+        .where(_isPageVisible)
         .where(
           (page) =>
               q.isEmpty ||
@@ -81,6 +114,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _open(_SettingsPage page) {
+    if (!_isPageVisible(page)) return;
+    widget.controller.setSettingsPage(page.name);
     setState(() {
       _selected = page;
       _search.clear();
@@ -96,7 +131,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < _railBreakpoint;
-        final shown = _selected ?? _SettingsPage.profile;
+        final selected = _selected != null && _isPageVisible(_selected!)
+            ? _selected
+            : null;
+        final shown = selected ?? _SettingsPage.profile;
 
         final sections = <NeoSettingsNavSection>[
           for (final scope in _SettingsScope.values)
@@ -118,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           palette: p,
           breakpoint: _railBreakpoint,
           railWidth: _railWidth,
-          showNavigationOnCompact: _selected == null,
+          showNavigationOnCompact: selected == null,
           navigation: NeoSettingsNav(
             palette: p,
             title: t.navSettings,
@@ -218,7 +256,9 @@ class _SettingsPageContent extends StatelessWidget {
                 switch (page) {
                   _SettingsPage.profile => _ProfileSection(controller: controller),
                   _SettingsPage.security => _SecuritySection(controller: controller),
+                  _SettingsPage.connectedApps => ConnectedAppsPage(controller: controller),
                   _SettingsPage.general => _GeneralSection(controller: controller),
+                  _SettingsPage.ai => AiSettingsPage(controller: controller),
                 },
                 const SizedBox(height: NeoSpacing.xl),
               ],
@@ -230,17 +270,104 @@ class _SettingsPageContent extends StatelessWidget {
   }
 }
 
-class _ProfileSection extends StatelessWidget {
+class _ProfileSection extends StatefulWidget {
   const _ProfileSection({required this.controller});
 
   final NeoAccessController controller;
 
   @override
+  State<_ProfileSection> createState() => _ProfileSectionState();
+}
+
+class _ProfileSectionState extends State<_ProfileSection> {
+  late final TextEditingController _displayNameCtrl;
+  late final TextEditingController _emailCtrl;
+  final _emailPasswordCtrl = TextEditingController();
+  final _emailCodeCtrl = TextEditingController();
+
+  bool _savingName = false;
+  String? _nameError;
+  bool _savingEmail = false;
+  String? _emailError;
+  String? _emailSuccess;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = widget.controller.user;
+    _displayNameCtrl = TextEditingController(text: user?.displayName ?? '');
+    _emailCtrl = TextEditingController(text: user?.email ?? '');
+  }
+
+  @override
+  void dispose() {
+    _displayNameCtrl.dispose();
+    _emailCtrl.dispose();
+    _emailPasswordCtrl.dispose();
+    _emailCodeCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveDisplayName() async {
+    final t = AppL10n.of(context);
+    setState(() {
+      _savingName = true;
+      _nameError = null;
+    });
+    try {
+      final updated = await widget.controller.api.updateDisplayName(
+        _displayNameCtrl.text.trim(),
+      );
+      widget.controller.setCurrentUser(updated);
+      if (mounted) {
+        showNeoToast(context, t.settingsDisplayNameSaved);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _nameError = _friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _savingName = false);
+    }
+  }
+
+  Future<void> _saveEmail() async {
+    final t = AppL10n.of(context);
+    setState(() {
+      _savingEmail = true;
+      _emailError = null;
+      _emailSuccess = null;
+    });
+    try {
+      final updated = await widget.controller.api.updateEmail(
+        email: _emailCtrl.text.trim(),
+        currentPassword: _emailPasswordCtrl.text,
+        code: _emailCodeCtrl.text.trim(),
+      );
+      widget.controller.setCurrentUser(updated);
+      if (mounted) {
+        setState(() {
+          _emailPasswordCtrl.clear();
+          _emailCodeCtrl.clear();
+          _emailSuccess = t.settingsEmailSaved;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _emailError = _friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _savingEmail = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
-    final user = controller.user;
+    final user = widget.controller.user;
     final username = user?.username ?? '-';
+    final currentEmail = (user?.email.isNotEmpty == true)
+        ? user!.email
+        : t.settingsEmailNotSet;
+    final twoFactor = user?.totpEnabled == true;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -264,13 +391,152 @@ class _ProfileSection extends StatelessWidget {
             ),
             NeoSettingsRow(
               palette: p,
-              label: t.authEmail,
-              description: (user?.email.isNotEmpty == true)
-                  ? user!.email
-                  : '—',
-              blurDescription: user?.email.isNotEmpty == true,
+              label: t.settingsDisplayName,
+              description: _nameError ?? t.settingsDisplayNameDesc,
+              fillControl: true,
+              control: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: _displayNameCtrl,
+                      maxLength: 64,
+                      decoration: InputDecoration(
+                        labelText: t.settingsDisplayName,
+                        counterText: '',
+                        isDense: true,
+                      ),
+                      onSubmitted: (_) => _savingName ? null : _saveDisplayName(),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  FilledButton(
+                    onPressed: _savingName ? null : _saveDisplayName,
+                    child: _savingName
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(t.commonSave),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    t.authEmail,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: NeoSensitiveBlur(
+                      enabled: user?.email.isNotEmpty == true,
+                      child: Text(
+                        t.settingsEmailCurrent(currentEmail),
+                        style: TextStyle(fontSize: 13, color: p.textSecondary),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  NeoSensitiveBlur.field(
+                    enabled: _emailCtrl.text.trim().isNotEmpty,
+                    child: TextField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(labelText: t.authEmail),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _emailPasswordCtrl,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: t.settingsCurrentPassword,
+                      helperText: t.settingsEmailPasswordHelp,
+                    ),
+                  ),
+                  if (twoFactor) ...<Widget>[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _emailCodeCtrl,
+                      autofillHints: const <String>[AutofillHints.oneTimeCode],
+                      decoration: InputDecoration(
+                        labelText: t.settings2faOrRecoveryCode,
+                      ),
+                    ),
+                  ],
+                  if (_emailError != null) ...<Widget>[
+                    const SizedBox(height: 10),
+                    Text(
+                      _emailError!,
+                      style: TextStyle(color: p.danger, fontSize: 13),
+                    ),
+                  ],
+                  if (_emailSuccess != null) ...<Widget>[
+                    const SizedBox(height: 10),
+                    Text(
+                      _emailSuccess!,
+                      style: TextStyle(color: p.success, fontSize: 13),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton(
+                      onPressed: _savingEmail ? null : _saveEmail,
+                      child: _savingEmail
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(t.settingsSaveEmail),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
+        ),
+        NeoAccountDataGroup(
+          palette: p,
+          api: widget.controller.api.accountApi,
+          texts: NeoAccountDataTexts(
+            title: t.settingsYourData,
+            exportLabel: t.settingsExportMyData,
+            exportDescription: t.settingsExportDesc,
+            exportButton: t.settingsExportButton,
+            exportTitle: t.settingsExportMyData,
+            deleteLabel: t.settingsDeleteAccount,
+            deleteDescription: t.settingsDeleteAccountDesc,
+            deleteButton: t.settingsDeleteAccount,
+            deleteTitle: t.settingsDeleteAccountTitle,
+            deleteMessage: t.settingsDeleteAccountMessage,
+            passwordLabel: t.settingsCurrentPassword,
+            codeLabel: t.settings2faOrRecoveryCode,
+            confirmLabel: t.settingsTypeToConfirm,
+            cancel: t.commonCancel,
+          ),
+          username: username,
+          hasPassword: true,
+          twoFactor: twoFactor,
+          deleteBlocked: user?.isAdmin == true
+              ? t.settingsDeleteAdminBlocked
+              : null,
+          save: saveAccountExport,
+          onExported: (_) {
+            if (mounted) showNeoToast(context, t.settingsExportedToast);
+          },
+          onDeleted: () => widget.controller.logout(),
+          describeError: _friendlyError,
         ),
         NeoSettingsGroup(
           palette: p,
@@ -281,7 +547,7 @@ class _ProfileSection extends StatelessWidget {
               label: t.authSignOut,
               description: t.settingsProfileSignOutDesc,
               control: OutlinedButton.icon(
-                onPressed: () => controller.logout(),
+                onPressed: () => widget.controller.logout(),
                 icon: const Icon(Icons.logout_rounded, size: 17),
                 label: Text(t.authSignOut),
               ),
@@ -305,17 +571,78 @@ class _SecuritySection extends StatefulWidget {
 class _SecuritySectionState extends State<_SecuritySection> {
   String? _pendingSecret;
   String? _pendingUri;
+  final _currentPasswordCtrl = TextEditingController();
+  final _newPasswordCtrl = TextEditingController();
+  final _confirmPasswordCtrl = TextEditingController();
   final _setupPasswordCtrl = TextEditingController();
   final _disablePasswordCtrl = TextEditingController();
+  final _disableCodeCtrl = TextEditingController();
   final _codeCtrl = TextEditingController();
+
+  bool _changingPassword = false;
+  String? _passwordError;
+  String? _passwordSuccess;
   bool _busy = false;
+
+  late final NeoSessionsController _sessions = NeoSessionsController.api(
+    widget.controller.api.accountApi,
+  );
 
   @override
   void dispose() {
+    _currentPasswordCtrl.dispose();
+    _newPasswordCtrl.dispose();
+    _confirmPasswordCtrl.dispose();
     _setupPasswordCtrl.dispose();
     _disablePasswordCtrl.dispose();
+    _disableCodeCtrl.dispose();
     _codeCtrl.dispose();
+    _sessions.dispose();
     super.dispose();
+  }
+
+  Future<void> _changePassword() async {
+    final t = AppL10n.of(context);
+    final next = _newPasswordCtrl.text;
+    final confirm = _confirmPasswordCtrl.text;
+    if (next.length < 8) {
+      setState(() {
+        _passwordError = t.settingsPasswordTooShort;
+        _passwordSuccess = null;
+      });
+      return;
+    }
+    if (next != confirm) {
+      setState(() {
+        _passwordError = t.settingsPasswordMismatch;
+        _passwordSuccess = null;
+      });
+      return;
+    }
+    setState(() {
+      _changingPassword = true;
+      _passwordError = null;
+      _passwordSuccess = null;
+    });
+    try {
+      await widget.controller.api.changePassword(
+        currentPassword: _currentPasswordCtrl.text,
+        newPassword: next,
+      );
+      if (mounted) {
+        setState(() {
+          _currentPasswordCtrl.clear();
+          _newPasswordCtrl.clear();
+          _confirmPasswordCtrl.clear();
+          _passwordSuccess = t.settingsPasswordChanged;
+        });
+        _sessions.load();
+      }
+    } catch (e) {
+      if (mounted) setState(() => _passwordError = _friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _changingPassword = false);
+    }
   }
 
   Future<void> _startSetup() async {
@@ -331,7 +658,7 @@ class _SecuritySectionState extends State<_SecuritySection> {
         });
       }
     } catch (e) {
-      if (mounted) showNeoToast(context, e.toString(), isError: true);
+      if (mounted) showNeoToast(context, _friendlyError(e), isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -355,7 +682,7 @@ class _SecuritySectionState extends State<_SecuritySection> {
         showNeoToast(context, t.settings2faEnabledSuccess);
       }
     } catch (e) {
-      if (mounted) showNeoToast(context, e.toString(), isError: true);
+      if (mounted) showNeoToast(context, _friendlyError(e), isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -367,14 +694,16 @@ class _SecuritySectionState extends State<_SecuritySection> {
     try {
       final updated = await widget.controller.api.disable2FA(
         _disablePasswordCtrl.text,
+        code: _disableCodeCtrl.text.trim(),
       );
       widget.controller.setCurrentUser(updated);
       if (mounted) {
         _disablePasswordCtrl.clear();
+        _disableCodeCtrl.clear();
         showNeoToast(context, t.settings2faDisabledSuccess);
       }
     } catch (e) {
-      if (mounted) showNeoToast(context, e.toString(), isError: true);
+      if (mounted) showNeoToast(context, _friendlyError(e), isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -384,7 +713,8 @@ class _SecuritySectionState extends State<_SecuritySection> {
   Widget build(BuildContext context) {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
-    final enabled = widget.controller.user?.totpEnabled == true;
+    final user = widget.controller.user;
+    final enabled = user?.totpEnabled == true;
     final showQrScanner =
         MediaQuery.sizeOf(context).width < NeoBreakpoints.mobile;
 
@@ -413,6 +743,17 @@ class _SecuritySectionState extends State<_SecuritySection> {
           ),
         NeoSettingsGroup(
           palette: p,
+          title: t.settingsPasswordSection,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: _buildPasswordPanel(p, t, user?.username ?? '', user?.email ?? ''),
+            ),
+          ],
+        ),
+        PasskeysSection(controller: widget.controller),
+        NeoSettingsGroup(
+          palette: p,
           title: t.settings2faTitle,
           description: enabled
               ? t.settings2faEnabledDesc
@@ -429,6 +770,101 @@ class _SecuritySectionState extends State<_SecuritySection> {
                   : _buildEnableTwoFactorPanel(p, t),
             ),
           ],
+        ),
+        NeoSessionsGroup(
+          palette: p,
+          controller: _sessions,
+          texts: NeoSessionsTexts(
+            title: t.settingsActiveSessions,
+            description: t.settingsActiveSessionsDesc,
+            currentTag: t.settingsThisDevice,
+            revoke: t.settingsSessionRevoke,
+            signOutEverywhere: t.settingsSessionSignOutAll,
+            empty: t.settingsSessionEmpty,
+          ),
+          label: _describeSessionDevice,
+          description: (s) => _describeSessionDetails(t, s),
+          describeError: _friendlyError,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPasswordPanel(
+    NeoLabsPalette p,
+    AppL10n t,
+    String username,
+    String email,
+  ) {
+    final next = _newPasswordCtrl.text;
+    final score = _scorePassword(next);
+    final barColor = next.isEmpty
+        ? p.borderLight
+        : score < 3
+        ? p.danger
+        : p.success;
+    final barValue = next.isEmpty ? 0.0 : (score / 4.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          controller: _currentPasswordCtrl,
+          obscureText: true,
+          decoration: InputDecoration(labelText: t.settingsCurrentPassword),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _newPasswordCtrl,
+          obscureText: true,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: t.settingsNewPassword),
+        ),
+        if (next.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              minHeight: 6,
+              value: barValue,
+              backgroundColor: p.borderLight,
+              valueColor: AlwaysStoppedAnimation<Color>(barColor),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        TextField(
+          controller: _confirmPasswordCtrl,
+          obscureText: true,
+          decoration: InputDecoration(labelText: t.settingsConfirmNewPassword),
+          onSubmitted: (_) => _changingPassword ? null : _changePassword(),
+        ),
+        if (_passwordError != null) ...<Widget>[
+          const SizedBox(height: 10),
+          Text(
+            _passwordError!,
+            style: TextStyle(color: p.danger, fontSize: 13),
+          ),
+        ],
+        if (_passwordSuccess != null) ...<Widget>[
+          const SizedBox(height: 10),
+          Text(
+            _passwordSuccess!,
+            style: TextStyle(color: p.success, fontSize: 13),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+            onPressed: _changingPassword ? null : _changePassword,
+            child: _changingPassword
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(t.settingsChangePassword),
+          ),
         ),
       ],
     );
@@ -545,6 +981,14 @@ class _SecuritySectionState extends State<_SecuritySection> {
           decoration: InputDecoration(
             labelText: t.settingsCurrentPassword,
           ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _disableCodeCtrl,
+          autofillHints: const <String>[AutofillHints.oneTimeCode],
+          decoration: InputDecoration(
+            labelText: t.settings2faOrRecoveryCode,
+          ),
           onSubmitted: (_) => _busy ? null : _disableTwoFactor(),
         ),
         const SizedBox(height: 12),
@@ -556,6 +1000,73 @@ class _SecuritySectionState extends State<_SecuritySection> {
       ],
     );
   }
+}
+
+String _friendlyError(Object error) {
+  if (error is NeoApiException) return error.message;
+  return error.toString();
+}
+
+int _scorePassword(String password) {
+  if (password.isEmpty) return 0;
+  var score = 1;
+  if (password.length >= 8) score++;
+  if (password.length >= 12) score++;
+  final hasUpper = RegExp(r'[A-Z]').hasMatch(password);
+  final hasLower = RegExp(r'[a-z]').hasMatch(password);
+  final hasDigitOrSymbol = RegExp(r'[^A-Za-z]').hasMatch(password);
+  if (hasUpper && hasLower && hasDigitOrSymbol && password.length >= 8) score++;
+  return score.clamp(1, 4);
+}
+
+String _describeSessionDevice(NeoAccountSession s) {
+  final ua = (s.userAgent ?? '').toLowerCase();
+  String browser = 'Browser';
+  if (ua.contains('edg/')) {
+    browser = 'Edge';
+  } else if (ua.contains('chrome/') && !ua.contains('chromium')) {
+    browser = 'Chrome';
+  } else if (ua.contains('firefox/')) {
+    browser = 'Firefox';
+  } else if (ua.contains('safari/') && !ua.contains('chrome')) {
+    browser = 'Safari';
+  } else if (ua.contains('dart/')) {
+    browser = 'NeoAccess App';
+  }
+
+  String os = '';
+  if (ua.contains('mac os x') || ua.contains('macintosh')) {
+    os = 'macOS';
+  } else if (ua.contains('windows')) {
+    os = 'Windows';
+  } else if (ua.contains('android')) {
+    os = 'Android';
+  } else if (ua.contains('iphone') || ua.contains('ipad')) {
+    os = 'iOS';
+  } else if (ua.contains('linux')) {
+    os = 'Linux';
+  }
+  return os.isEmpty ? browser : '$browser · $os';
+}
+
+String _describeSessionDetails(AppL10n t, NeoAccountSession s) {
+  final parts = <String>[];
+  if (s.ipAddress != null && s.ipAddress!.isNotEmpty) {
+    parts.add(s.ipAddress!);
+  }
+  final seen = s.lastSeenAt ?? s.createdAt;
+  if (seen != null) {
+    final diff = DateTime.now().toUtc().difference(seen.toUtc());
+    final ago = diff.inSeconds < 45
+        ? t.timeJustNow
+        : diff.inMinutes < 60
+        ? t.timeMinutesAgo(diff.inMinutes)
+        : diff.inHours < 24
+        ? t.timeHoursAgo(diff.inHours)
+        : t.timeDaysAgo(diff.inDays);
+    parts.add(t.settingsSessionLastSeen(ago));
+  }
+  return parts.join(' · ');
 }
 
 class _StatusPill extends StatelessWidget {

@@ -5,9 +5,10 @@ import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../assistant/admin_ai_tab.dart';
 import 'admin_update.dart';
 
-enum _AdminTab { users, server }
+enum _AdminTab { users, providers, server }
 
 class _AdminSearchEntry {
   const _AdminSearchEntry(this.title, this.tab, this.keywords);
@@ -50,6 +51,15 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   void initState() {
     super.initState();
+    final saved = widget.controller.adminTab == 'ai'
+        ? 'providers'
+        : widget.controller.adminTab;
+    for (final tab in _AdminTab.values) {
+      if (tab.name == saved) {
+        _tab = tab;
+        break;
+      }
+    }
     _load();
     _updates.load();
   }
@@ -85,6 +95,7 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   void _openTab(_AdminTab tab) {
+    widget.controller.setAdminTab(tab.name);
     setState(() {
       _tab = tab;
       _search.clear();
@@ -207,6 +218,11 @@ class _AdminScreenState extends State<AdminScreen> {
         'audit log connections ssh vnc history',
       ),
       _AdminSearchEntry(
+        t.adminTabProviders,
+        _AdminTab.providers,
+        'providers anbieter ai ki assistant neorouter model llm router',
+      ),
+      _AdminSearchEntry(
         t.adminNavSettings,
         _AdminTab.server,
         'version status resources server update channel release',
@@ -271,16 +287,20 @@ class _AdminScreenState extends State<AdminScreen> {
                         for (final entry in matches)
                           ListTile(
                             leading: Icon(
-                              entry.tab == _AdminTab.users
-                                  ? Icons.group_outlined
-                                  : Icons.dns_outlined,
+                              switch (entry.tab) {
+                                _AdminTab.users => Icons.group_outlined,
+                                _AdminTab.providers => Icons.key_outlined,
+                                _AdminTab.server => Icons.dns_outlined,
+                              },
                               color: p.accent,
                             ),
                             title: Text(entry.title),
                             subtitle: Text(
-                              entry.tab == _AdminTab.users
-                                  ? t.adminNavUsers
-                                  : t.adminNavSettings,
+                              switch (entry.tab) {
+                                _AdminTab.users => t.adminNavUsers,
+                                _AdminTab.providers => t.adminTabProviders,
+                                _AdminTab.server => t.adminNavSettings,
+                              },
                               style: TextStyle(color: p.textMuted, fontSize: 12),
                             ),
                             trailing: const Icon(Icons.chevron_right_rounded),
@@ -300,6 +320,12 @@ class _AdminScreenState extends State<AdminScreen> {
                     onTap: () => _openTab(_AdminTab.users),
                   ),
                   _AdminTabChip(
+                    icon: Icons.key_outlined,
+                    label: t.adminTabProviders,
+                    active: _tab == _AdminTab.providers,
+                    onTap: () => _openTab(_AdminTab.providers),
+                  ),
+                  _AdminTabChip(
                     icon: Icons.dns_outlined,
                     label: t.adminNavSettings,
                     active: _tab == _AdminTab.server,
@@ -308,7 +334,9 @@ class _AdminScreenState extends State<AdminScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-              if (_loading)
+              if (_tab == _AdminTab.providers)
+                AdminAiTab(controller: widget.controller)
+              else if (_loading)
                 const Padding(
                   padding: EdgeInsets.all(40),
                   child: Center(child: CircularProgressIndicator()),
@@ -377,6 +405,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   if (u.email.isNotEmpty) u.email,
                   '2FA: ${u.totpEnabled ? t.commonEnabled : t.commonDisabled}',
                 ].join(' · '),
+                blurDescription: u.email.isNotEmpty,
                 control: u.id == currentId
                     ? Text(
                         '—',
@@ -397,6 +426,75 @@ class _AdminScreenState extends State<AdminScreen> {
                             child: Text(
                               u.isAdmin ? t.adminRoleUser : t.adminMakeAdmin,
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Reset password',
+                            onPressed: () async {
+                              try {
+                                final temp = await widget.controller.api
+                                    .adminResetPassword(u.id);
+                                if (!mounted) return;
+                                await showDialog<void>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text('Temporary password · ${u.username}'),
+                                    content: SizedBox(
+                                      width: 400,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: <Widget>[
+                                          Text(
+                                            'Share this one-time password securely. The user will be required to choose a new password on next sign-in.',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: p.textSecondary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: p.bgTertiary,
+                                              borderRadius: BorderRadius.circular(
+                                                NeoRadius.control,
+                                              ),
+                                              border: Border.all(color: p.border),
+                                            ),
+                                            child: SelectableText(
+                                              temp,
+                                              style: TextStyle(
+                                                fontFamily: kNeoFontMono,
+                                                package: kNeoFontPackage,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                                color: p.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    actions: <Widget>[
+                                      FilledButton(
+                                        onPressed: () => Navigator.of(ctx).pop(),
+                                        child: const Text('Done'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              } catch (e) {
+                                if (mounted) {
+                                  showNeoToast(
+                                    context,
+                                    e is NeoApiException ? e.message : '$e',
+                                    isError: true,
+                                  );
+                                }
+                              }
+                            },
+                            icon: const Icon(Icons.key_outlined, size: 18),
                           ),
                           IconButton(
                             tooltip: u.disabled

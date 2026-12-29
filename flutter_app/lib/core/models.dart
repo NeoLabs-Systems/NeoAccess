@@ -16,9 +16,11 @@ enum HostCategory {
 
 enum HostProtocol {
   ssh('ssh', 'SSH', 22, HostCategory.remote),
+  sftp('sftp', 'SFTP', 22, HostCategory.remote),
   vnc('vnc', 'VNC', 5900, HostCategory.remote),
   ard('ard', 'Apple Remote Desktop', 5900, HostCategory.remote),
   proxmox('proxmox', 'Proxmox VE', 8006, HostCategory.platform),
+  docker('docker', 'Docker', 22, HostCategory.platform),
   jetkvm('jetkvm', 'JetKVM', 443, HostCategory.platform);
 
   const HostProtocol(this.value, this.label, this.defaultPort, this.category);
@@ -30,10 +32,19 @@ enum HostProtocol {
 
   String get shortLabel => switch (this) {
     HostProtocol.ssh => 'SSH',
+    HostProtocol.sftp => 'SFTP',
     HostProtocol.vnc => 'VNC',
     HostProtocol.ard => 'ARD',
     HostProtocol.proxmox => 'PROXMOX',
+    HostProtocol.docker => 'DOCKER',
     HostProtocol.jetkvm => 'JETKVM',
+  };
+
+  /// Extension ID required to unlock this protocol, or null for built-in protocols.
+  String? get requiredExtensionId => switch (this) {
+    HostProtocol.sftp => 'sftp-manager',
+    HostProtocol.docker => 'docker-manager',
+    _ => null,
   };
 
   static List<HostProtocol> forCategory(HostCategory cat) =>
@@ -72,29 +83,65 @@ class AccessUser {
   const AccessUser({
     required this.id,
     required this.username,
+    this.displayName = '',
     required this.email,
     required this.isAdmin,
     this.totpEnabled = false,
     this.disabled = false,
+    this.mustChangePassword = false,
     required this.createdAt,
   });
 
   final int id;
   final String username;
+  final String displayName;
   final String email;
   final bool isAdmin;
   final bool totpEnabled;
   final bool disabled;
+  final bool mustChangePassword;
   final String createdAt;
+
+  String get effectiveName =>
+      displayName.trim().isNotEmpty ? displayName.trim() : username;
 
   factory AccessUser.fromJson(Map<String, dynamic> json) => AccessUser(
     id: (json['id'] as num?)?.toInt() ?? 0,
     username: (json['username'] as String?) ?? '',
+    displayName: (json['displayName'] as String?) ?? '',
     email: (json['email'] as String?) ?? '',
     isAdmin: json['isAdmin'] == true,
     totpEnabled: json['totpEnabled'] == true,
     disabled: json['disabled'] == true,
+    mustChangePassword: json['mustChangePassword'] == true,
     createdAt: (json['createdAt'] as String?) ?? '',
+  );
+}
+
+class PasskeyItem {
+  const PasskeyItem({
+    required this.id,
+    required this.label,
+    required this.rpId,
+    this.createdAt,
+    this.lastUsedAt,
+    this.backedUp = false,
+  });
+
+  final int id;
+  final String label;
+  final String rpId;
+  final String? createdAt;
+  final String? lastUsedAt;
+  final bool backedUp;
+
+  factory PasskeyItem.fromJson(Map<String, dynamic> json) => PasskeyItem(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    label: (json['label'] as String?) ?? '',
+    rpId: (json['rpId'] as String?) ?? '',
+    createdAt: json['createdAt'] as String?,
+    lastUsedAt: json['lastUsedAt'] as String?,
+    backedUp: json['backedUp'] == true,
   );
 }
 
@@ -260,6 +307,7 @@ class SnippetItem {
     required this.description,
     required this.command,
     required this.tags,
+    this.hostId,
   });
 
   final String id;
@@ -267,17 +315,22 @@ class SnippetItem {
   final String description;
   final String command;
   final List<String> tags;
+  final String? hostId;
 
-  factory SnippetItem.fromJson(Map<String, dynamic> json) => SnippetItem(
-    id: (json['id'] as String?) ?? '',
-    name: (json['name'] as String?) ?? '',
-    description: (json['description'] as String?) ?? '',
-    command: (json['command'] as String?) ?? '',
-    tags: ((json['tags'] as List?) ?? const [])
-        .map((e) => e.toString())
-        .where((e) => e.isNotEmpty)
-        .toList(),
-  );
+  factory SnippetItem.fromJson(Map<String, dynamic> json) {
+    final rawHostId = (json['hostId'] as String?)?.trim();
+    return SnippetItem(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
+      command: (json['command'] as String?) ?? '',
+      tags: ((json['tags'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(),
+      hostId: (rawHostId == null || rawHostId.isEmpty) ? null : rawHostId,
+    );
+  }
 }
 
 class HostTestResult {

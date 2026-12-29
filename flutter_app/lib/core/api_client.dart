@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:neolabs_flutter/neolabs_flutter.dart';
@@ -19,13 +20,15 @@ class AuthStatus {
   final AccessUser? user;
 }
 
-class NeoAccessApi {
+class NeoAccessApi implements NeoAccountTransport {
   NeoAccessApi({String? baseUrl})
     : _http = createNeoHttpClient(sessionCookieName: 'neoaccess.sid'),
       _baseUrl = _resolveBaseUrl(baseUrl);
 
   final NeoHttpClient _http;
   final String _baseUrl;
+
+  late final NeoAccountApi accountApi = NeoAccountApi(this);
 
   static String _resolveBaseUrl(String? explicit) {
     if (explicit != null && explicit.trim().isNotEmpty) {
@@ -49,6 +52,48 @@ class NeoAccessApi {
         'cols': cols.toString(),
         'rows': rows.toString(),
       },
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> json(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) => _json(method, path, body: body);
+
+  @override
+  Future<NeoDownload> download(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final resp = await _http.send(
+      method,
+      _uri(path),
+      headers: body != null
+          ? const <String, String>{'Content-Type': 'application/json'}
+          : null,
+      body: body != null ? jsonEncode(body) : null,
+    );
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw NeoApiException.fromResponse(
+        resp.statusCode,
+        resp.body,
+        headers: resp.headers,
+      );
+    }
+    final disposition =
+        resp.headers['content-disposition'] ??
+        resp.headers['Content-Disposition'];
+    final mime =
+        resp.headers['content-type'] ??
+        resp.headers['Content-Type'] ??
+        'application/json';
+    return NeoDownload(
+      bytes: Uint8List.fromList(utf8.encode(resp.body)),
+      filename: NeoDownload.filenameFrom(disposition, 'neoaccess-export.json'),
+      mimeType: mime,
     );
   }
 
@@ -148,6 +193,46 @@ class NeoAccessApi {
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
+  Future<AccessUser> updateDisplayName(String displayName) async {
+    final data = await _json(
+      'PUT',
+      '/api/account/profile',
+      body: <String, dynamic>{'displayName': displayName},
+    );
+    return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<AccessUser> updateEmail({
+    required String email,
+    required String currentPassword,
+    String code = '',
+  }) async {
+    final data = await _json(
+      'PUT',
+      '/api/account/email',
+      body: <String, dynamic>{
+        'email': email,
+        'currentPassword': currentPassword,
+        if (code.trim().isNotEmpty) 'code': code.trim(),
+      },
+    );
+    return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _json(
+      'PUT',
+      '/api/account/password',
+      body: <String, dynamic>{
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> setup2FA(String password) => _json(
     'POST',
     '/api/auth/2fa/setup',
@@ -163,11 +248,14 @@ class NeoAccessApi {
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
-  Future<AccessUser> disable2FA(String password) async {
+  Future<AccessUser> disable2FA(String password, {String code = ''}) async {
     final data = await _json(
       'POST',
       '/api/auth/2fa/disable',
-      body: <String, dynamic>{'password': password},
+      body: <String, dynamic>{
+        'password': password,
+        if (code.trim().isNotEmpty) 'code': code.trim(),
+      },
     );
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
@@ -480,6 +568,88 @@ class NeoAccessApi {
     await _json('POST', '/api/extensions/wake-on-lan/wake/$hostId');
   }
 
+  // SFTP File Manager extension
+  Future<Map<String, dynamic>> sftpList(
+    String hostId, {
+    String path = '',
+    bool? showHidden,
+  }) {
+    final q = <String>[
+      if (path.isNotEmpty) 'path=${Uri.encodeQueryComponent(path)}',
+      if (showHidden != null) 'hidden=${showHidden ? '1' : '0'}',
+    ];
+    final suffix = q.isEmpty ? '' : '?${q.join('&')}';
+    return _json('GET', '/api/extensions/sftp-manager/$hostId/list$suffix');
+  }
+
+  Future<Map<String, dynamic>> sftpRead(String hostId, String path) => _json(
+    'GET',
+    '/api/extensions/sftp-manager/$hostId/read?path=${Uri.encodeQueryComponent(path)}',
+  );
+
+  Future<void> sftpWrite(String hostId, String path, String content) async {
+    await _json(
+      'PUT',
+      '/api/extensions/sftp-manager/$hostId/write',
+      body: <String, dynamic>{'path': path, 'content': content},
+    );
+  }
+
+  Future<void> sftpMkdir(String hostId, String path) async {
+    await _json(
+      'POST',
+      '/api/extensions/sftp-manager/$hostId/mkdir',
+      body: <String, dynamic>{'path': path},
+    );
+  }
+
+  Future<void> sftpDelete(String hostId, String path) async {
+    await _json(
+      'DELETE',
+      '/api/extensions/sftp-manager/$hostId/delete?path=${Uri.encodeQueryComponent(path)}',
+    );
+  }
+
+  String sftpDownloadUrl(String hostId, String path) =>
+      '$_baseUrl/api/extensions/sftp-manager/$hostId/download?path=${Uri.encodeQueryComponent(path)}';
+
+  // Docker & Compose Manager extension
+  Future<Map<String, dynamic>> dockerOverview(String hostId) =>
+      _json('GET', '/api/extensions/docker-manager/$hostId/overview');
+
+  Future<void> dockerAction(
+    String hostId,
+    String containerId,
+    String action,
+  ) async {
+    await _json(
+      'POST',
+      '/api/extensions/docker-manager/$hostId/containers/${Uri.encodeComponent(containerId)}/$action',
+    );
+  }
+
+  Future<String> dockerLogs(
+    String hostId,
+    String containerId, {
+    int tail = 200,
+  }) async {
+    final data = await _json(
+      'GET',
+      '/api/extensions/docker-manager/$hostId/containers/${Uri.encodeComponent(containerId)}/logs?tail=$tail',
+    );
+    return (data['logs'] as String?) ?? '';
+  }
+
+  // Broadcast Runner extension
+  Future<Map<String, dynamic>> broadcastRun({
+    required List<String> hostIds,
+    required String command,
+  }) => _json(
+    'POST',
+    '/api/extensions/broadcast-runner/run',
+    body: <String, dynamic>{'hostIds': hostIds, 'command': command},
+  );
+
   // Server updates (shared NeoLabs update contract)
   Future<Map<String, dynamic>> updateStatus() => _json('GET', '/api/admin/update');
 
@@ -491,6 +661,230 @@ class NeoAccessApi {
 
   Future<Map<String, dynamic>> setUpdateChannel(String channel) =>
       _json('PUT', '/api/admin/update/channel', body: <String, dynamic>{'channel': channel});
+
+  // AI Assistant & NeoRouter
+  Future<Map<String, dynamic>> aiStatus() => _json('GET', '/api/ai/status');
+
+  Future<Map<String, dynamic>> updateUserAiSettings({
+    bool? enabled,
+    String? model,
+  }) => _json(
+    'PUT',
+    '/api/ai/settings',
+    body: <String, dynamic>{
+      'enabled': ?enabled,
+      'model': ?model,
+    },
+  );
+
+  Future<List<Map<String, dynamic>>> aiModels() async {
+    final data = await _json('GET', '/api/ai/models');
+    return ((data['models'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> adminAiConfig() => _json('GET', '/api/admin/ai');
+
+  Future<Map<String, dynamic>> updateAdminAiConfig({
+    bool? enabled,
+    String? model,
+  }) => _json(
+    'PUT',
+    '/api/admin/ai',
+    body: <String, dynamic>{
+      'enabled': ?enabled,
+      'model': ?model,
+    },
+  );
+
+  Future<Map<String, dynamic>> neoRouterState() => _json('GET', '/api/neorouter');
+
+  Future<Map<String, dynamic>> connectNeoRouter({
+    required String scope,
+    required String address,
+    String? apiKey,
+  }) => _json(
+    'POST',
+    '/api/neorouter/connect',
+    body: <String, dynamic>{
+      'scope': scope,
+      'address': address,
+      if (apiKey != null && apiKey.trim().isNotEmpty) 'apiKey': apiKey.trim(),
+    },
+  );
+
+  Future<Map<String, dynamic>> neoRouterConnectStatus(String id) =>
+      _json('GET', '/api/neorouter/connect/${Uri.encodeComponent(id)}');
+
+  Future<void> disconnectNeoRouter(String scope) async {
+    await _json('DELETE', '/api/neorouter/${Uri.encodeComponent(scope)}');
+  }
+
+  // neolabs-go/agent/host conversation routes
+  Future<Map<String, dynamic>> assistantView() => _json('GET', '/api/assistant');
+
+  Future<Map<String, dynamic>> assistantEvents(int after) =>
+      _json('GET', '/api/assistant/events?after=$after');
+
+  Future<void> assistantSend(String text) async {
+    await _json(
+      'POST',
+      '/api/assistant/messages',
+      body: <String, dynamic>{'text': text},
+    );
+  }
+
+  Future<void> assistantDecide(String approvalId, {required bool approve}) async {
+    await _json(
+      'POST',
+      '/api/assistant/approvals/${Uri.encodeComponent(approvalId)}',
+      body: <String, dynamic>{'approve': approve},
+    );
+  }
+
+  Future<void> assistantReset() async {
+    await _json('DELETE', '/api/assistant');
+  }
+
+  Future<void> assistantStop() async {
+    await _json('POST', '/api/assistant/stop');
+  }
+
+  // Passkeys (WebAuthn), Forgot Password, and Admin Password Reset
+  Future<List<PasskeyItem>> listPasskeys() async {
+    final data = await _json('GET', '/api/auth/passkeys');
+    return ((data['passkeys'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PasskeyItem.fromJson)
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> beginPasskeyRegister() async {
+    final data = await _json('POST', '/api/auth/passkeys/register/begin');
+    return (data['options'] as Map<String, dynamic>?) ?? data;
+  }
+
+  Future<List<PasskeyItem>> finishPasskeyRegister(
+    Map<String, dynamic> response, {
+    String label = '',
+  }) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/passkeys/register/finish',
+      body: <String, dynamic>{'response': response, 'label': label},
+    );
+    return ((data['passkeys'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PasskeyItem.fromJson)
+        .toList();
+  }
+
+  Future<List<PasskeyItem>> renamePasskey(int id, String label) async {
+    final data = await _json(
+      'PATCH',
+      '/api/auth/passkeys/$id',
+      body: <String, dynamic>{'label': label},
+    );
+    return ((data['passkeys'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PasskeyItem.fromJson)
+        .toList();
+  }
+
+  Future<List<PasskeyItem>> deletePasskey(int id) async {
+    final data = await _json('DELETE', '/api/auth/passkeys/$id');
+    return ((data['passkeys'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PasskeyItem.fromJson)
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> beginPasskeyLogin({String username = ''}) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/passkeys/login/begin',
+      body: <String, dynamic>{'username': username},
+    );
+    return (data['options'] as Map<String, dynamic>?) ?? data;
+  }
+
+  Future<AccessUser> finishPasskeyLogin(Map<String, dynamic> response) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/passkeys/login/finish',
+      body: <String, dynamic>{'response': response},
+    );
+    return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<String> forgotPassword(String account) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/forgot-password',
+      body: <String, dynamic>{'account': account},
+    );
+    return (data['message'] as String?) ??
+        'Contact your server administrator to issue a temporary password.';
+  }
+
+  Future<String> adminResetPassword(int userId) async {
+    final data = await _json('POST', '/api/admin/users/$userId/reset-password');
+    return (data['temporaryPassword'] as String?) ?? '';
+  }
+
+  // OAuth 2.0 & Connected Apps / API Keys
+  Future<Map<String, dynamic>> describeOAuthRequest(String reference) async {
+    final data = await _json(
+      'GET',
+      '/api/oauth/requests/${Uri.encodeComponent(reference.trim())}',
+    );
+    return (data['request'] as Map<String, dynamic>?) ?? data;
+  }
+
+  Future<String?> approveOAuthRequest(
+    String reference, {
+    required List<String> scopes,
+    String? expiresAt,
+  }) async {
+    final data = await _json(
+      'POST',
+      '/api/oauth/requests/${Uri.encodeComponent(reference.trim())}/approve',
+      body: <String, dynamic>{
+        'scopes': scopes,
+        if (expiresAt != null && expiresAt.isNotEmpty) 'expiresAt': expiresAt,
+      },
+    );
+    return data['redirect'] as String?;
+  }
+
+  Future<String?> denyOAuthRequest(String reference) async {
+    final data = await _json(
+      'POST',
+      '/api/oauth/requests/${Uri.encodeComponent(reference.trim())}/deny',
+    );
+    return data['redirect'] as String?;
+  }
+
+  Future<Map<String, dynamic>> listApiKeys() => _json('GET', '/api/keys');
+
+  Future<Map<String, dynamic>> createApiKey({
+    required String name,
+    required List<String> scopes,
+    String? expiresAt,
+  }) => _json(
+    'POST',
+    '/api/keys',
+    body: <String, dynamic>{
+      'name': name,
+      'scopes': scopes,
+      if (expiresAt != null && expiresAt.isNotEmpty) 'expiresAt': expiresAt,
+    },
+  );
+
+  Future<void> deleteApiKey(String id) async {
+    await _json('DELETE', '/api/keys/${Uri.encodeComponent(id)}');
+  }
 
   Future<void> close() => _http.close();
 }

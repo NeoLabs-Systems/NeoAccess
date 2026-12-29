@@ -55,6 +55,11 @@ class NeoAccessController extends ChangeNotifier {
     onPersist: _persistFestiveEnabled,
   );
 
+  static const String _selectedSectionPrefsKey = 'ui.selectedSection';
+  static const String _settingsPagePrefsKey = 'ui.settingsPage';
+  static const String _adminTabPrefsKey = 'ui.adminTab';
+
+  SharedPreferences? _prefs;
   bool _initializing = true;
   bool _needsSetup = false;
   bool _allowRegistration = false;
@@ -63,6 +68,8 @@ class NeoAccessController extends ChangeNotifier {
   String? _lastError;
 
   AppTab _activeTab = AppTab.servers;
+  String _settingsPage = 'profile';
+  String _adminTab = 'users';
   bool _focusMode = false;
   bool _suppressFestive = false;
   Locale? _locale;
@@ -72,6 +79,11 @@ class NeoAccessController extends ChangeNotifier {
   List<SnippetItem> _snippets = const [];
   List<ExtensionItem> _extensions = const [];
   final Map<String, HostTestResult> _testResults = <String, HostTestResult>{};
+
+  bool _aiServerEnabled = false;
+  bool _aiUserEnabled = false;
+  bool _aiAvailable = false;
+  String _aiModel = 'auto:default';
 
   final List<ConsoleTabSession> _sessions = <ConsoleTabSession>[];
   String? _activeSessionId;
@@ -86,9 +98,17 @@ class NeoAccessController extends ChangeNotifier {
   String? get lastError => _lastError;
 
   AppTab get activeTab => _activeTab;
+  String get settingsPage => _settingsPage;
+  String get adminTab => _adminTab;
   bool get focusMode => _focusMode;
   bool get suppressFestive => _suppressFestive;
   Locale? get locale => _locale;
+
+  bool get aiServerEnabled => _aiServerEnabled;
+  bool get aiUserEnabled => _aiUserEnabled;
+  bool get aiAvailable => _aiAvailable;
+  String get aiModel => _aiModel;
+  bool get showAssistant => isAuthenticated && _aiServerEnabled && _aiUserEnabled;
 
   void setFestiveSuppressed(bool suppressed) {
     if (_suppressFestive == suppressed) return;
@@ -173,6 +193,8 @@ class NeoAccessController extends ChangeNotifier {
       .where(
         (h) =>
             h.enabledProtocols.contains(HostProtocol.ssh) ||
+            h.enabledProtocols.contains(HostProtocol.sftp) ||
+            h.enabledProtocols.contains(HostProtocol.docker) ||
             h.enabledProtocols.contains(HostProtocol.proxmox),
       )
       .toList();
@@ -196,6 +218,7 @@ class NeoAccessController extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
+      _prefs = prefs;
       final savedTheme = prefs.getString('neoaccess_theme_mode');
       await themeController.setMode(parseNeoThemeMode(savedTheme));
 
@@ -209,12 +232,16 @@ class NeoAccessController extends ChangeNotifier {
         _locale = null;
       }
 
+      _settingsPage = prefs.getString(_settingsPagePrefsKey) ?? 'profile';
+      _adminTab = prefs.getString(_adminTabPrefsKey) ?? 'users';
+
       _serverVersion = await api.fetchVersion();
       final status = await api.fetchAuthStatus();
       _needsSetup = status.needsSetup;
       _allowRegistration = status.allowRegistration;
       _user = status.user;
       if (_user != null) {
+        _restoreSelectedSectionFromPrefs();
         await refreshWorkspace();
       }
     } catch (e) {
@@ -223,6 +250,20 @@ class NeoAccessController extends ChangeNotifier {
       _initializing = false;
       notifyListeners();
     }
+  }
+
+  void _restoreSelectedSectionFromPrefs() {
+    final raw = _prefs?.getString(_selectedSectionPrefsKey)?.trim() ?? '';
+    if (raw.isEmpty) return;
+    final restored = AppTab.values.firstWhere(
+      (tab) => tab.name == raw,
+      orElse: () => AppTab.servers,
+    );
+    if (restored == AppTab.admin && _user?.isAdmin != true) {
+      _activeTab = AppTab.servers;
+      return;
+    }
+    _activeTab = restored;
   }
 
   Future<void> _persistThemeMode(String encoded) async {
@@ -253,7 +294,20 @@ class NeoAccessController extends ChangeNotifier {
     if (tab != AppTab.console) {
       _focusMode = false;
     }
+    _prefs?.setString(_selectedSectionPrefsKey, tab.name);
     notifyListeners();
+  }
+
+  void setSettingsPage(String page) {
+    if (_settingsPage == page) return;
+    _settingsPage = page;
+    _prefs?.setString(_settingsPagePrefsKey, page);
+  }
+
+  void setAdminTab(String tab) {
+    if (_adminTab == tab) return;
+    _adminTab = tab;
+    _prefs?.setString(_adminTabPrefsKey, tab);
   }
 
   void toggleFocusMode() {
@@ -308,6 +362,15 @@ class NeoAccessController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> loginWithPasskey({String username = ''}) async {
+    final client = createNeoWebAuthnClient();
+    final options = await api.beginPasskeyLogin(username: username);
+    final assertion = await client.getAssertion(options);
+    _user = await api.finishPasskeyLogin(assertion);
+    await refreshWorkspace();
+    notifyListeners();
+  }
+
   Future<void> register({
     required String username,
     required String email,
@@ -332,7 +395,11 @@ class NeoAccessController extends ChangeNotifier {
     _groups = const [];
     _snippets = const [];
     _extensions = const [];
+    _aiServerEnabled = false;
+    _aiUserEnabled = false;
+    _aiAvailable = false;
     _activeTab = AppTab.servers;
+    _prefs?.setString(_selectedSectionPrefsKey, AppTab.servers.name);
     notifyListeners();
   }
 
@@ -347,8 +414,31 @@ class NeoAccessController extends ChangeNotifier {
     _hosts = results[1] as List<HostItem>;
     _snippets = results[2] as List<SnippetItem>;
     _extensions = results[3] as List<ExtensionItem>;
+    await refreshAiStatus();
     notifyListeners();
     probeAllHosts();
+  }
+
+  Future<void> refreshAiStatus() async {
+    try {
+      final st = await api.aiStatus();
+      _aiServerEnabled = st['serverEnabled'] == true;
+      _aiUserEnabled = st['userEnabled'] == true;
+      _aiAvailable = st['available'] == true;
+      _aiModel = (st['model'] as String?) ?? 'auto:default';
+      notifyListeners();
+    } catch (_) {
+      // Keep previous AI status if unreachable.
+    }
+  }
+
+  Future<void> updateUserAiSettings({bool? enabled, String? model}) async {
+    final st = await api.updateUserAiSettings(enabled: enabled, model: model);
+    _aiServerEnabled = st['serverEnabled'] == true;
+    _aiUserEnabled = st['userEnabled'] == true;
+    _aiAvailable = st['available'] == true;
+    _aiModel = (st['model'] as String?) ?? 'auto:default';
+    notifyListeners();
   }
 
   Future<void> toggleExtension(String id, bool enabled) async {

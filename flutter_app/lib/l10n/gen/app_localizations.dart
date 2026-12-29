@@ -1908,6 +1908,732 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{count}d ago'**
   String timeDaysAgo(int count);
+
+  /// No description provided for @settingsDisplayName.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get settingsDisplayName;
+
+  /// No description provided for @settingsDisplayNameDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown in the sidebar. Leave blank to use your username.'**
+  String get settingsDisplayNameDesc;
+
+  /// No description provided for @settingsDisplayNameSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name saved.'**
+  String get settingsDisplayNameSaved;
+
+  /// No description provided for @settingsEmailCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current email: {email}'**
+  String settingsEmailCurrent(String email);
+
+  /// No description provided for @settingsEmailNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get settingsEmailNotSet;
+
+  /// No description provided for @settingsEmailPasswordHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Required to add or change your account email.'**
+  String get settingsEmailPasswordHelp;
+
+  /// No description provided for @settings2faOrRecoveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'2FA or recovery code'**
+  String get settings2faOrRecoveryCode;
+
+  /// No description provided for @settingsSaveEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Save email'**
+  String get settingsSaveEmail;
+
+  /// No description provided for @settingsEmailSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address updated.'**
+  String get settingsEmailSaved;
+
+  /// No description provided for @settingsYourData.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get settingsYourData;
+
+  /// No description provided for @settingsExportMyData.
+  ///
+  /// In en, this message translates to:
+  /// **'Export my data'**
+  String get settingsExportMyData;
+
+  /// No description provided for @settingsExportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a JSON copy of your profile, server configs, and snippets (without secrets).'**
+  String get settingsExportDesc;
+
+  /// No description provided for @settingsExportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get settingsExportButton;
+
+  /// No description provided for @settingsExportedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Account export downloaded.'**
+  String get settingsExportedToast;
+
+  /// No description provided for @settingsDeleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get settingsDeleteAccount;
+
+  /// No description provided for @settingsDeleteAccountDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete your account, servers, snippets, and recordings.'**
+  String get settingsDeleteAccountDesc;
+
+  /// No description provided for @settingsDeleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account permanently'**
+  String get settingsDeleteAccountTitle;
+
+  /// No description provided for @settingsDeleteAccountMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently erases all of your data and cannot be undone. Type your username to confirm.'**
+  String get settingsDeleteAccountMessage;
+
+  /// No description provided for @settingsDeleteAdminBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator accounts cannot be deleted while you are the only admin.'**
+  String get settingsDeleteAdminBlocked;
+
+  /// No description provided for @settingsTypeToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Type \"{phrase}\" to confirm'**
+  String settingsTypeToConfirm(String phrase);
+
+  /// No description provided for @settingsPasswordSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get settingsPasswordSection;
+
+  /// No description provided for @settingsNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get settingsNewPassword;
+
+  /// No description provided for @settingsConfirmNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm new password'**
+  String get settingsConfirmNewPassword;
+
+  /// No description provided for @settingsChangePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get settingsChangePassword;
+
+  /// No description provided for @settingsPasswordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Password updated. Other sessions have been signed out.'**
+  String get settingsPasswordChanged;
+
+  /// No description provided for @settingsPasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The new passwords do not match.'**
+  String get settingsPasswordMismatch;
+
+  /// No description provided for @settingsPasswordTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters.'**
+  String get settingsPasswordTooShort;
+
+  /// No description provided for @settingsActiveSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Active sessions'**
+  String get settingsActiveSessions;
+
+  /// No description provided for @settingsActiveSessionsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices currently signed in to your NeoAccess account.'**
+  String get settingsActiveSessionsDesc;
+
+  /// No description provided for @settingsSessionRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get settingsSessionRevoke;
+
+  /// No description provided for @settingsSessionSignOutAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out everywhere'**
+  String get settingsSessionSignOutAll;
+
+  /// No description provided for @settingsSessionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No active sessions found.'**
+  String get settingsSessionEmpty;
+
+  /// No description provided for @settingsSessionLastSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen {ago}'**
+  String settingsSessionLastSeen(String ago);
+
+  /// No description provided for @snippetsDefaultServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Default server'**
+  String get snippetsDefaultServer;
+
+  /// No description provided for @snippetsAskWhenRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask when running'**
+  String get snippetsAskWhenRunning;
+
+  /// No description provided for @snippetsRunOnAnotherServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Run on another server…'**
+  String get snippetsRunOnAnotherServer;
+
+  /// No description provided for @snippetsRunAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Run again'**
+  String get snippetsRunAgain;
+
+  /// No description provided for @settingsPageConnectedApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected apps & API'**
+  String get settingsPageConnectedApps;
+
+  /// No description provided for @settingsPageConnectedAppsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth 2.0 apps, external agents, and scoped API keys.'**
+  String get settingsPageConnectedAppsDesc;
+
+  /// No description provided for @settingsPageAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI'**
+  String get settingsPageAi;
+
+  /// No description provided for @settingsPageAiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'AI assistant, model selection, and NeoRouter.'**
+  String get settingsPageAiDesc;
+
+  /// No description provided for @adminTabProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Providers'**
+  String get adminTabProviders;
+
+  /// No description provided for @aiAdminTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Assistant'**
+  String get aiAdminTitle;
+
+  /// No description provided for @aiAdminDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Control whether accounts on this NeoAccess server can opt into the AI Assistant.'**
+  String get aiAdminDescription;
+
+  /// No description provided for @aiAdminEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable AI Assistant'**
+  String get aiAdminEnable;
+
+  /// No description provided for @aiAdminEnableDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Each account still turns it on for itself under Settings › AI.'**
+  String get aiAdminEnableDescription;
+
+  /// No description provided for @aiAdminDefaultModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Default model'**
+  String get aiAdminDefaultModel;
+
+  /// No description provided for @aiAdminDefaultModelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Used for accounts that have not picked a model.'**
+  String get aiAdminDefaultModelDescription;
+
+  /// No description provided for @aiAdminSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'AI settings saved'**
+  String get aiAdminSaved;
+
+  /// No description provided for @aiDisabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Assistant is turned off'**
+  String get aiDisabledTitle;
+
+  /// No description provided for @aiDisabledAdminDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable the AI Assistant and connect NeoRouter under Admin › Providers to make it available for accounts.'**
+  String get aiDisabledAdminDesc;
+
+  /// No description provided for @aiDisabledUserDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator has not enabled the AI Assistant on this server yet.'**
+  String get aiDisabledUserDesc;
+
+  /// No description provided for @aiOpenAdminProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Admin › Providers'**
+  String get aiOpenAdminProviders;
+
+  /// No description provided for @aiUserDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds a NeoAgent-style assistant button in the bottom-right corner that can inspect and manage your servers, run SSH commands with your approval, and create snippets.'**
+  String get aiUserDescription;
+
+  /// No description provided for @aiUserEnableDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the AI Assistant launcher on this account.'**
+  String get aiUserEnableDesc;
+
+  /// No description provided for @aiUserConnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect NeoRouter (in Admin › Providers or below) to start chatting.'**
+  String get aiUserConnectHint;
+
+  /// No description provided for @aiUserEnabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Assistant enabled'**
+  String get aiUserEnabledToast;
+
+  /// No description provided for @aiUserDisabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Assistant disabled'**
+  String get aiUserDisabledToast;
+
+  /// No description provided for @aiModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get aiModelLabel;
+
+  /// No description provided for @aiModelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Model used for assistant replies and tool calls.'**
+  String get aiModelDescription;
+
+  /// No description provided for @aiModelUpdatedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Model updated'**
+  String get aiModelUpdatedToast;
+
+  /// No description provided for @aiNeoRouterServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoRouter'**
+  String get aiNeoRouterServerTitle;
+
+  /// No description provided for @aiNeoRouterServerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your NeoRouter once and every account here can use it for the AI Assistant.'**
+  String get aiNeoRouterServerDesc;
+
+  /// No description provided for @aiNeoRouterUserTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal NeoRouter'**
+  String get aiNeoRouterUserTitle;
+
+  /// No description provided for @aiNeoRouterUserDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your own NeoRouter instance for the AI Assistant.'**
+  String get aiNeoRouterUserDesc;
+
+  /// No description provided for @aiNeoRouterServerInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This server already uses a NeoRouter for everyone. Connect your own to override it.'**
+  String get aiNeoRouterServerInUse;
+
+  /// No description provided for @aiNeoRouterNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up'**
+  String get aiNeoRouterNotSetUp;
+
+  /// No description provided for @aiNeoRouterConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get aiNeoRouterConnected;
+
+  /// No description provided for @aiNeoRouterConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get aiNeoRouterConnect;
+
+  /// No description provided for @aiNeoRouterReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get aiNeoRouterReconnect;
+
+  /// No description provided for @aiNeoRouterDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get aiNeoRouterDisconnect;
+
+  /// No description provided for @aiNeoRouterChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking NeoRouter connection…'**
+  String get aiNeoRouterChecking;
+
+  /// No description provided for @aiNeoRouterWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve NeoAccess in NeoRouter · Code: {code}'**
+  String aiNeoRouterWaiting(String code);
+
+  /// No description provided for @aiNeoRouterOpenAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Open again'**
+  String get aiNeoRouterOpenAgain;
+
+  /// No description provided for @aiNeoRouterLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval link copied to clipboard'**
+  String get aiNeoRouterLinkCopied;
+
+  /// No description provided for @aiNeoRouterConnectedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoRouter connected'**
+  String get aiNeoRouterConnectedToast;
+
+  /// No description provided for @aiNeoRouterDisconnectedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoRouter disconnected'**
+  String get aiNeoRouterDisconnectedToast;
+
+  /// No description provided for @aiNeoRouterDisconnectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect NeoRouter?'**
+  String get aiNeoRouterDisconnectTitle;
+
+  /// No description provided for @aiNeoRouterDisconnectServerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoAccess stops using the server-wide NeoRouter. Accounts without a personal NeoRouter will lose AI access.'**
+  String get aiNeoRouterDisconnectServerBody;
+
+  /// No description provided for @aiNeoRouterDisconnectUserBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnects your personal NeoRouter and falls back to the server default if available.'**
+  String get aiNeoRouterDisconnectUserBody;
+
+  /// No description provided for @aiNeoRouterConnectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect NeoRouter'**
+  String get aiNeoRouterConnectTitle;
+
+  /// No description provided for @aiNeoRouterConnectBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the address of your NeoRouter instance to sign in with one click, or supply an API key directly.'**
+  String get aiNeoRouterConnectBody;
+
+  /// No description provided for @aiNeoRouterAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoRouter address'**
+  String get aiNeoRouterAddressLabel;
+
+  /// No description provided for @aiNeoRouterManualKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Use API key directly'**
+  String get aiNeoRouterManualKey;
+
+  /// No description provided for @aiNeoRouterManualKeyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip browser OAuth sign-in'**
+  String get aiNeoRouterManualKeyDesc;
+
+  /// No description provided for @aiNeoRouterApiKeyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get aiNeoRouterApiKeyLabel;
+
+  /// No description provided for @aiNeoRouterAddressRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your NeoRouter address.'**
+  String get aiNeoRouterAddressRequired;
+
+  /// No description provided for @aiNeoRouterKeyRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a NeoRouter API key.'**
+  String get aiNeoRouterKeyRequired;
+
+  /// No description provided for @aiNeoRouterSaveConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Save connection'**
+  String get aiNeoRouterSaveConnection;
+
+  /// No description provided for @aiNeoRouterContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get aiNeoRouterContinue;
+
+  /// No description provided for @assistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoAccess Assistant'**
+  String get assistTitle;
+
+  /// No description provided for @assistMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning.'**
+  String get assistMorning;
+
+  /// No description provided for @assistAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon.'**
+  String get assistAfternoon;
+
+  /// No description provided for @assistEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening.'**
+  String get assistEvening;
+
+  /// No description provided for @assistIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'I can inspect and manage your servers, create snippets, and run SSH commands (always asking your approval before changing anything or running commands).'**
+  String get assistIntro;
+
+  /// No description provided for @assistPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to inspect servers, run SSH commands, create snippets…'**
+  String get assistPlaceholder;
+
+  /// No description provided for @assistStatusConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected via NeoRouter · {model}'**
+  String assistStatusConnected(String model);
+
+  /// No description provided for @assistStatusDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoRouter not connected yet'**
+  String get assistStatusDisconnected;
+
+  /// No description provided for @assistSendHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter to send'**
+  String get assistSendHint;
+
+  /// No description provided for @assistOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoAccess AI Assistant'**
+  String get assistOpen;
+
+  /// No description provided for @assistNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get assistNewChat;
+
+  /// No description provided for @assistThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Working…'**
+  String get assistThinking;
+
+  /// No description provided for @assistSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 step} other{{count} steps}}'**
+  String assistSteps(int count);
+
+  /// No description provided for @assistWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your approval'**
+  String get assistWaiting;
+
+  /// No description provided for @assistAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow once'**
+  String get assistAllow;
+
+  /// No description provided for @assistNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get assistNotNow;
+
+  /// No description provided for @assistFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Request failed'**
+  String get assistFailed;
+
+  /// No description provided for @assistMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get assistMessage;
+
+  /// No description provided for @assistSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get assistSend;
+
+  /// No description provided for @assistStartStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check server status'**
+  String get assistStartStatusTitle;
+
+  /// No description provided for @assistStartStatusCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'List my servers and test connectivity'**
+  String get assistStartStatusCaption;
+
+  /// No description provided for @assistStartStatusPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'List my servers and test if they are reachable.'**
+  String get assistStartStatusPrompt;
+
+  /// No description provided for @assistStartSshTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Run an SSH command'**
+  String get assistStartSshTitle;
+
+  /// No description provided for @assistStartSshCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect uptime, disk usage, or logs over SSH'**
+  String get assistStartSshCaption;
+
+  /// No description provided for @assistStartSshPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'List my SSH servers so I can run a quick health check command.'**
+  String get assistStartSshPrompt;
+
+  /// No description provided for @assistStartAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a new server'**
+  String get assistStartAddTitle;
+
+  /// No description provided for @assistStartAddCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an SSH, SFTP, Docker, VNC, or Proxmox host'**
+  String get assistStartAddCaption;
+
+  /// No description provided for @assistStartAddPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Help me add a new server to NeoAccess.'**
+  String get assistStartAddPrompt;
+
+  /// No description provided for @assistStartSnippetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a snippet'**
+  String get assistStartSnippetTitle;
+
+  /// No description provided for @assistStartSnippetCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a reusable shell command for quick execution'**
+  String get assistStartSnippetCaption;
+
+  /// No description provided for @assistStartSnippetPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a useful system diagnostics snippet for Linux servers.'**
+  String get assistStartSnippetPrompt;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

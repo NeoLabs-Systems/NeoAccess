@@ -1,7 +1,9 @@
 package admin
 
 import (
+	"crypto/rand"
 	"encoding/json"
+	"math/big"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
+	"github.com/NeoLabs-Systems/neolabs-go/pwpolicy"
 )
 
 // Service provides server-admin endpoints (user management, server settings, audit overview).
@@ -30,6 +33,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/admin/users", s.authSvc.RequireAdmin(s.handleListUsers))
 	mux.HandleFunc("POST /api/admin/users", s.authSvc.RequireAdmin(s.handleCreateUser))
 	mux.HandleFunc("PUT /api/admin/users/{id}", s.authSvc.RequireAdmin(s.handleUpdateUser))
+	mux.HandleFunc("POST /api/admin/users/{id}/reset-password", s.authSvc.RequireAdmin(s.handleResetPassword))
 	mux.HandleFunc("DELETE /api/admin/users/{id}", s.authSvc.RequireAdmin(s.handleDeleteUser))
 	mux.HandleFunc("PUT /api/admin/settings", s.authSvc.RequireAdmin(s.handleUpdateSettings))
 }
@@ -77,7 +81,7 @@ func (s *Service) handleOverview(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handleListUsers(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.R.QueryContext(r.Context(),
-		`SELECT id, username, email, is_admin, totp_enabled, disabled, created_at FROM users ORDER BY id ASC`,
+		`SELECT id, username, display_name, email, is_admin, totp_enabled, disabled, must_change_password, created_at FROM users ORDER BY id ASC`,
 	)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to load users")
@@ -88,14 +92,15 @@ func (s *Service) handleListUsers(w http.ResponseWriter, r *http.Request) {
 	users := make([]auth.User, 0)
 	for rows.Next() {
 		var u auth.User
-		var isAdmin, totpEnabled, disabled int
-		if err := rows.Scan(&u.ID, &u.Username, &u.Email, &isAdmin, &totpEnabled, &disabled, &u.CreatedAt); err != nil {
+		var isAdmin, totpEnabled, disabled, mustChange int
+		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &isAdmin, &totpEnabled, &disabled, &mustChange, &u.CreatedAt); err != nil {
 			httpx.Error(w, http.StatusInternalServerError, "Failed to decode users")
 			return
 		}
 		u.IsAdmin = isAdmin != 0
 		u.TotpEnabled = totpEnabled != 0
 		u.Disabled = disabled != 0
+		u.MustChangePassword = mustChange != 0
 		users = append(users, u)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"users": users})
@@ -114,8 +119,21 @@ func (s *Service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	body.Username = strings.TrimSpace(body.Username)
 	body.Email = strings.TrimSpace(body.Email)
-	if len(body.Username) < 2 || len(body.Password) < 8 {
-		httpx.ErrorCode(w, http.StatusBadRequest, "Username (>=2 chars) and password (>=8 chars) required", "BAD_REQUEST")
+	if len(body.Username) < 2 {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Username (>=2 chars) required", "BAD_REQUEST")
+		return
+	}
+	strength := pwpolicy.Evaluate(body.Password, pwpolicy.Context{
+		Username: body.Username,
+		Email:    body.Email,
+		AppName:  "neoaccess",
+	})
+	if !strength.IsAcceptable {
+		msg := "Password does not meet security requirements"
+		if len(strength.Feedback) > 0 {
+			msg = strength.Feedback[0]
+		}
+		httpx.ErrorCode(w, http.StatusBadRequest, msg, "WEAK_PASSWORD")
 		return
 	}
 	hash, err := passhash.Hash(body.Password, passhash.DefaultCost)
@@ -128,7 +146,7 @@ func (s *Service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		isAdmin = 1
 	}
 	res, err := s.db.W.ExecContext(r.Context(),
-		`INSERT INTO users (username, email, password_hash, is_admin) VALUES (?, ?, ?, ?)`,
+		`INSERT INTO users (username, email, password_hash, is_admin, must_change_password) VALUES (?, ?, ?, ?, 1)`,
 		body.Username, body.Email, hash, isAdmin,
 	)
 	if err != nil {
@@ -141,6 +159,57 @@ func (s *Service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	id, _ := res.LastInsertId()
 	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+}
+
+func generateTempPassword(length int) (string, error) {
+	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*"
+	b := make([]byte, length)
+	for i := range b {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
+		if err != nil {
+			return "", err
+		}
+		b[i] = alphabet[n.Int64()]
+	}
+	return string(b), nil
+}
+
+func (s *Service) handleResetPassword(w http.ResponseWriter, r *http.Request) {
+	actor, _ := auth.UserFromContext(r.Context())
+	targetID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || targetID <= 0 {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid user id", "BAD_REQUEST")
+		return
+	}
+	if targetID == actor.ID {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Use Settings > Sign-in & security to change your own password", "SELF_RESET")
+		return
+	}
+	temp, err := generateTempPassword(16)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to generate temporary password")
+		return
+	}
+	hash, err := passhash.Hash(temp, passhash.DefaultCost)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to hash temporary password")
+		return
+	}
+	res, err := s.db.W.ExecContext(r.Context(),
+		`UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?`,
+		hash, targetID,
+	)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to reset password")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		httpx.ErrorCode(w, http.StatusNotFound, "User not found", "NOT_FOUND")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"temporaryPassword": temp,
+	})
 }
 
 func (s *Service) handleUpdateUser(w http.ResponseWriter, r *http.Request) {

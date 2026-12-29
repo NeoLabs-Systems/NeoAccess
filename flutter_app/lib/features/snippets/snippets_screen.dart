@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
@@ -25,14 +27,29 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
     super.dispose();
   }
 
+  HostItem? _boundHostFor(SnippetItem snippet, List<HostItem> sshHosts) {
+    final id = snippet.hostId;
+    if (id == null || id.isEmpty) return null;
+    for (final h in sshHosts) {
+      if (h.id == id) return h;
+    }
+    return null;
+  }
+
   Future<void> _openEditor([SnippetItem? existing]) async {
     final t = AppL10n.of(context);
+    final sshHosts = widget.controller.sshHosts;
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final descCtrl = TextEditingController(text: existing?.description ?? '');
     final cmdCtrl = TextEditingController(text: existing?.command ?? '');
     final tagsCtrl = TextEditingController(
       text: existing?.tags.join(', ') ?? '',
     );
+    String? selectedHostId =
+        existing?.hostId != null &&
+            sshHosts.any((h) => h.id == existing!.hostId)
+        ? existing!.hostId
+        : null;
     String? error;
     var saving = false;
 
@@ -86,6 +103,30 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      initialValue: selectedHostId,
+                      decoration: InputDecoration(
+                        labelText: t.snippetsDefaultServer,
+                      ),
+                      items: <DropdownMenuItem<String?>>[
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(t.snippetsAskWhenRunning),
+                        ),
+                        for (final h in sshHosts)
+                          DropdownMenuItem<String?>(
+                            value: h.id,
+                            child: Text(
+                              '${h.name} (${h.addressDisplay})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: saving
+                          ? null
+                          : (v) => setLocal(() => selectedHostId = v),
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: tagsCtrl,
                       decoration: InputDecoration(
@@ -134,6 +175,7 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                                         'name': nameCtrl.text.trim(),
                                         'description': descCtrl.text.trim(),
                                         'command': cmdCtrl.text,
+                                        'hostId': selectedHostId,
                                         'tags': tagsCtrl.text
                                             .split(',')
                                             .map((e) => e.trim())
@@ -172,7 +214,10 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
     }
   }
 
-  Future<void> _openQuickExec(SnippetItem snippet) async {
+  Future<void> _openQuickExec(
+    SnippetItem snippet, {
+    bool forceAsk = false,
+  }) async {
     final t = AppL10n.of(context);
     final sshHosts = widget.controller.sshHosts;
     if (sshHosts.isEmpty) {
@@ -180,12 +225,15 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
       return;
     }
 
+    final boundHost = forceAsk ? null : _boundHostFor(snippet, sshHosts);
+
     await showDialog<void>(
       context: context,
       builder: (_) => _QuickExecDialog(
         controller: widget.controller,
         snippet: snippet,
         sshHosts: sshHosts,
+        fixedHost: boundHost,
       ),
     );
   }
@@ -194,13 +242,16 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
   Widget build(BuildContext context) {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
+    final sshHosts = widget.controller.sshHosts;
     final q = _searchCtrl.text.trim().toLowerCase();
     final items = widget.controller.snippets.where((s) {
       if (q.isEmpty) return true;
+      final boundHost = _boundHostFor(s, sshHosts);
       return s.name.toLowerCase().contains(q) ||
           s.command.toLowerCase().contains(q) ||
           s.description.toLowerCase().contains(q) ||
-          s.tags.any((tag) => tag.toLowerCase().contains(q));
+          s.tags.any((tag) => tag.toLowerCase().contains(q)) ||
+          (boundHost != null && boundHost.name.toLowerCase().contains(q));
     }).toList();
 
     return Align(
@@ -252,60 +303,61 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                 builder: (context, constraints) {
                   final cols = constraints.maxWidth >= 860 ? 2 : 1;
                   const gap = 14.0;
-                  const cardHeight = 176.0;
+                  const cardHeight = 188.0;
                   final itemWidth =
                       (constraints.maxWidth - gap * (cols - 1)) / cols;
                   return Wrap(
                     spacing: gap,
                     runSpacing: gap,
-                    children: items
-                        .map(
-                          (sn) => SizedBox(
-                            width: itemWidth,
-                            height: cardHeight,
-                            child: _SnippetCard(
-                              snippet: sn,
-                              onQuickExec: () => _openQuickExec(sn),
-                              onCopy: () {
-                                Clipboard.setData(
-                                  ClipboardData(text: sn.command),
-                                );
-                                showNeoToast(context, t.commonCopied);
-                              },
-                              onEdit: () => _openEditor(sn),
-                              onDelete: () async {
-                                final confirm = await showDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    title: Text(t.commonDelete),
-                                    content: Text(
-                                      t.hostsDeleteConfirmBody(sn.name),
-                                    ),
-                                    actions: <Widget>[
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.of(ctx).pop(false),
-                                        child: Text(t.commonCancel),
-                                      ),
-                                      FilledButton(
-                                        onPressed: () =>
-                                            Navigator.of(ctx).pop(true),
-                                        child: Text(t.commonDelete),
-                                      ),
-                                    ],
+                    children: items.map((sn) {
+                      final boundHost = _boundHostFor(sn, sshHosts);
+                      return SizedBox(
+                        width: itemWidth,
+                        height: cardHeight,
+                        child: _SnippetCard(
+                          snippet: sn,
+                          boundHost: boundHost,
+                          onQuickExec: () => _openQuickExec(sn),
+                          onRunOnOther: boundHost == null
+                              ? null
+                              : () => _openQuickExec(sn, forceAsk: true),
+                          onCopy: () {
+                            Clipboard.setData(ClipboardData(text: sn.command));
+                            showNeoToast(context, t.commonCopied);
+                          },
+                          onEdit: () => _openEditor(sn),
+                          onDelete: () async {
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: Text(t.commonDelete),
+                                content: Text(
+                                  t.hostsDeleteConfirmBody(sn.name),
+                                ),
+                                actions: <Widget>[
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(false),
+                                    child: Text(t.commonCancel),
                                   ),
-                                );
-                                if (confirm == true) {
-                                  await widget.controller.deleteSnippet(sn.id);
-                                  if (context.mounted) {
-                                    showNeoToast(context, t.commonDelete);
-                                  }
-                                }
-                              },
-                            ),
-                          ),
-                        )
-                        .toList(),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(true),
+                                    child: Text(t.commonDelete),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirm == true) {
+                              await widget.controller.deleteSnippet(sn.id);
+                              if (context.mounted) {
+                                showNeoToast(context, t.commonDelete);
+                              }
+                            }
+                          },
+                        ),
+                      );
+                    }).toList(),
                   );
                 },
               ),
@@ -319,14 +371,18 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
 class _SnippetCard extends StatelessWidget {
   const _SnippetCard({
     required this.snippet,
+    required this.boundHost,
     required this.onQuickExec,
+    required this.onRunOnOther,
     required this.onCopy,
     required this.onEdit,
     required this.onDelete,
   });
 
   final SnippetItem snippet;
+  final HostItem? boundHost;
   final VoidCallback onQuickExec;
+  final VoidCallback? onRunOnOther;
   final VoidCallback onCopy;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -351,11 +407,61 @@ class _SnippetCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      snippet.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: neoSectionTitleStyle(p),
+                    Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            snippet.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: neoSectionTitleStyle(p),
+                          ),
+                        ),
+                        if (boundHost != null) ...<Widget>[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.accent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(
+                                NeoRadius.pill,
+                              ),
+                              border: Border.all(
+                                color: p.accent.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Icon(
+                                  Icons.dns_outlined,
+                                  size: 11.5,
+                                  color: p.accent,
+                                ),
+                                const SizedBox(width: 4),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 120,
+                                  ),
+                                  child: Text(
+                                    boundHost!.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     if (snippet.description.isNotEmpty)
                       Text(
@@ -378,11 +484,17 @@ class _SnippetCard extends StatelessWidget {
                     color: p.textMuted,
                   ),
                   onSelected: (v) {
+                    if (v == 'other') onRunOnOther?.call();
                     if (v == 'copy') onCopy();
                     if (v == 'edit') onEdit();
                     if (v == 'delete') onDelete();
                   },
                   itemBuilder: (_) => <PopupMenuEntry<String>>[
+                    if (onRunOnOther != null)
+                      PopupMenuItem(
+                        value: 'other',
+                        child: Text(t.snippetsRunOnAnotherServer),
+                      ),
                     PopupMenuItem(value: 'copy', child: Text(t.commonCopy)),
                     PopupMenuItem(value: 'edit', child: Text(t.commonEdit)),
                     PopupMenuItem(value: 'delete', child: Text(t.commonDelete)),
@@ -419,7 +531,13 @@ class _SnippetCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: onQuickExec,
                   icon: const Icon(Icons.bolt_rounded, size: 16),
-                  label: Text(t.snippetsRun),
+                  label: Text(
+                    boundHost != null
+                        ? '${t.snippetsRun} · ${boundHost!.name}'
+                        : t.snippetsRun,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -441,11 +559,16 @@ class _QuickExecDialog extends StatefulWidget {
     required this.controller,
     required this.snippet,
     required this.sshHosts,
+    this.fixedHost,
   });
 
   final NeoAccessController controller;
   final SnippetItem snippet;
   final List<HostItem> sshHosts;
+
+  /// When non-null, execution starts immediately on this host without asking
+  /// the user to pick a server first.
+  final HostItem? fixedHost;
 
   @override
   State<_QuickExecDialog> createState() => _QuickExecDialogState();
@@ -460,7 +583,10 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
   @override
   void initState() {
     super.initState();
-    _selectedHostId = widget.sshHosts.first.id;
+    _selectedHostId = widget.fixedHost?.id ?? widget.sshHosts.first.id;
+    if (widget.fixedHost != null) {
+      unawaited(_execute());
+    }
   }
 
   Future<void> _execute() async {
@@ -486,6 +612,7 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
   Widget build(BuildContext context) {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
+    final fixed = widget.fixedHost;
     return Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 580),
@@ -528,23 +655,53 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
                 ),
               ),
               const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedHostId,
-                decoration: InputDecoration(labelText: t.snippetsSelectHost),
-                items: widget.sshHosts
-                    .map(
-                      (h) => DropdownMenuItem<String>(
-                        value: h.id,
-                        child: Text('${h.name} (${h.addressDisplay})'),
+              if (fixed != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.bgSecondary,
+                    borderRadius: BorderRadius.circular(NeoRadius.control),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(Icons.dns_outlined, size: 16, color: p.accent),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${fixed.name} (${fixed.addressDisplay})',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: p.textPrimary,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    )
-                    .toList(),
-                onChanged: _running
-                    ? null
-                    : (v) {
-                        if (v != null) setState(() => _selectedHostId = v);
-                      },
-              ),
+                    ],
+                  ),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedHostId,
+                  decoration: InputDecoration(labelText: t.snippetsSelectHost),
+                  items: widget.sshHosts
+                      .map(
+                        (h) => DropdownMenuItem<String>(
+                          value: h.id,
+                          child: Text('${h.name} (${h.addressDisplay})'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _running
+                      ? null
+                      : (v) {
+                          if (v != null) setState(() => _selectedHostId = v);
+                        },
+                ),
               if (_error != null) ...<Widget>[
                 const SizedBox(height: 12),
                 Text(_error!, style: TextStyle(color: p.danger, fontSize: 13)),
@@ -559,8 +716,9 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: (_result!.ok ? p.success : p.danger)
-                            .withValues(alpha: 0.14),
+                        color: (_result!.ok ? p.success : p.danger).withValues(
+                          alpha: 0.14,
+                        ),
                         borderRadius: BorderRadius.circular(NeoRadius.tag),
                       ),
                       child: Text(
@@ -634,7 +792,13 @@ class _QuickExecDialogState extends State<_QuickExecDialog> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.bolt_rounded, size: 17),
-                    label: Text(_running ? t.snippetsRunning : t.snippetsRun),
+                    label: Text(
+                      _running
+                          ? t.snippetsRunning
+                          : (_result != null
+                                ? t.snippetsRunAgain
+                                : t.snippetsRun),
+                    ),
                   ),
                 ],
               ),

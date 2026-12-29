@@ -9,13 +9,18 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neoaccess/internal/admin"
+	"github.com/NeoLabs-Systems/neoaccess/internal/assistant"
 	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
 	"github.com/NeoLabs-Systems/neoaccess/internal/config"
 	"github.com/NeoLabs-Systems/neoaccess/internal/extensions"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/broadcast"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/dockerext"
 	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/recorder"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/sftpext"
 	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/wol"
 	"github.com/NeoLabs-Systems/neoaccess/internal/hosts"
 	"github.com/NeoLabs-Systems/neoaccess/internal/integrations/proxmox"
+	"github.com/NeoLabs-Systems/neoaccess/internal/oauth"
 	sshproto "github.com/NeoLabs-Systems/neoaccess/internal/protocols/ssh"
 	vncproto "github.com/NeoLabs-Systems/neoaccess/internal/protocols/vnc"
 	"github.com/NeoLabs-Systems/neoaccess/internal/schema"
@@ -39,12 +44,13 @@ type App struct {
 	Config  config.Config
 	Handler http.Handler
 
-	db       *dbx.DB
-	web      *webclient.Handler
-	sshGate  *wsgate.Gate
-	vncGate  *wsgate.Gate
-	log      *slog.Logger
-	sessions *sessions.Registry
+	db        *dbx.DB
+	web       *webclient.Handler
+	sshGate   *wsgate.Gate
+	vncGate   *wsgate.Gate
+	log       *slog.Logger
+	sessions  *sessions.Registry
+	assistant *assistant.Service
 }
 
 // New initializes SQLite, migrations, secretbox, sessionx, and all NeoAccess modules.
@@ -90,6 +96,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	}
 
 	authSvc := auth.New(db, box, cfg.AllowRegistration)
+	authSvc.SetSessionStore(sessStore)
+	authSvc.SetTrustProxy(cfg.TrustProxy)
 	adminSvc := admin.New(db, authSvc, cfg.Version)
 	vaultSvc := vault.New(db, box)
 	hostsSvc := hosts.New(db, box)
@@ -108,6 +116,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	})
 	sshGW := sshproto.NewGateway(sshGate, hostsSvc, vaultSvc, sessReg, log)
 	sshGW.SetExtensions(extReg)
+	extReg.Register(sftpext.New(hostsSvc, sshGW))
+	extReg.Register(dockerext.New(hostsSvc, sshGW))
+	extReg.Register(broadcast.New(hostsSvc, sshGW))
 	statsSvc := stats.New(hostsSvc, sshGW)
 
 	vncGate := wsgate.New(wsgate.Options{
@@ -148,6 +159,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		Log:     log,
 	}
 
+	assistantSvc := assistant.New(db, box, authSvc, hostsSvc, extReg, sshGW, log)
+	oauthSvc := oauth.New(db, authSvc, hostsSvc, extReg, sshGW, cfg.TrustProxy, log)
+
 	authSvc.Register(mux)
 	adminSvc.Register(mux)
 	updatesSvc.Routes(mux, authSvc.RequireAdmin)
@@ -160,7 +174,66 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	sshGW.Register(mux, authSvc)
 	statsSvc.Register(mux, authSvc)
 	vncGW.Register(mux, authSvc)
+	assistantSvc.Register(mux)
+	oauthSvc.Register(mux)
 
+	mux.HandleFunc("GET /api/public/status", func(w http.ResponseWriter, r *http.Request) {
+		now := time.Now().UTC()
+		dbStatus := "operational"
+		overall := "operational"
+		note := "All NeoAccess services are running normally."
+		if err := db.R.PingContext(r.Context()); err != nil {
+			dbStatus = "unavailable"
+			overall = "unavailable"
+			note = "The database check failed."
+		}
+		history := make([]map[string]any, 48)
+		baseHour := now.Truncate(time.Hour)
+		for i := 0; i < 48; i++ {
+			t := baseHour.Add(-time.Duration(47-i) * time.Hour)
+			st := "unknown"
+			if i == 47 {
+				st = overall
+			}
+			history[i] = map[string]any{
+				"time":   t.Format(time.RFC3339),
+				"status": st,
+			}
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{
+			"status":    overall,
+			"note":      note,
+			"updatedAt": now.Format(time.RFC3339),
+			"version":   cfg.Version,
+			"components": []map[string]any{
+				{
+					"name":        "Web Workspace & API",
+					"description": "Authentication, server inventory, snippets, and web client at /app.",
+					"status":      "operational",
+				},
+				{
+					"name":        "SQLite Database",
+					"description": "Encrypted vault, accounts, audit logs, and extension state.",
+					"status":      dbStatus,
+				},
+				{
+					"name":        "SSH & VNC/ARD Gateways",
+					"description": "WebSocket terminal proxy and adaptive remote desktop compositor.",
+					"status":      "operational",
+				},
+				{
+					"name":        "Extensions Engine",
+					"description": "Modular Session Recorder and Wake-on-LAN runtime.",
+					"status":      "operational",
+				},
+			},
+			"history": history,
+		})
+	})
+
+	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, filepath.Join(cfg.LandingDir, "status.html"))
+	})
 	mux.HandleFunc("/app", webHandler.ServeApp)
 	mux.HandleFunc("/app/", webHandler.ServeApp)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -186,19 +259,23 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	)
 
 	return &App{
-		Config:   cfg,
-		Handler:  handler,
-		db:       db,
-		web:      webHandler,
-		sshGate:  sshGate,
-		vncGate:  vncGate,
-		log:      log,
-		sessions: sessReg,
+		Config:    cfg,
+		Handler:   handler,
+		db:        db,
+		web:       webHandler,
+		sshGate:   sshGate,
+		vncGate:   vncGate,
+		log:       log,
+		sessions:  sessReg,
+		assistant: assistantSvc,
 	}, nil
 }
 
 // Close shuts down active WebSockets, static file roots, and SQLite pools.
 func (a *App) Close() error {
+	if a.assistant != nil {
+		a.assistant.Close()
+	}
 	if a.sshGate != nil {
 		a.sshGate.Close()
 	}

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_controller.dart';
 import '../../l10n/gen/app_localizations.dart';
+import 'broadcast_workspace_dialog.dart';
 import 'recorder_player_dialog.dart';
 
 typedef ExtensionWorkspaceOpener =
@@ -37,6 +38,12 @@ class NeoExtensionUiRegistry {
           ),
           localizedLabel: (t) => t.extensionsOpenRecordings,
         ),
+        'broadcast-runner': ExtensionWorkspaceBinding(
+          open: (context, controller) => showBroadcastWorkspaceDialog(
+            context,
+            controller: controller,
+          ),
+        ),
       };
 
   static final Map<String, IconData> _icons = <String, IconData>{
@@ -46,6 +53,8 @@ class NeoExtensionUiRegistry {
     'shield': Icons.shield_outlined,
     'terminal': Icons.terminal_rounded,
     'folder': Icons.folder_outlined,
+    'docker': Icons.inventory_2_outlined,
+    'broadcast': Icons.campaign_outlined,
     'webhook': Icons.webhook_rounded,
     'open_in_new': Icons.open_in_new_rounded,
   };

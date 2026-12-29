@@ -1,3 +1,6 @@
+> [!WARNING]
+> Work in progress: highly untested.
+
 <p align="center">
   <img src="flutter_app/assets/branding/logo.svg" alt="NeoAccess" width="84" height="84">
 </p>
@@ -77,25 +80,6 @@ Then open **http://localhost:8090/app/** (or your server's address). The first a
 ```bash
 git clone --branch main https://github.com/NeoLabs-Systems/NeoAccess.git && cd NeoAccess
 docker compose up -d --build
-```
-
-All state (SQLite database, encrypted credentials, sessions) lives in the `/data` volume. See [`.env.example`](.env.example) for configuration variables (`NEOACCESS_ADDR`, `NEOACCESS_DATA_DIR`, `NEOACCESS_SESSION_SECRET`, `NEOACCESS_VAULT_KEY`, `NEOACCESS_ALLOW_REGISTRATION`).
-
-## 🛠️ Development
-
-```bash
-# Run Go backend tests (with race detector & live in-process SSH/VNC/Proxmox/QR E2E)
-go vet ./...
-go test -race ./...
-
-# Start the Go server (serves API, WebSockets, embedded viewers & /app/ SPA)
-go run ./cmd/neoaccess
-
-# Analyze, test and build the Flutter Web client
-cd flutter_app
-flutter analyze --no-pub
-flutter test --no-pub
-flutter build web --release --no-tree-shake-icons --base-href /app/
 ```
 
 ## 🧪 Project status

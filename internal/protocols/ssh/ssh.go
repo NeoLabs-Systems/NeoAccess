@@ -97,6 +97,87 @@ type controlMessage struct {
 	Data string `json:"data,omitempty"`
 }
 
+// ExecResult captures the outcome of a non-interactive SSH command execution.
+type ExecResult struct {
+	OK         bool   `json:"ok"`
+	ExitCode   int    `json:"exitCode"`
+	Stdout     string `json:"stdout"`
+	Stderr     string `json:"stderr"`
+	DurationMs int64  `json:"durationMs"`
+}
+
+// DialHost opens an authenticated SSH client for a user-owned host using the
+// gateway's shared credential resolution and TOFU host-key verification.
+func (g *Gateway) DialHost(ctx context.Context, userID int64, target hosts.ResolvedHost) (*ssh.Client, string, error) {
+	client, seenFP, err := g.dialSSH(ctx, userID, target)
+	if err == nil {
+		g.hosts.RecordConnected(context.Background(), userID, target.ID, seenFP)
+	}
+	return client, seenFP, err
+}
+
+// ExecHost runs a single command on a user-owned host over SSH, respecting ctx.
+func (g *Gateway) ExecHost(ctx context.Context, userID int64, target hosts.ResolvedHost, command string) (ExecResult, error) {
+	start := time.Now()
+	client, _, err := g.DialHost(ctx, userID, target)
+	if err != nil {
+		return ExecResult{
+			OK:         false,
+			ExitCode:   -1,
+			Stderr:     err.Error(),
+			DurationMs: time.Since(start).Milliseconds(),
+		}, err
+	}
+	defer client.Close()
+
+	sess, err := client.NewSession()
+	if err != nil {
+		return ExecResult{
+			OK:         false,
+			ExitCode:   -1,
+			Stderr:     err.Error(),
+			DurationMs: time.Since(start).Milliseconds(),
+		}, err
+	}
+	defer sess.Close()
+
+	var stdout, stderr bytes.Buffer
+	sess.Stdout = &stdout
+	sess.Stderr = &stderr
+
+	done := make(chan error, 1)
+	go func() {
+		done <- sess.Run(command)
+	}()
+
+	var runErr error
+	select {
+	case <-ctx.Done():
+		_ = sess.Signal(ssh.SIGKILL)
+		_ = sess.Close()
+		runErr = ctx.Err()
+	case runErr = <-done:
+	}
+
+	exitCode := 0
+	if runErr != nil {
+		exitCode = 1
+		var exitErr *ssh.ExitError
+		if errors.As(runErr, &exitErr) {
+			exitCode = exitErr.ExitStatus()
+		} else if stderr.Len() == 0 {
+			stderr.WriteString(runErr.Error())
+		}
+	}
+	return ExecResult{
+		OK:         runErr == nil,
+		ExitCode:   exitCode,
+		Stdout:     stdout.String(),
+		Stderr:     stderr.String(),
+		DurationMs: time.Since(start).Milliseconds(),
+	}, nil
+}
+
 func (g *Gateway) handleQuickExec(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())
 	hostID := r.PathValue("id")

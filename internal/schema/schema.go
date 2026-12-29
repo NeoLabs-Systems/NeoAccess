@@ -16,6 +16,11 @@ func Steps() []dbx.Step {
 		migration004QrLogin,
 		migration005LoginFailures,
 		migration006Extensions,
+		migration007AccountProfile,
+		migration008AssistantAndNeoRouter,
+		migration009PasskeysAndPasswordReset,
+		migration010OAuthAndAPIKeys,
+		migration011SnippetHost,
 	}
 }
 
@@ -216,3 +221,94 @@ func migration006Extensions(ctx context.Context, tx *sql.Tx) error {
 	}
 	return nil
 }
+
+func migration007AccountProfile(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''`)
+	return err
+}
+
+func migration008AssistantAndNeoRouter(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS ai_settings (
+			scope TEXT PRIMARY KEY,
+			enabled INTEGER NOT NULL DEFAULT 0,
+			model TEXT NOT NULL DEFAULT 'auto:default',
+			neorouter_url TEXT NOT NULL DEFAULT '',
+			neorouter_key_enc TEXT NOT NULL DEFAULT '',
+			neorouter_roles_json TEXT NOT NULL DEFAULT '["chat"]',
+			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE TABLE IF NOT EXISTS assistant_chats (
+			user_id TEXT NOT NULL,
+			scope TEXT NOT NULL,
+			state_json TEXT NOT NULL,
+			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			PRIMARY KEY (user_id, scope)
+		)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migration009PasskeysAndPasswordReset(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0`,
+		`CREATE TABLE IF NOT EXISTS passkeys (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			credential_id TEXT NOT NULL UNIQUE,
+			public_key TEXT NOT NULL,
+			counter INTEGER NOT NULL DEFAULT 0,
+			rp_id TEXT NOT NULL,
+			transports_json TEXT NOT NULL DEFAULT '[]',
+			device_type TEXT NOT NULL DEFAULT 'singleDevice',
+			backed_up INTEGER NOT NULL DEFAULT 0,
+			user_verified INTEGER NOT NULL DEFAULT 0,
+			label TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			last_used_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_passkeys_user ON passkeys(user_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_passkeys_rp ON passkeys(rp_id)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migration010OAuthAndAPIKeys(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS api_keys (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			name TEXT NOT NULL,
+			client_id TEXT NOT NULL DEFAULT '',
+			key_prefix TEXT NOT NULL,
+			key_hash TEXT NOT NULL UNIQUE,
+			scopes_json TEXT NOT NULL DEFAULT '[]',
+			expires_at TEXT NOT NULL DEFAULT '',
+			last_used_at TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id, created_at DESC)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migration011SnippetHost(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `ALTER TABLE snippets ADD COLUMN host_id TEXT REFERENCES hosts(id) ON DELETE SET NULL`)
+	return err
+}
+
