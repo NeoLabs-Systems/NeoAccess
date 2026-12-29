@@ -1,3 +1,5 @@
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 
@@ -52,7 +54,12 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
           title: 'NeoAccess',
           debugShowCheckedModeBanner: false,
           locale: _controller.locale,
-          localizationsDelegates: AppL10n.localizationsDelegates,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            AppL10n.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            ...AppL10n.localizationsDelegates,
+          ],
           supportedLocales: AppL10n.supportedLocales,
           themeMode: _controller.themeController.mode,
           theme: NeoLabsTheme.build(Brightness.light),
