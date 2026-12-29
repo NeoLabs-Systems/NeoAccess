@@ -79,7 +79,7 @@ func (s *Service) v1Me(w http.ResponseWriter, r *http.Request, key APIKey) {
 	var username, email, displayName, role string
 	err := s.db.R.QueryRowContext(
 		r.Context(),
-		`SELECT username, email, display_name, role FROM users WHERE id = ?`,
+		`SELECT username, COALESCE(email, ''), COALESCE(display_name, ''), role FROM users WHERE id = ?`,
 		key.UserID,
 	).Scan(&username, &email, &displayName, &role)
 	if err != nil {
