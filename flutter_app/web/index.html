@@ -2,28 +2,27 @@
 <html lang="en">
 <head>
   <base href="$FLUTTER_BASE_HREF">
+
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="NeoAccess — Self-hosted remote control workspace">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="NeoAccess — Self-hosted remote control workspace for SSH, VNC/ARD, Proxmox and IP-KVM.">
+  <meta name="theme-color" content="#0e1511" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="NeoAccess">
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" href="favicon.png">
   <title>NeoAccess</title>
   <link rel="manifest" href="manifest.json">
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      background-color: #0E1511;
-      height: 100%;
-      overflow: hidden;
-    }
-    @media (prefers-color-scheme: light) {
-      html, body {
-        background-color: #F4F1E8;
-      }
-    }
-  </style>
+
+  <!-- NeoLabs boot splash, shared from neolabs_flutter. -->
+  <link rel="stylesheet" href="assets/packages/neolabs_flutter/assets/web/boot_splash.css">
 </head>
 <body>
+  <script src="assets/packages/neolabs_flutter/assets/web/boot_splash.js" data-product="NeoAccess"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

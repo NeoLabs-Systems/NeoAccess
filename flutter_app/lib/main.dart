@@ -72,9 +72,7 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
 
   Widget _buildHome() {
     if (_controller.initializing) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const NeoBootSplash(product: 'NeoAccess');
     }
     if (!_controller.isAuthenticated) {
       return AuthScreen(controller: _controller);
