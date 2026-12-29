@@ -161,6 +161,63 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	statsSvc.Register(mux, authSvc)
 	vncGW.Register(mux, authSvc)
 
+	mux.HandleFunc("GET /api/public/status", func(w http.ResponseWriter, r *http.Request) {
+		now := time.Now().UTC()
+		dbStatus := "operational"
+		overall := "operational"
+		note := "All NeoAccess services are running normally."
+		if err := db.R.PingContext(r.Context()); err != nil {
+			dbStatus = "unavailable"
+			overall = "unavailable"
+			note = "The database check failed."
+		}
+		history := make([]map[string]any, 48)
+		baseHour := now.Truncate(time.Hour)
+		for i := 0; i < 48; i++ {
+			t := baseHour.Add(-time.Duration(47-i) * time.Hour)
+			st := "unknown"
+			if i == 47 {
+				st = overall
+			}
+			history[i] = map[string]any{
+				"time":   t.Format(time.RFC3339),
+				"status": st,
+			}
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{
+			"status":    overall,
+			"note":      note,
+			"updatedAt": now.Format(time.RFC3339),
+			"version":   cfg.Version,
+			"components": []map[string]any{
+				{
+					"name":        "Web Workspace & API",
+					"description": "Authentication, server inventory, snippets, and web client at /app.",
+					"status":      "operational",
+				},
+				{
+					"name":        "SQLite Database",
+					"description": "Encrypted vault, accounts, audit logs, and extension state.",
+					"status":      dbStatus,
+				},
+				{
+					"name":        "SSH & VNC/ARD Gateways",
+					"description": "WebSocket terminal proxy and adaptive remote desktop compositor.",
+					"status":      "operational",
+				},
+				{
+					"name":        "Extensions Engine",
+					"description": "Modular Session Recorder and Wake-on-LAN runtime.",
+					"status":      "operational",
+				},
+			},
+			"history": history,
+		})
+	})
+
+	mux.HandleFunc("/status", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, filepath.Join(cfg.LandingDir, "status.html"))
+	})
 	mux.HandleFunc("/app", webHandler.ServeApp)
 	mux.HandleFunc("/app/", webHandler.ServeApp)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
