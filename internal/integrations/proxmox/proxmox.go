@@ -18,17 +18,17 @@ import (
 
 // Resource represents a Proxmox VE cluster node, QEMU VM, or LXC container.
 type Resource struct {
-	ID      string  `json:"id"`
-	Type    string  `json:"type"` // node | qemu | lxc
-	Node    string  `json:"node"`
-	VMID    int     `json:"vmid,omitempty"`
-	Name    string  `json:"name"`
-	Status  string  `json:"status"`
-	CPU     float64 `json:"cpu"`
-	MaxCPU  int     `json:"maxcpu"`
-	Mem     int64   `json:"mem"`
-	MaxMem  int64   `json:"maxmem"`
-	Uptime  int64   `json:"uptime"`
+	ID     string  `json:"id"`
+	Type   string  `json:"type"` // node | qemu | lxc
+	Node   string  `json:"node"`
+	VMID   int     `json:"vmid,omitempty"`
+	Name   string  `json:"name"`
+	Status string  `json:"status"`
+	CPU    float64 `json:"cpu"`
+	MaxCPU int     `json:"maxcpu"`
+	Mem    int64   `json:"mem"`
+	MaxMem int64   `json:"maxmem"`
+	Uptime int64   `json:"uptime"`
 }
 
 // Service bridges NeoAccess to Proxmox VE clusters via REST API.

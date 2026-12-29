@@ -1,0 +1,47 @@
+# Pull-request gate for the container: builds the image from the change and
+# proves it boots, serves the web app and answers the health endpoint.
+name: Docker
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - compose.yaml
+      - .github/workflows/docker.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke-test:
+    name: Build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build image
+        run: docker build -t neoaccess:ci .
+
+      - name: Smoke test
+        run: |
+          docker run -d --name neoaccess-ci -p 8090:8090 neoaccess:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8090/health/ready; then break; fi
+            if [ "$attempt" = 30 ]; then
+              echo "The server did not become healthy:" >&2
+              docker logs neoaccess-ci >&2
+              exit 1
+            fi
+            sleep 2
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/app/)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/app/main.dart.js)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/api/auth/status)" = "200"
+          docker rm -f neoaccess-ci

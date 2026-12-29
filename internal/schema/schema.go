@@ -162,4 +162,3 @@ func migration004QrLogin(ctx context.Context, tx *sql.Tx) error {
 	)`)
 	return err
 }
-
