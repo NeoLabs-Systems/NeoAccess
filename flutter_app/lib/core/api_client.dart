@@ -833,5 +833,58 @@ class NeoAccessApi implements NeoAccountTransport {
     return (data['temporaryPassword'] as String?) ?? '';
   }
 
+  // OAuth 2.0 & Connected Apps / API Keys
+  Future<Map<String, dynamic>> describeOAuthRequest(String reference) async {
+    final data = await _json(
+      'GET',
+      '/api/oauth/requests/${Uri.encodeComponent(reference.trim())}',
+    );
+    return (data['request'] as Map<String, dynamic>?) ?? data;
+  }
+
+  Future<String?> approveOAuthRequest(
+    String reference, {
+    required List<String> scopes,
+    String? expiresAt,
+  }) async {
+    final data = await _json(
+      'POST',
+      '/api/oauth/requests/${Uri.encodeComponent(reference.trim())}/approve',
+      body: <String, dynamic>{
+        'scopes': scopes,
+        if (expiresAt != null && expiresAt.isNotEmpty) 'expiresAt': expiresAt,
+      },
+    );
+    return data['redirect'] as String?;
+  }
+
+  Future<String?> denyOAuthRequest(String reference) async {
+    final data = await _json(
+      'POST',
+      '/api/oauth/requests/${Uri.encodeComponent(reference.trim())}/deny',
+    );
+    return data['redirect'] as String?;
+  }
+
+  Future<Map<String, dynamic>> listApiKeys() => _json('GET', '/api/keys');
+
+  Future<Map<String, dynamic>> createApiKey({
+    required String name,
+    required List<String> scopes,
+    String? expiresAt,
+  }) => _json(
+    'POST',
+    '/api/keys',
+    body: <String, dynamic>{
+      'name': name,
+      'scopes': scopes,
+      if (expiresAt != null && expiresAt.isNotEmpty) 'expiresAt': expiresAt,
+    },
+  );
+
+  Future<void> deleteApiKey(String id) async {
+    await _json('DELETE', '/api/keys/${Uri.encodeComponent(id)}');
+  }
+
   Future<void> close() => _http.close();
 }

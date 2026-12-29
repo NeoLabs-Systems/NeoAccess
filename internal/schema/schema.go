@@ -19,6 +19,7 @@ func Steps() []dbx.Step {
 		migration007AccountProfile,
 		migration008AssistantAndNeoRouter,
 		migration009PasskeysAndPasswordReset,
+		migration010OAuthAndAPIKeys,
 	}
 }
 
@@ -272,6 +273,30 @@ func migration009PasskeysAndPasswordReset(ctx context.Context, tx *sql.Tx) error
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_passkeys_user ON passkeys(user_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_passkeys_rp ON passkeys(rp_id)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migration010OAuthAndAPIKeys(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS api_keys (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			name TEXT NOT NULL,
+			client_id TEXT NOT NULL DEFAULT '',
+			key_prefix TEXT NOT NULL,
+			key_hash TEXT NOT NULL UNIQUE,
+			scopes_json TEXT NOT NULL DEFAULT '[]',
+			expires_at TEXT NOT NULL DEFAULT '',
+			last_used_at TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id, created_at DESC)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {

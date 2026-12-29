@@ -20,6 +20,7 @@ import (
 	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/wol"
 	"github.com/NeoLabs-Systems/neoaccess/internal/hosts"
 	"github.com/NeoLabs-Systems/neoaccess/internal/integrations/proxmox"
+	"github.com/NeoLabs-Systems/neoaccess/internal/oauth"
 	sshproto "github.com/NeoLabs-Systems/neoaccess/internal/protocols/ssh"
 	vncproto "github.com/NeoLabs-Systems/neoaccess/internal/protocols/vnc"
 	"github.com/NeoLabs-Systems/neoaccess/internal/schema"
@@ -159,6 +160,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	}
 
 	assistantSvc := assistant.New(db, box, authSvc, hostsSvc, extReg, sshGW, log)
+	oauthSvc := oauth.New(db, authSvc, hostsSvc, extReg, sshGW, cfg.TrustProxy, log)
 
 	authSvc.Register(mux)
 	adminSvc.Register(mux)
@@ -173,6 +175,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	statsSvc.Register(mux, authSvc)
 	vncGW.Register(mux, authSvc)
 	assistantSvc.Register(mux)
+	oauthSvc.Register(mux)
 
 	mux.HandleFunc("GET /api/public/status", func(w http.ResponseWriter, r *http.Request) {
 		now := time.Now().UTC()

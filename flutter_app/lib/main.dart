@@ -6,6 +6,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import 'app/app_controller.dart';
 import 'app/neoaccess_shell.dart';
 import 'features/auth/auth_screen.dart';
+import 'features/oauth/connect_app_screen.dart';
 import 'l10n/gen/app_localizations.dart';
 
 void main() {
@@ -25,12 +26,21 @@ class NeoAccessApp extends StatefulWidget {
 class _NeoAccessAppState extends State<NeoAccessApp> {
   late final NeoAccessController _controller;
   late final bool _ownsController;
+  String? _pendingConnect;
+  String? _connectError;
 
   @override
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? NeoAccessController();
+    final qp = Uri.base.queryParameters;
+    if (qp.containsKey('connect')) {
+      _pendingConnect = qp['connect'] ?? '';
+    }
+    if (qp.containsKey('connect_error')) {
+      _connectError = qp['connect_error'] ?? '';
+    }
     _controller.init();
   }
 
@@ -115,6 +125,19 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
           } catch (e) {
             return e is NeoApiException ? e.message : '$e';
           }
+        },
+      );
+    }
+    if (_pendingConnect != null || _connectError != null) {
+      return ConnectAppScreen(
+        controller: _controller,
+        initialReference: _pendingConnect,
+        initialError: _connectError,
+        onDone: () {
+          setState(() {
+            _pendingConnect = null;
+            _connectError = null;
+          });
         },
       );
     }
