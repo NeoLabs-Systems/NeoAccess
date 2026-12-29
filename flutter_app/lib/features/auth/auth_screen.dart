@@ -22,6 +22,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _totpCtrl = TextEditingController();
   bool _registerMode = false;
   bool _requiresTotp = false;
+  bool _obscurePassword = true;
   bool _busy = false;
   String? _error;
 
@@ -145,7 +146,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     controller: _usernameCtrl,
                     autofocus: true,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(hintText: 'admin'),
+                    decoration: neoAuthInputDecoration(p),
                   ),
                 ),
                 if (_registerMode) ...<Widget>[
@@ -157,9 +158,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        hintText: 'admin@homelab.local',
-                      ),
+                      decoration: neoAuthInputDecoration(p),
                     ),
                   ),
                 ],
@@ -169,10 +168,23 @@ class _AuthScreenState extends State<AuthScreen> {
                   label: t.authPassword,
                   field: TextField(
                     controller: _passwordCtrl,
-                    obscureText: true,
+                    obscureText: _obscurePassword,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(hintText: '••••••••'),
+                    decoration: neoAuthInputDecoration(
+                      p,
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ] else ...<Widget>[
@@ -190,7 +202,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       letterSpacing: 4,
                     ),
                     onSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(hintText: '123456'),
+                    decoration: neoAuthInputDecoration(p),
                   ),
                 ),
               ],

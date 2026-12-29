@@ -588,12 +588,11 @@ class _GeneralSection extends StatelessWidget {
         NeoSettingsGroup(
           palette: p,
           title: t.settingsAppearance,
-          description: t.settingsAppearanceDesc,
           children: <Widget>[
             NeoSettingsRow(
               palette: p,
               label: t.settingsAppearance,
-              description: t.settingsAppearanceDesc,
+              tag: t.settingsThisDevice,
               control: ListenableBuilder(
                 listenable: controller.themeController,
                 builder: (context, _) => SegmentedButton<ThemeMode>(
@@ -624,13 +623,6 @@ class _GeneralSection extends StatelessWidget {
                 label: t.settingsFestiveTitle,
                 description: t.settingsFestiveDesc,
               ),
-          ],
-        ),
-        NeoSettingsGroup(
-          palette: p,
-          title: t.settingsLanguage,
-          description: t.settingsLanguageDesc,
-          children: <Widget>[
             NeoSettingsRow(
               palette: p,
               label: t.settingsLanguage,
