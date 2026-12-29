@@ -409,15 +409,25 @@ class _ProfileSectionState extends State<_ProfileSection> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    t.settingsEmailCurrent(currentEmail),
-                    style: TextStyle(fontSize: 13, color: p.textSecondary),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: NeoSensitiveBlur(
+                      enabled: user?.email.isNotEmpty == true,
+                      child: Text(
+                        t.settingsEmailCurrent(currentEmail),
+                        style: TextStyle(fontSize: 13, color: p.textSecondary),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  TextField(
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(labelText: t.authEmail),
+                  NeoSensitiveBlur.field(
+                    enabled: _emailCtrl.text.trim().isNotEmpty,
+                    child: TextField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(labelText: t.authEmail),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(

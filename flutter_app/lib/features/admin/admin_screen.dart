@@ -385,6 +385,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   if (u.email.isNotEmpty) u.email,
                   '2FA: ${u.totpEnabled ? t.commonEnabled : t.commonDisabled}',
                 ].join(' · '),
+                blurDescription: u.email.isNotEmpty,
                 control: u.id == currentId
                     ? Text(
                         '—',
