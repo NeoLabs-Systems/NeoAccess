@@ -3,29 +3,20 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import 'models.dart';
 
-/// Geometric NeoAccess emblem matching the NeoLabs flat Control Surface look.
+/// Authentic NeoLabs dot-matrix mascot mark matching NeoAgent, NeoRouter, NeoCloud, and NeoRecall.
 class NeoAccessBrandMark extends StatelessWidget {
-  const NeoAccessBrandMark({super.key, this.size = 34});
+  const NeoAccessBrandMark({super.key, this.size = 38, this.animate = true});
 
   final double size;
+  final bool animate;
 
   @override
   Widget build(BuildContext context) {
-    final p = paletteOf(context);
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: p.accentMuted,
-        borderRadius: BorderRadius.circular(size * 0.28),
-        border: Border.all(color: p.accent.withValues(alpha: 0.45)),
-      ),
-      child: Icon(
-        Icons.terminal_rounded,
-        size: size * 0.56,
-        color: p.accent,
-      ),
+    return NeoMascot(
+      mood: MascotMood.idle,
+      size: size,
+      animate: animate,
+      product: 'NeoAccess',
     );
   }
 }

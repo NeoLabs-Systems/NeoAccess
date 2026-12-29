@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../core/widgets.dart';
+import '../features/admin/admin_screen.dart';
 import '../features/console/console_screen.dart';
 import '../features/hosts/hosts_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -27,6 +28,10 @@ class NeoAccessShell extends StatelessWidget {
         return ConsoleScreen(controller: controller);
       case AppTab.snippets:
         return SnippetsScreen(controller: controller);
+      case AppTab.admin:
+        return controller.user?.isAdmin == true
+            ? AdminScreen(controller: controller)
+            : HostsScreen(controller: controller);
       case AppTab.settings:
         return SettingsScreen(controller: controller);
     }
@@ -40,6 +45,8 @@ class NeoAccessShell extends StatelessWidget {
         return 'Konsole';
       case AppTab.snippets:
         return 'Snippets';
+      case AppTab.admin:
+        return 'Admin';
       case AppTab.settings:
         return 'Einstellungen';
     }
@@ -56,7 +63,7 @@ class NeoAccessShell extends StatelessWidget {
       palette: p,
       header: NeoSidebarBrandCard(
         palette: p,
-        logo: const NeoAccessBrandMark(size: 34),
+        logo: const NeoAccessBrandMark(size: 38),
         appName: 'NeoAccess',
         eyebrow: 'CONTROL SURFACE',
       ),
@@ -88,6 +95,14 @@ class NeoAccessShell extends StatelessWidget {
           active: controller.activeTab == AppTab.snippets,
           onTap: () => controller.setTab(AppTab.snippets),
         ),
+        if (user?.isAdmin == true)
+          NeoSidebarButton(
+            palette: p,
+            label: 'Admin',
+            icon: Icons.admin_panel_settings_outlined,
+            active: controller.activeTab == AppTab.admin,
+            onTap: () => controller.setTab(AppTab.admin),
+          ),
       ],
       footer: NeoSidebarAccountCard(
         palette: p,

@@ -8,10 +8,13 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/NeoLabs-Systems/neoaccess/internal/admin"
 	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
 	"github.com/NeoLabs-Systems/neoaccess/internal/config"
 	"github.com/NeoLabs-Systems/neoaccess/internal/hosts"
+	"github.com/NeoLabs-Systems/neoaccess/internal/integrations/proxmox"
 	sshproto "github.com/NeoLabs-Systems/neoaccess/internal/protocols/ssh"
+	vncproto "github.com/NeoLabs-Systems/neoaccess/internal/protocols/vnc"
 	"github.com/NeoLabs-Systems/neoaccess/internal/schema"
 	"github.com/NeoLabs-Systems/neoaccess/internal/sessions"
 	"github.com/NeoLabs-Systems/neoaccess/internal/snippets"
@@ -33,6 +36,7 @@ type App struct {
 	db       *dbx.DB
 	web      *webclient.Handler
 	sshGate  *wsgate.Gate
+	vncGate  *wsgate.Gate
 	log      *slog.Logger
 	sessions *sessions.Registry
 }
@@ -78,11 +82,13 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		return nil, fmt.Errorf("app: secretbox: %w", err)
 	}
 
-	authSvc := auth.New(db, cfg.AllowRegistration)
+	authSvc := auth.New(db, box, cfg.AllowRegistration)
+	adminSvc := admin.New(db, authSvc, cfg.Version)
 	vaultSvc := vault.New(db, box)
 	hostsSvc := hosts.New(db, box)
 	snippetsSvc := snippets.New(db)
 	sessReg := sessions.NewRegistry(db)
+	proxmoxSvc := proxmox.New(hostsSvc)
 
 	sshGate := wsgate.New(wsgate.Options{
 		MaxMessage: 256 << 10,
@@ -90,6 +96,13 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		SessionKey: "userId",
 	})
 	sshGW := sshproto.NewGateway(sshGate, hostsSvc, vaultSvc, sessReg, log)
+
+	vncGate := wsgate.New(wsgate.Options{
+		MaxMessage: 8 << 20,
+		TrustProxy: cfg.TrustProxy,
+		SessionKey: "userId",
+	})
+	vncGW := vncproto.NewGateway(vncGate, hostsSvc, sessReg, log)
 
 	webHandler, err := webclient.New(webclient.Options{
 		AppDir: cfg.AppDir,
@@ -114,13 +127,15 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	})
 
 	authSvc.Register(mux)
+	adminSvc.Register(mux)
 	vaultSvc.Register(mux, authSvc)
 	hostsSvc.Register(mux, authSvc)
 	snippetsSvc.Register(mux, authSvc)
 	sessReg.Register(mux, authSvc)
+	proxmoxSvc.Register(mux, authSvc)
 	sshGW.Register(mux, authSvc)
+	vncGW.Register(mux, authSvc)
 
-	// Serve Flutter Web SPA under /app/ and redirect / to /app/.
 	mux.HandleFunc("/app", webHandler.ServeApp)
 	mux.HandleFunc("/app/", webHandler.ServeApp)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -148,6 +163,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		db:       db,
 		web:      webHandler,
 		sshGate:  sshGate,
+		vncGate:  vncGate,
 		log:      log,
 		sessions: sessReg,
 	}, nil
@@ -157,6 +173,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 func (a *App) Close() error {
 	if a.sshGate != nil {
 		a.sshGate.Close()
+	}
+	if a.vncGate != nil {
+		a.vncGate.Close()
 	}
 	if a.web != nil {
 		_ = a.web.Close()

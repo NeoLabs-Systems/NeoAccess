@@ -1,0 +1,241 @@
+package admin
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
+	"github.com/NeoLabs-Systems/neolabs-go/dbx"
+	"github.com/NeoLabs-Systems/neolabs-go/httpx"
+	"github.com/NeoLabs-Systems/neolabs-go/passhash"
+)
+
+// Service provides server-admin endpoints (user management, server settings, audit overview).
+type Service struct {
+	db      *dbx.DB
+	authSvc *auth.Service
+	version string
+}
+
+// New creates an admin Service.
+func New(db *dbx.DB, authSvc *auth.Service, version string) *Service {
+	return &Service{db: db, authSvc: authSvc, version: version}
+}
+
+// Register mounts admin routes behind RequireAdmin.
+func (s *Service) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/admin/overview", s.authSvc.RequireAdmin(s.handleOverview))
+	mux.HandleFunc("GET /api/admin/users", s.authSvc.RequireAdmin(s.handleListUsers))
+	mux.HandleFunc("POST /api/admin/users", s.authSvc.RequireAdmin(s.handleCreateUser))
+	mux.HandleFunc("PUT /api/admin/users/{id}", s.authSvc.RequireAdmin(s.handleUpdateUser))
+	mux.HandleFunc("DELETE /api/admin/users/{id}", s.authSvc.RequireAdmin(s.handleDeleteUser))
+	mux.HandleFunc("PUT /api/admin/settings", s.authSvc.RequireAdmin(s.handleUpdateSettings))
+}
+
+func (s *Service) handleOverview(w http.ResponseWriter, r *http.Request) {
+	var userCount, hostCount, snippetCount int
+	_ = s.db.R.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users`).Scan(&userCount)
+	_ = s.db.R.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM hosts`).Scan(&hostCount)
+	_ = s.db.R.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM snippets`).Scan(&snippetCount)
+
+	rows, err := s.db.R.QueryContext(r.Context(),
+		`SELECT a.id, u.username, a.action, a.remote_addr, a.details, a.created_at
+		 FROM audit_logs a
+		 LEFT JOIN users u ON u.id = a.user_id
+		 ORDER BY a.id DESC LIMIT 25`,
+	)
+	logs := make([]map[string]any, 0)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var id int64
+			var username, action, remoteAddr, details, createdAt string
+			if rows.Scan(&id, &username, &action, &remoteAddr, &details, &createdAt) == nil {
+				logs = append(logs, map[string]any{
+					"id":         id,
+					"username":   username,
+					"action":     action,
+					"remoteAddr": remoteAddr,
+					"details":    details,
+					"createdAt":  createdAt,
+				})
+			}
+		}
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"version":           s.version,
+		"userCount":         userCount,
+		"hostCount":         hostCount,
+		"snippetCount":      snippetCount,
+		"allowRegistration": s.authSvc.AllowRegistration(r.Context()),
+		"auditLogs":         logs,
+	})
+}
+
+func (s *Service) handleListUsers(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.db.R.QueryContext(r.Context(),
+		`SELECT id, username, email, is_admin, totp_enabled, disabled, created_at FROM users ORDER BY id ASC`,
+	)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to load users")
+		return
+	}
+	defer rows.Close()
+
+	users := make([]auth.User, 0)
+	for rows.Next() {
+		var u auth.User
+		var isAdmin, totpEnabled, disabled int
+		if err := rows.Scan(&u.ID, &u.Username, &u.Email, &isAdmin, &totpEnabled, &disabled, &u.CreatedAt); err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to decode users")
+			return
+		}
+		u.IsAdmin = isAdmin != 0
+		u.TotpEnabled = totpEnabled != 0
+		u.Disabled = disabled != 0
+		users = append(users, u)
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"users": users})
+}
+
+func (s *Service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Username string `json:"username"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
+		IsAdmin  bool   `json:"isAdmin"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
+		return
+	}
+	body.Username = strings.TrimSpace(body.Username)
+	body.Email = strings.TrimSpace(body.Email)
+	if len(body.Username) < 2 || len(body.Password) < 8 {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Username (>=2 chars) and password (>=8 chars) required", "BAD_REQUEST")
+		return
+	}
+	hash, err := passhash.Hash(body.Password, passhash.DefaultCost)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to hash password")
+		return
+	}
+	isAdmin := 0
+	if body.IsAdmin {
+		isAdmin = 1
+	}
+	res, err := s.db.W.ExecContext(r.Context(),
+		`INSERT INTO users (username, email, password_hash, is_admin) VALUES (?, ?, ?, ?)`,
+		body.Username, body.Email, hash, isAdmin,
+	)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			httpx.ErrorCode(w, http.StatusConflict, "Username already exists", "USERNAME_TAKEN")
+			return
+		}
+		httpx.Error(w, http.StatusInternalServerError, "Failed to create user")
+		return
+	}
+	id, _ := res.LastInsertId()
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
+}
+
+func (s *Service) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
+	actor, _ := auth.UserFromContext(r.Context())
+	targetID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || targetID <= 0 {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid user id", "BAD_REQUEST")
+		return
+	}
+
+	var body struct {
+		IsAdmin  *bool   `json:"isAdmin"`
+		Disabled *bool   `json:"disabled"`
+		Password *string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
+		return
+	}
+
+	if targetID == actor.ID && ((body.Disabled != nil && *body.Disabled) || (body.IsAdmin != nil && !*body.IsAdmin)) {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Cannot demote or disable your own admin account", "SELF_LOCKOUT")
+		return
+	}
+
+	if body.IsAdmin != nil {
+		v := 0
+		if *body.IsAdmin {
+			v = 1
+		}
+		_, _ = s.db.W.ExecContext(r.Context(), `UPDATE users SET is_admin = ? WHERE id = ?`, v, targetID)
+	}
+	if body.Disabled != nil {
+		v := 0
+		if *body.Disabled {
+			v = 1
+		}
+		_, _ = s.db.W.ExecContext(r.Context(), `UPDATE users SET disabled = ? WHERE id = ?`, v, targetID)
+	}
+	if body.Password != nil && len(*body.Password) >= 8 {
+		if hash, err := passhash.Hash(*body.Password, passhash.DefaultCost); err == nil {
+			_, _ = s.db.W.ExecContext(r.Context(), `UPDATE users SET password_hash = ? WHERE id = ?`, hash, targetID)
+		}
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Service) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
+	actor, _ := auth.UserFromContext(r.Context())
+	targetID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || targetID <= 0 {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid user id", "BAD_REQUEST")
+		return
+	}
+	if targetID == actor.ID {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Cannot delete your own account", "SELF_DELETE")
+		return
+	}
+	res, err := s.db.W.ExecContext(r.Context(), `DELETE FROM users WHERE id = ?`, targetID)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to delete user")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		httpx.ErrorCode(w, http.StatusNotFound, "User not found", "NOT_FOUND")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Service) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		AllowRegistration *bool `json:"allowRegistration"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
+		return
+	}
+	if body.AllowRegistration != nil {
+		v := "false"
+		if *body.AllowRegistration {
+			v = "true"
+		}
+		_, err := s.db.W.ExecContext(r.Context(),
+			`INSERT INTO app_settings (key, value) VALUES ('allow_registration', ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+			v,
+		)
+		if err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to save settings")
+			return
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"allowRegistration": s.authSvc.AllowRegistration(r.Context()),
+	})
+}

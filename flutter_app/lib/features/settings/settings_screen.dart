@@ -1,27 +1,33 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../../app/app_controller.dart';
+import '../../core/widgets.dart';
 
 const double _railBreakpoint = 760;
 const double _railWidth = 268;
 
-enum _SettingsPage { account, appearance, system }
+enum _SettingsPage { account, security, appearance, system }
 
 enum _SettingsScope { account, app }
 
 extension on _SettingsPage {
   _SettingsScope get scope =>
-      this == _SettingsPage.account ? _SettingsScope.account : _SettingsScope.app;
+      (this == _SettingsPage.account || this == _SettingsPage.security)
+      ? _SettingsScope.account
+      : _SettingsScope.app;
 
   IconData get icon => switch (this) {
     _SettingsPage.account => Icons.person_outline,
+    _SettingsPage.security => Icons.shield_outlined,
     _SettingsPage.appearance => Icons.palette_outlined,
     _SettingsPage.system => Icons.dns_outlined,
   };
 
   String get label => switch (this) {
     _SettingsPage.account => 'Account',
+    _SettingsPage.security => 'Sicherheit',
     _SettingsPage.appearance => 'Erscheinungsbild',
     _SettingsPage.system => 'System',
   };
@@ -29,6 +35,8 @@ extension on _SettingsPage {
   String get description => switch (this) {
     _SettingsPage.account =>
       'Dein angemeldetes Profil und die aktive Sitzung auf diesem Server.',
+    _SettingsPage.security =>
+      'Zwei-Faktor-Authentifizierung (TOTP) zum Schutz deiner Server-Zugänge.',
     _SettingsPage.appearance =>
       'Farbschema für die NeoLabs Control Surface (Paper / Deep Olive).',
     _SettingsPage.system =>
@@ -210,6 +218,7 @@ class _SettingsPageContent extends StatelessWidget {
                 const SizedBox(height: 26),
                 switch (page) {
                   _SettingsPage.account => _AccountSection(controller: controller),
+                  _SettingsPage.security => _SecuritySection(controller: controller),
                   _SettingsPage.appearance => _AppearanceSection(controller: controller),
                   _SettingsPage.system => _SystemSection(controller: controller),
                 },
@@ -274,6 +283,224 @@ class _AccountSection extends StatelessWidget {
             ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+class _SecuritySection extends StatefulWidget {
+  const _SecuritySection({required this.controller});
+
+  final NeoAccessController controller;
+
+  @override
+  State<_SecuritySection> createState() => _SecuritySectionState();
+}
+
+class _SecuritySectionState extends State<_SecuritySection> {
+  String? _pendingSecret;
+  String? _pendingUri;
+  final _codeCtrl = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _codeCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _startSetup() async {
+    setState(() => _busy = true);
+    try {
+      final data = await widget.controller.api.setup2FA();
+      if (mounted) {
+        setState(() {
+          _pendingSecret = data['secret'] as String?;
+          _pendingUri = data['otpauthUri'] as String?;
+        });
+      }
+    } catch (e) {
+      if (mounted) showNeoToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmEnable() async {
+    setState(() => _busy = true);
+    try {
+      final updated = await widget.controller.api.enable2FA(_codeCtrl.text.trim());
+      widget.controller.setCurrentUser(updated);
+      if (mounted) {
+        setState(() {
+          _pendingSecret = null;
+          _pendingUri = null;
+          _codeCtrl.clear();
+        });
+        showNeoToast(context, 'Zwei-Faktor-Authentifizierung aktiviert.');
+      }
+    } catch (e) {
+      if (mounted) showNeoToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _disableDialog() async {
+    final passCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('2FA deaktivieren'),
+        content: TextField(
+          controller: passCtrl,
+          obscureText: true,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Passwort zur Bestätigung',
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Deaktivieren'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      try {
+        final updated = await widget.controller.api.disable2FA(passCtrl.text);
+        widget.controller.setCurrentUser(updated);
+        if (mounted) showNeoToast(context, '2FA deaktiviert.');
+      } catch (e) {
+        if (mounted) showNeoToast(context, e.toString(), isError: true);
+      }
+    }
+    passCtrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    final enabled = widget.controller.user?.totpEnabled == true;
+
+    return NeoSettingsGroup(
+      palette: p,
+      title: 'Zwei-Faktor-Authentifizierung (TOTP)',
+      description:
+          'Nutze eine Authenticator-App (z.B. 1Password, Apple Passwords, Ente Auth) für zusätzlichen Schutz.',
+      children: <Widget>[
+        NeoSettingsRow(
+          palette: p,
+          label: 'Authenticator-App',
+          tag: enabled ? 'Aktiv' : 'Inaktiv',
+          description: enabled
+              ? 'Bei jeder Anmeldung wird ein 6-stelliger Einmalcode abgefragt.'
+              : 'Richte TOTP ein, um deine Server-Verbindungen mit 2FA abzusichern.',
+          control: enabled
+              ? OutlinedButton(
+                  onPressed: _disableDialog,
+                  child: const Text('Deaktivieren'),
+                )
+              : FilledButton(
+                  onPressed: _busy ? null : _startSetup,
+                  child: const Text('2FA einrichten'),
+                ),
+        ),
+        if (_pendingUri != null && _pendingSecret != null)
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    NeoAuthQrPlate(
+                      payload: _pendingUri!,
+                      preparing: false,
+                      size: 164,
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            '1. QR-Code scannen',
+                            style: neoSectionTitleStyle(p),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Scanne den Code mit deiner Authenticator-App oder kopiere den Schlüssel manuell:',
+                            style: TextStyle(fontSize: 13, color: p.textSecondary),
+                          ),
+                          const SizedBox(height: 8),
+                          InkWell(
+                            onTap: () {
+                              Clipboard.setData(
+                                ClipboardData(text: _pendingSecret!),
+                              );
+                              showNeoToast(context, '2FA-Schlüssel kopiert.');
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: p.bgTertiary,
+                                borderRadius: BorderRadius.circular(
+                                  NeoRadius.control,
+                                ),
+                                border: Border.all(color: p.border),
+                              ),
+                              child: Text(
+                                _pendingSecret!,
+                                style: TextStyle(
+                                  fontFamily: kNeoFontMono,
+                                  package: kNeoFontPackage,
+                                  fontSize: 12,
+                                  color: p.accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: <Widget>[
+                              SizedBox(
+                                width: 170,
+                                child: TextField(
+                                  controller: _codeCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    labelText: '6-stelliger Code',
+                                    hintText: '123456',
+                                  ),
+                                  onSubmitted: (_) => _confirmEnable(),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              FilledButton(
+                                onPressed: _busy ? null : _confirmEnable,
+                                child: const Text('Aktivieren'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -344,7 +571,7 @@ class _SystemSection extends StatelessWidget {
           palette: p,
           label: 'Verschlüsselung',
           description:
-              'Alle Zugangsdaten werden mit AES-256-GCM (neolabs-go/secretbox) verschlüsselt gespeichert.',
+              'Alle Zugangsdaten und 2FA-Secrets werden mit AES-256-GCM (neolabs-go/secretbox) verschlüsselt gespeichert.',
         ),
       ],
     );

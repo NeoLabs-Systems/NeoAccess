@@ -118,16 +118,117 @@ class NeoAccessApi {
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
-  Future<AccessUser> login({
+  String vncViewerUrl(String hostId) => '$_baseUrl/viewer/vnc/$hostId';
+
+  Future<Map<String, dynamic>> login({
     required String username,
     required String password,
+    String? totpCode,
   }) async {
-    final data = await _json(
+    return _json(
       'POST',
       '/api/auth/login',
-      body: <String, dynamic>{'username': username, 'password': password},
+      body: <String, dynamic>{
+        'username': username,
+        'password': password,
+        if (totpCode != null && totpCode.trim().isNotEmpty)
+          'totpCode': totpCode.trim(),
+      },
+    );
+  }
+
+  Future<AccessUser> fetchMe() async {
+    final data = await _json('GET', '/api/auth/me');
+    return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> setup2FA() => _json('POST', '/api/auth/2fa/setup');
+
+  Future<AccessUser> enable2FA(String code) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/2fa/enable',
+      body: <String, dynamic>{'code': code},
     );
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<AccessUser> disable2FA(String password) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/2fa/disable',
+      body: <String, dynamic>{'password': password},
+    );
+    return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  // Proxmox VE
+  Future<List<ProxmoxResource>> listProxmoxResources(String hostId) async {
+    final data = await _json('GET', '/api/proxmox/$hostId/resources');
+    return ((data['resources'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(ProxmoxResource.fromJson)
+        .toList();
+  }
+
+  Future<void> proxmoxAction({
+    required String hostId,
+    required String node,
+    required String kind,
+    required int vmid,
+    required String action,
+  }) async {
+    await _json(
+      'POST',
+      '/api/proxmox/$hostId/nodes/$node/$kind/$vmid/action',
+      body: <String, dynamic>{'action': action},
+    );
+  }
+
+  // Admin
+  Future<Map<String, dynamic>> fetchAdminOverview() =>
+      _json('GET', '/api/admin/overview');
+
+  Future<List<AccessUser>> listAdminUsers() async {
+    final data = await _json('GET', '/api/admin/users');
+    return ((data['users'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(AccessUser.fromJson)
+        .toList();
+  }
+
+  Future<void> createAdminUser({
+    required String username,
+    required String email,
+    required String password,
+    required bool isAdmin,
+  }) async {
+    await _json(
+      'POST',
+      '/api/admin/users',
+      body: <String, dynamic>{
+        'username': username,
+        'email': email,
+        'password': password,
+        'isAdmin': isAdmin,
+      },
+    );
+  }
+
+  Future<void> updateAdminUser(int id, Map<String, dynamic> payload) async {
+    await _json('PUT', '/api/admin/users/$id', body: payload);
+  }
+
+  Future<void> deleteAdminUser(int id) async {
+    await _json('DELETE', '/api/admin/users/$id');
+  }
+
+  Future<void> updateAdminSettings({required bool allowRegistration}) async {
+    await _json(
+      'PUT',
+      '/api/admin/settings',
+      body: <String, dynamic>{'allowRegistration': allowRegistration},
+    );
   }
 
   Future<void> logout() async {

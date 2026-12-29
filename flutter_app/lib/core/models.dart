@@ -74,6 +74,8 @@ class AccessUser {
     required this.username,
     required this.email,
     required this.isAdmin,
+    this.totpEnabled = false,
+    this.disabled = false,
     required this.createdAt,
   });
 
@@ -81,6 +83,8 @@ class AccessUser {
   final String username;
   final String email;
   final bool isAdmin;
+  final bool totpEnabled;
+  final bool disabled;
   final String createdAt;
 
   factory AccessUser.fromJson(Map<String, dynamic> json) => AccessUser(
@@ -88,8 +92,55 @@ class AccessUser {
     username: (json['username'] as String?) ?? '',
     email: (json['email'] as String?) ?? '',
     isAdmin: json['isAdmin'] == true,
+    totpEnabled: json['totpEnabled'] == true,
+    disabled: json['disabled'] == true,
     createdAt: (json['createdAt'] as String?) ?? '',
   );
+}
+
+class ProxmoxResource {
+  const ProxmoxResource({
+    required this.id,
+    required this.type,
+    required this.node,
+    required this.vmid,
+    required this.name,
+    required this.status,
+    required this.cpu,
+    required this.maxCpu,
+    required this.mem,
+    required this.maxMem,
+    required this.uptime,
+  });
+
+  final String id;
+  final String type;
+  final String node;
+  final int vmid;
+  final String name;
+  final String status;
+  final double cpu;
+  final int maxCpu;
+  final int mem;
+  final int maxMem;
+  final int uptime;
+
+  bool get isRunning => status == 'running' || status == 'online';
+
+  factory ProxmoxResource.fromJson(Map<String, dynamic> json) =>
+      ProxmoxResource(
+        id: (json['id'] as String?) ?? '',
+        type: (json['type'] as String?) ?? '',
+        node: (json['node'] as String?) ?? '',
+        vmid: (json['vmid'] as num?)?.toInt() ?? 0,
+        name: (json['name'] as String?) ?? '',
+        status: (json['status'] as String?) ?? 'unknown',
+        cpu: (json['cpu'] as num?)?.toDouble() ?? 0,
+        maxCpu: (json['maxcpu'] as num?)?.toInt() ?? 1,
+        mem: (json['mem'] as num?)?.toInt() ?? 0,
+        maxMem: (json['maxmem'] as num?)?.toInt() ?? 0,
+        uptime: (json['uptime'] as num?)?.toInt() ?? 0,
+      );
 }
 
 class HostGroup {

@@ -5,6 +5,8 @@ import 'package:xterm2/xterm.dart';
 import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
+import '../proxmox/proxmox_pane.dart';
+import 'vnc_viewer_pane.dart';
 
 class ConsoleScreen extends StatefulWidget {
   const ConsoleScreen({super.key, required this.controller});
@@ -150,6 +152,22 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
                 child: ListenableBuilder(
                   listenable: active,
                   builder: (context, _) {
+                    if (active.host.protocol == HostProtocol.vnc ||
+                        active.host.protocol == HostProtocol.ard) {
+                      return VncViewerPane(
+                        key: ValueKey<String>('vnc-${active.id}'),
+                        viewerUrl: widget.controller.api.vncViewerUrl(
+                          active.host.id,
+                        ),
+                      );
+                    }
+                    if (active.host.protocol == HostProtocol.proxmox) {
+                      return ProxmoxPane(
+                        key: ValueKey<String>('pve-${active.id}'),
+                        controller: widget.controller,
+                        host: active.host,
+                      );
+                    }
                     if (active.host.protocol != HostProtocol.ssh) {
                       return _ProtocolPreviewPane(session: active);
                     }

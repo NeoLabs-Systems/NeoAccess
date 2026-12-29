@@ -7,34 +7,41 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
+	"github.com/NeoLabs-Systems/neolabs-go/secretbox"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
+	"github.com/NeoLabs-Systems/neolabs-go/totp"
 )
 
 const sessionUserKey = "userId"
 
 // User is the sanitized account representation returned to clients.
 type User struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Email     string `json:"email"`
-	IsAdmin   bool   `json:"isAdmin"`
-	CreatedAt string `json:"createdAt"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	Email       string `json:"email"`
+	IsAdmin     bool   `json:"isAdmin"`
+	TotpEnabled bool   `json:"totpEnabled"`
+	Disabled    bool   `json:"disabled"`
+	CreatedAt   string `json:"createdAt"`
 }
 
-// Service manages local accounts and session authentication.
+// Service manages local accounts, 2FA (TOTP), and session authentication.
 type Service struct {
 	db                *dbx.DB
+	box               *secretbox.Box
 	allowRegistration bool
 }
 
 // New creates an auth Service.
-func New(db *dbx.DB, allowRegistration bool) *Service {
+func New(db *dbx.DB, box *secretbox.Box, allowRegistration bool) *Service {
 	return &Service{
 		db:                db,
+		box:               box,
 		allowRegistration: allowRegistration,
 	}
 }
@@ -60,13 +67,27 @@ func CurrentUserID(r *http.Request) int64 {
 	return id
 }
 
-// Register mounts auth endpoints on mux.
+// AllowRegistration checks runtime DB override first, falling back to config default.
+func (s *Service) AllowRegistration(ctx context.Context) bool {
+	var val string
+	err := s.db.R.QueryRowContext(ctx, `SELECT value FROM app_settings WHERE key = 'allow_registration'`).Scan(&val)
+	if err == nil {
+		return val == "true" || val == "1"
+	}
+	return s.allowRegistration
+}
+
+// Register mounts auth & 2FA endpoints on mux.
 func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/status", s.handleStatus)
 	mux.HandleFunc("POST /api/auth/register", s.handleRegister)
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", s.RequireAuth(s.handleMe))
+
+	mux.HandleFunc("POST /api/auth/2fa/setup", s.RequireAuth(s.handle2FASetup))
+	mux.HandleFunc("POST /api/auth/2fa/enable", s.RequireAuth(s.handle2FAEnable))
+	mux.HandleFunc("POST /api/auth/2fa/disable", s.RequireAuth(s.handle2FADisable))
 }
 
 // RequireAuth ensures a valid session and attaches User to the request context.
@@ -78,8 +99,8 @@ func (s *Service) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		u, err := s.getUserByID(r.Context(), uid)
-		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
+		if err != nil || u.Disabled {
+			if errors.Is(err, sql.ErrNoRows) || u.Disabled {
 				if sess := sessionx.FromContext(r.Context()); sess != nil {
 					sess.Destroy()
 				}
@@ -94,6 +115,18 @@ func (s *Service) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// RequireAdmin ensures the authenticated user is an administrator.
+func (s *Service) RequireAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return s.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+		u, _ := UserFromContext(r.Context())
+		if !u.IsAdmin {
+			httpx.ErrorCode(w, http.StatusForbidden, "Administrator access required", "FORBIDDEN")
+			return
+		}
+		next(w, r)
+	})
+}
+
 func (s *Service) handleStatus(w http.ResponseWriter, r *http.Request) {
 	var count int
 	if err := s.db.R.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users`).Scan(&count); err != nil {
@@ -103,13 +136,13 @@ func (s *Service) handleStatus(w http.ResponseWriter, r *http.Request) {
 	uid := CurrentUserID(r)
 	var currentUser *User
 	if uid > 0 {
-		if u, err := s.getUserByID(r.Context(), uid); err == nil {
+		if u, err := s.getUserByID(r.Context(), uid); err == nil && !u.Disabled {
 			currentUser = &u
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"needsSetup":        count == 0,
-		"allowRegistration": count == 0 || s.allowRegistration,
+		"allowRegistration": count == 0 || s.AllowRegistration(r.Context()),
 		"authenticated":     currentUser != nil,
 		"user":              currentUser,
 	})
@@ -141,7 +174,7 @@ func (s *Service) handleRegister(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to check users")
 		return
 	}
-	if count > 0 && !s.allowRegistration {
+	if count > 0 && !s.AllowRegistration(r.Context()) {
 		httpx.ErrorCode(w, http.StatusForbidden, "Registration is disabled", "REGISTRATION_DISABLED")
 		return
 	}
@@ -185,6 +218,7 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		TotpCode string `json:"totpCode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
@@ -197,17 +231,37 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var u User
-	var hash string
-	var isAdmin int
+	var hash, totpSecretEnc string
+	var isAdmin, totpEnabled, disabled int
 	err := s.db.R.QueryRowContext(r.Context(),
-		`SELECT id, username, email, password_hash, is_admin, created_at FROM users WHERE username = ? OR (email != '' AND lower(email) = lower(?))`,
+		`SELECT id, username, email, password_hash, is_admin, totp_secret_enc, totp_enabled, disabled, created_at
+		 FROM users WHERE username = ? OR (email != '' AND lower(email) = lower(?))`,
 		body.Username, body.Username,
-	).Scan(&u.ID, &u.Username, &u.Email, &hash, &isAdmin, &u.CreatedAt)
+	).Scan(&u.ID, &u.Username, &u.Email, &hash, &isAdmin, &totpSecretEnc, &totpEnabled, &disabled, &u.CreatedAt)
 	if err != nil || !passhash.Verify(hash, body.Password) {
 		httpx.ErrorCode(w, http.StatusUnauthorized, "Invalid username or password", "INVALID_CREDENTIALS")
 		return
 	}
+	if disabled != 0 {
+		httpx.ErrorCode(w, http.StatusForbidden, "Account is disabled", "ACCOUNT_DISABLED")
+		return
+	}
 	u.IsAdmin = isAdmin != 0
+	u.TotpEnabled = totpEnabled != 0
+
+	if u.TotpEnabled {
+		if strings.TrimSpace(body.TotpCode) == "" {
+			httpx.WriteJSON(w, http.StatusOK, map[string]any{
+				"requiresTotp": true,
+			})
+			return
+		}
+		secret, err := s.box.Open(totpSecretEnc)
+		if err != nil || !totp.Verify(secret, body.TotpCode, time.Now()) {
+			httpx.ErrorCode(w, http.StatusUnauthorized, "Invalid 2FA code", "INVALID_TOTP")
+			return
+		}
+	}
 
 	if sess := sessionx.FromContext(r.Context()); sess != nil {
 		sess.Regenerate()
@@ -228,12 +282,88 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": u})
 }
 
+func (s *Service) handle2FASetup(w http.ResponseWriter, r *http.Request) {
+	u, _ := UserFromContext(r.Context())
+	secret, err := totp.GenerateSecret()
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to generate 2FA secret")
+		return
+	}
+	sealed, err := s.box.Seal(secret)
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to seal 2FA secret")
+		return
+	}
+	if _, err := s.db.W.ExecContext(r.Context(),
+		`UPDATE users SET totp_secret_enc = ?, totp_enabled = 0 WHERE id = ?`,
+		sealed, u.ID,
+	); err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to store 2FA secret")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"secret":     secret,
+		"otpauthUri": totp.URI("NeoAccess", u.Username, secret),
+	})
+}
+
+func (s *Service) handle2FAEnable(w http.ResponseWriter, r *http.Request) {
+	u, _ := UserFromContext(r.Context())
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
+		return
+	}
+	var sealed string
+	if err := s.db.R.QueryRowContext(r.Context(), `SELECT totp_secret_enc FROM users WHERE id = ?`, u.ID).Scan(&sealed); err != nil || sealed == "" {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Start 2FA setup first", "TOTP_NOT_INITIALIZED")
+		return
+	}
+	secret, err := s.box.Open(sealed)
+	if err != nil || !totp.Verify(secret, body.Code, time.Now()) {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid 6-digit authenticator code", "INVALID_TOTP")
+		return
+	}
+	if _, err := s.db.W.ExecContext(r.Context(), `UPDATE users SET totp_enabled = 1 WHERE id = ?`, u.ID); err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to enable 2FA")
+		return
+	}
+	updated, _ := s.getUserByID(r.Context(), u.ID)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": updated})
+}
+
+func (s *Service) handle2FADisable(w http.ResponseWriter, r *http.Request) {
+	u, _ := UserFromContext(r.Context())
+	var body struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
+		return
+	}
+	var hash string
+	if err := s.db.R.QueryRowContext(r.Context(), `SELECT password_hash FROM users WHERE id = ?`, u.ID).Scan(&hash); err != nil || !passhash.Verify(hash, body.Password) {
+		httpx.ErrorCode(w, http.StatusUnauthorized, "Invalid password", "INVALID_CREDENTIALS")
+		return
+	}
+	if _, err := s.db.W.ExecContext(r.Context(), `UPDATE users SET totp_enabled = 0, totp_secret_enc = '' WHERE id = ?`, u.ID); err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Failed to disable 2FA")
+		return
+	}
+	updated, _ := s.getUserByID(r.Context(), u.ID)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": updated})
+}
+
 func (s *Service) getUserByID(ctx context.Context, id int64) (User, error) {
 	var u User
-	var isAdmin int
+	var isAdmin, totpEnabled, disabled int
 	err := s.db.R.QueryRowContext(ctx,
-		`SELECT id, username, email, is_admin, created_at FROM users WHERE id = ?`, id,
-	).Scan(&u.ID, &u.Username, &u.Email, &isAdmin, &u.CreatedAt)
+		`SELECT id, username, email, is_admin, totp_enabled, disabled, created_at FROM users WHERE id = ?`, id,
+	).Scan(&u.ID, &u.Username, &u.Email, &isAdmin, &totpEnabled, &disabled, &u.CreatedAt)
 	u.IsAdmin = isAdmin != 0
+	u.TotpEnabled = totpEnabled != 0
+	u.Disabled = disabled != 0
 	return u, err
 }

@@ -11,7 +11,7 @@ import 'package:xterm2/xterm.dart';
 import '../core/api_client.dart';
 import '../core/models.dart';
 
-enum AppTab { servers, console, snippets, settings }
+enum AppTab { servers, console, snippets, admin, settings }
 
 enum SessionConnectionState { connecting, connected, disconnected, error }
 
@@ -275,10 +275,28 @@ class NeoAccessController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login(String username, String password) async {
-    _user = await api.login(username: username, password: password);
+  Future<bool> login(
+    String username,
+    String password, {
+    String? totpCode,
+  }) async {
+    final data = await api.login(
+      username: username,
+      password: password,
+      totpCode: totpCode,
+    );
+    if (data['requiresTotp'] == true) {
+      return true;
+    }
+    _user = AccessUser.fromJson(data['user'] as Map<String, dynamic>);
     _needsSetup = false;
     await refreshWorkspace();
+    notifyListeners();
+    return false;
+  }
+
+  void setCurrentUser(AccessUser updated) {
+    _user = updated;
     notifyListeners();
   }
 

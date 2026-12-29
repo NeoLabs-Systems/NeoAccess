@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeoAccess Remote Desktop</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: #0A0F0C; color: #ECEFE5; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+    .bar { height: 34px; padding: 0 12px; display: flex; align-items: center; gap: 10px; background: #171F1A; border-bottom: 1px solid rgba(224,240,224,0.10); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #D9A24B; }
+    .dot.ok { background: #74C07C; }
+    .dot.err { background: #DE8A78; }
+    .spacer { flex: 1; }
+    button { background: #1C261F; color: #ECEFE5; border: 1px solid rgba(224,240,224,0.16); border-radius: 6px; padding: 3px 9px; font-size: 11px; cursor: pointer; }
+    button:hover { border-color: #E1B052; color: #E1B052; }
+    .stage { width: 100%; height: calc(100% - 34px); display: flex; align-items: center; justify-content: center; overflow: auto; }
+    canvas { max-width: 100%; max-height: 100%; image-rendering: auto; outline: none; background: #000; box-shadow: 0 12px 36px rgba(0,0,0,0.45); }
+    .overlay { position: fixed; inset: 34px 0 0 0; display: flex; align-items: center; justify-content: center; background: rgba(10,15,12,0.86); font-size: 13px; color: #AEB7A6; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <span id="dot" class="dot"></span>
+    <span id="status">Verbinde...</span>
+    <span class="spacer"></span>
+    <span id="res" style="font-family: monospace; color: #838D7D;"></span>
+    <button id="cadBtn" title="Ctrl+Alt+Del senden">Ctrl+Alt+Del</button>
+    <button id="reconBtn">Neu verbinden</button>
+  </div>
+  <div class="stage">
+    <canvas id="screen" tabindex="0"></canvas>
+  </div>
+  <div id="overlay" class="overlay">Verbinde mit Remote Desktop...</div>
+
+  <script>
+    const hostId = window.location.pathname.split('/').filter(Boolean).pop();
+    const canvas = document.getElementById('screen');
+    const ctx = canvas.getContext('2d');
+    const dot = document.getElementById('dot');
+    const statusEl = document.getElementById('status');
+    const resEl = document.getElementById('res');
+    const overlay = document.getElementById('overlay');
+
+    let ws = null;
+    let width = 0, height = 0;
+    let pointerMask = 0;
+
+    function setState(kind, text) {
+      dot.className = 'dot ' + (kind === 'ok' ? 'ok' : kind === 'err' ? 'err' : '');
+      statusEl.textContent = text;
+      if (kind === 'ok') overlay.classList.add('hidden');
+      else { overlay.textContent = text; overlay.classList.remove('hidden'); }
+    }
+
+    function sendJSON(obj) {
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+    }
+
+    function connect() {
+      if (ws) { try { ws.close(); } catch {} }
+      setState('wait', 'Verbinde mit VNC/ARD...');
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${window.location.host}/ws/vnc/${hostId}`);
+      ws.binaryType = 'arraybuffer';
+
+      ws.onmessage = (ev) => {
+        if (typeof ev.data === 'string') {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'init') {
+            width = msg.width; height = msg.height;
+            canvas.width = width; canvas.height = height;
+            resEl.textContent = `${width}×${height}`;
+            setState('ok', msg.name || 'Verbunden');
+            canvas.focus();
+          } else if (msg.type === 'status') {
+            setState(msg.status === 'connected' ? 'ok' : 'wait', msg.detail || msg.status);
+          } else if (msg.type === 'error') {
+            setState('err', msg.message || 'VNC/ARD Fehler');
+          }
+          return;
+        }
+        // Binary frame format from Go RFB proxy:
+        // [uint16 x][uint16 y][uint16 w][uint16 h][RGBA bytes (w*h*4)]
+        const dv = new DataView(ev.data);
+        if (dv.byteLength < 8) return;
+        const x = dv.getUint16(0, false);
+        const y = dv.getUint16(2, false);
+        const w = dv.getUint16(4, false);
+        const h = dv.getUint16(6, false);
+        const pixels = new Uint8ClampedArray(ev.data, 8);
+        if (w > 0 && h > 0 && pixels.length === w * h * 4) {
+          const img = new ImageData(pixels, w, h);
+          ctx.putImageData(img, x, y);
+        }
+      };
+
+      ws.onerror = () => setState('err', 'WebSocket-Verbindungsfehler');
+      ws.onclose = () => {
+        if (!dot.classList.contains('err')) setState('err', 'Verbindung getrennt');
+      };
+    }
+
+    function mapCoords(e) {
+      const r = canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return [0, 0];
+      const x = Math.max(0, Math.min(width - 1, Math.round((e.clientX - r.left) * width / r.width)));
+      const y = Math.max(0, Math.min(height - 1, Math.round((e.clientY - r.top) * height / r.height)));
+      return [x, y];
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const [x, y] = mapCoords(e);
+      sendJSON({ type: 'pointer', x, y, mask: pointerMask });
+    });
+    canvas.addEventListener('mousedown', (e) => {
+      canvas.focus();
+      pointerMask |= (1 << e.button);
+      const [x, y] = mapCoords(e);
+      sendJSON({ type: 'pointer', x, y, mask: pointerMask });
+    });
+    canvas.addEventListener('mouseup', (e) => {
+      pointerMask &= ~(1 << e.button);
+      const [x, y] = mapCoords(e);
+      sendJSON({ type: 'pointer', x, y, mask: pointerMask });
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    function keyToKeysym(e) {
+      const special = {
+        Backspace: 0xff08, Tab: 0xff09, Enter: 0xff0d, Escape: 0xff1b,
+        Insert: 0xff63, Delete: 0xffff, Home: 0xff50, End: 0xff57,
+        PageUp: 0xff55, PageDown: 0xff56,
+        ArrowLeft: 0xff51, ArrowUp: 0xff52, ArrowRight: 0xff53, ArrowDown: 0xff54,
+        Shift: 0xffe1, Control: 0xffe3, Alt: 0xffe9, Meta: 0xffe7,
+      };
+      if (special[e.key]) return special[e.key];
+      if (e.key.length === 1) return e.key.charCodeAt(0);
+      return 0;
+    }
+
+    canvas.addEventListener('keydown', (e) => {
+      const ks = keyToKeysym(e);
+      if (ks) { e.preventDefault(); sendJSON({ type: 'key', keysym: ks, down: true }); }
+    });
+    canvas.addEventListener('keyup', (e) => {
+      const ks = keyToKeysym(e);
+      if (ks) { e.preventDefault(); sendJSON({ type: 'key', keysym: ks, down: false }); }
+    });
+
+    document.getElementById('reconBtn').onclick = connect;
+    document.getElementById('cadBtn').onclick = () => {
+      for (const ks of [0xffe3, 0xffe9, 0xffff]) sendJSON({ type: 'key', keysym: ks, down: true });
+      for (const ks of [0xffff, 0xffe9, 0xffe3]) sendJSON({ type: 'key', keysym: ks, down: false });
+    };
+
+    connect();
+  </script>
+</body>
+</html>

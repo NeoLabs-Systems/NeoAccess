@@ -17,7 +17,9 @@ class _AuthScreenState extends State<AuthScreen> {
   final _usernameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
+  final _totpCtrl = TextEditingController();
   bool _registerMode = false;
+  bool _requiresTotp = false;
   bool _busy = false;
   String? _error;
 
@@ -32,6 +34,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _usernameCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
+    _totpCtrl.dispose();
     super.dispose();
   }
 
@@ -54,7 +57,14 @@ class _AuthScreenState extends State<AuthScreen> {
           password: password,
         );
       } else {
-        await widget.controller.login(username, password);
+        final needs2FA = await widget.controller.login(
+          username,
+          password,
+          totpCode: _requiresTotp ? _totpCtrl.text.trim() : null,
+        );
+        if (needs2FA && mounted) {
+          setState(() => _requiresTotp = true);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -87,10 +97,16 @@ class _AuthScreenState extends State<AuthScreen> {
                 palette: p,
                 title: needsSetup
                     ? 'NeoAccess einrichten'
-                    : (_registerMode ? 'Account erstellen' : 'Bei NeoAccess anmelden'),
+                    : (_requiresTotp
+                          ? 'Zwei-Faktor-Code'
+                          : (_registerMode
+                                ? 'Account erstellen'
+                                : 'Bei NeoAccess anmelden')),
                 subtitle: needsSetup
                     ? 'Erstelle deinen ersten Admin-Account für deine selbstgehostete Remote-Steuerung.'
-                    : 'SSH, VNC, ARD, Proxmox & KVM – sicher auf deinem eigenen Server.',
+                    : (_requiresTotp
+                          ? 'Gib den 6-stelligen Code aus deiner Authenticator-App ein.'
+                          : 'SSH, VNC, ARD, Proxmox & KVM – sicher auf deinem eigenen Server.'),
               ),
               const SizedBox(height: 20),
               if (_error != null) ...<Widget>[
@@ -108,45 +124,66 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
-              NeoLabeledField(
-                palette: p,
-                label: 'Benutzername',
-                field: TextField(
-                  controller: _usernameCtrl,
-                  autofocus: true,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(hintText: 'admin'),
+              if (!_requiresTotp) ...<Widget>[
+                NeoLabeledField(
+                  palette: p,
+                  label: 'Benutzername',
+                  field: TextField(
+                    controller: _usernameCtrl,
+                    autofocus: true,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(hintText: 'admin'),
+                  ),
                 ),
-              ),
-              if (_registerMode) ...<Widget>[
+                if (_registerMode) ...<Widget>[
+                  const SizedBox(height: 14),
+                  NeoLabeledField(
+                    palette: p,
+                    label: 'E-Mail (optional)',
+                    field: TextField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        hintText: 'admin@homelab.local',
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 NeoLabeledField(
                   palette: p,
-                  label: 'E-Mail (optional)',
+                  label: 'Passwort',
                   field: TextField(
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      hintText: 'admin@homelab.local',
+                    controller: _passwordCtrl,
+                    obscureText: true,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(
+                      hintText:
+                          _registerMode ? 'Mindestens 8 Zeichen' : '••••••••',
                     ),
                   ),
                 ),
-              ],
-              const SizedBox(height: 14),
-              NeoLabeledField(
-                palette: p,
-                label: 'Passwort',
-                field: TextField(
-                  controller: _passwordCtrl,
-                  obscureText: true,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    hintText: _registerMode ? 'Mindestens 8 Zeichen' : '••••••••',
+              ] else ...<Widget>[
+                NeoLabeledField(
+                  palette: p,
+                  label: 'Authenticator-Code (6 Ziffern)',
+                  field: TextField(
+                    controller: _totpCtrl,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(
+                      fontFamily: kNeoFontMono,
+                      package: kNeoFontPackage,
+                      fontSize: 18,
+                      letterSpacing: 4,
+                    ),
+                    onSubmitted: (_) => _submit(),
+                    decoration: const InputDecoration(hintText: '123456'),
                   ),
                 ),
-              ),
+              ],
               const SizedBox(height: 22),
               FilledButton(
                 onPressed: _busy ? null : _submit,
@@ -162,10 +199,24 @@ class _AuthScreenState extends State<AuthScreen> {
                     : Text(
                         needsSetup
                             ? 'Admin-Account erstellen'
-                            : (_registerMode ? 'Registrieren' : 'Anmelden'),
+                            : (_requiresTotp
+                                  ? 'Code bestätigen'
+                                  : (_registerMode
+                                        ? 'Registrieren'
+                                        : 'Anmelden')),
                       ),
               ),
-              if (!needsSetup && widget.controller.allowRegistration) ...<Widget>[
+              if (_requiresTotp) ...<Widget>[
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _requiresTotp = false;
+                    _totpCtrl.clear();
+                    _error = null;
+                  }),
+                  child: const Text('Zurück zur Anmeldung'),
+                ),
+              ] else if (!needsSetup && widget.controller.allowRegistration) ...<Widget>[
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: _busy

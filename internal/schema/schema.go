@@ -12,6 +12,7 @@ func Steps() []dbx.Step {
 	return []dbx.Step{
 		migration001Initial,
 		migration002HostAuthAndConfig,
+		migration003TotpAndAdmin,
 	}
 }
 
@@ -110,6 +111,24 @@ func migration002HostAuthAndConfig(ctx context.Context, tx *sql.Tx) error {
 		`ALTER TABLE hosts ADD COLUMN auth_passphrase_enc TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE hosts ADD COLUMN config_json TEXT NOT NULL DEFAULT '{}'`,
 		`UPDATE hosts SET category = 'platform' WHERE protocol IN ('proxmox', 'jetkvm')`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migration003TotpAndAdmin(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`ALTER TABLE users ADD COLUMN totp_secret_enc TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0`,
+		`CREATE TABLE IF NOT EXISTS app_settings (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL
+		)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {
