@@ -1,3 +1,6 @@
+> [!WARNING]
+> Work in progress: highly untested.
+
 <p align="center">
   <img src="flutter_app/assets/branding/logo.svg" alt="NeoAccess" width="84" height="84">
 </p>
