@@ -50,6 +50,13 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   void initState() {
     super.initState();
+    final saved = widget.controller.adminTab;
+    for (final tab in _AdminTab.values) {
+      if (tab.name == saved) {
+        _tab = tab;
+        break;
+      }
+    }
     _load();
     _updates.load();
   }
@@ -85,6 +92,7 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   void _openTab(_AdminTab tab) {
+    widget.controller.setAdminTab(tab.name);
     setState(() {
       _tab = tab;
       _search.clear();

@@ -63,6 +63,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   _SettingsPage? _selected;
 
   @override
+  void initState() {
+    super.initState();
+    final saved = widget.controller.settingsPage;
+    for (final p in _SettingsPage.values) {
+      if (p.name == saved) {
+        _selected = p;
+        break;
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
@@ -82,6 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _open(_SettingsPage page) {
+    widget.controller.setSettingsPage(page.name);
     setState(() {
       _selected = page;
       _search.clear();

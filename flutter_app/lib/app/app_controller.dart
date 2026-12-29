@@ -55,6 +55,11 @@ class NeoAccessController extends ChangeNotifier {
     onPersist: _persistFestiveEnabled,
   );
 
+  static const String _selectedSectionPrefsKey = 'ui.selectedSection';
+  static const String _settingsPagePrefsKey = 'ui.settingsPage';
+  static const String _adminTabPrefsKey = 'ui.adminTab';
+
+  SharedPreferences? _prefs;
   bool _initializing = true;
   bool _needsSetup = false;
   bool _allowRegistration = false;
@@ -63,6 +68,8 @@ class NeoAccessController extends ChangeNotifier {
   String? _lastError;
 
   AppTab _activeTab = AppTab.servers;
+  String _settingsPage = 'profile';
+  String _adminTab = 'users';
   bool _focusMode = false;
   bool _suppressFestive = false;
   Locale? _locale;
@@ -86,6 +93,8 @@ class NeoAccessController extends ChangeNotifier {
   String? get lastError => _lastError;
 
   AppTab get activeTab => _activeTab;
+  String get settingsPage => _settingsPage;
+  String get adminTab => _adminTab;
   bool get focusMode => _focusMode;
   bool get suppressFestive => _suppressFestive;
   Locale? get locale => _locale;
@@ -196,6 +205,7 @@ class NeoAccessController extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
+      _prefs = prefs;
       final savedTheme = prefs.getString('neoaccess_theme_mode');
       await themeController.setMode(parseNeoThemeMode(savedTheme));
 
@@ -209,12 +219,16 @@ class NeoAccessController extends ChangeNotifier {
         _locale = null;
       }
 
+      _settingsPage = prefs.getString(_settingsPagePrefsKey) ?? 'profile';
+      _adminTab = prefs.getString(_adminTabPrefsKey) ?? 'users';
+
       _serverVersion = await api.fetchVersion();
       final status = await api.fetchAuthStatus();
       _needsSetup = status.needsSetup;
       _allowRegistration = status.allowRegistration;
       _user = status.user;
       if (_user != null) {
+        _restoreSelectedSectionFromPrefs();
         await refreshWorkspace();
       }
     } catch (e) {
@@ -223,6 +237,20 @@ class NeoAccessController extends ChangeNotifier {
       _initializing = false;
       notifyListeners();
     }
+  }
+
+  void _restoreSelectedSectionFromPrefs() {
+    final raw = _prefs?.getString(_selectedSectionPrefsKey)?.trim() ?? '';
+    if (raw.isEmpty) return;
+    final restored = AppTab.values.firstWhere(
+      (tab) => tab.name == raw,
+      orElse: () => AppTab.servers,
+    );
+    if (restored == AppTab.admin && _user?.isAdmin != true) {
+      _activeTab = AppTab.servers;
+      return;
+    }
+    _activeTab = restored;
   }
 
   Future<void> _persistThemeMode(String encoded) async {
@@ -253,7 +281,20 @@ class NeoAccessController extends ChangeNotifier {
     if (tab != AppTab.console) {
       _focusMode = false;
     }
+    _prefs?.setString(_selectedSectionPrefsKey, tab.name);
     notifyListeners();
+  }
+
+  void setSettingsPage(String page) {
+    if (_settingsPage == page) return;
+    _settingsPage = page;
+    _prefs?.setString(_settingsPagePrefsKey, page);
+  }
+
+  void setAdminTab(String tab) {
+    if (_adminTab == tab) return;
+    _adminTab = tab;
+    _prefs?.setString(_adminTabPrefsKey, tab);
   }
 
   void toggleFocusMode() {
@@ -333,6 +374,7 @@ class NeoAccessController extends ChangeNotifier {
     _snippets = const [];
     _extensions = const [];
     _activeTab = AppTab.servers;
+    _prefs?.setString(_selectedSectionPrefsKey, AppTab.servers.name);
     notifyListeners();
   }
 
