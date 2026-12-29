@@ -751,5 +751,87 @@ class NeoAccessApi implements NeoAccountTransport {
     await _json('POST', '/api/assistant/stop');
   }
 
+  // Passkeys (WebAuthn), Forgot Password, and Admin Password Reset
+  Future<List<PasskeyItem>> listPasskeys() async {
+    final data = await _json('GET', '/api/auth/passkeys');
+    return ((data['passkeys'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PasskeyItem.fromJson)
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> beginPasskeyRegister() async {
+    final data = await _json('POST', '/api/auth/passkeys/register/begin');
+    return (data['options'] as Map<String, dynamic>?) ?? data;
+  }
+
+  Future<List<PasskeyItem>> finishPasskeyRegister(
+    Map<String, dynamic> response, {
+    String label = '',
+  }) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/passkeys/register/finish',
+      body: <String, dynamic>{'response': response, 'label': label},
+    );
+    return ((data['passkeys'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PasskeyItem.fromJson)
+        .toList();
+  }
+
+  Future<List<PasskeyItem>> renamePasskey(int id, String label) async {
+    final data = await _json(
+      'PATCH',
+      '/api/auth/passkeys/$id',
+      body: <String, dynamic>{'label': label},
+    );
+    return ((data['passkeys'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PasskeyItem.fromJson)
+        .toList();
+  }
+
+  Future<List<PasskeyItem>> deletePasskey(int id) async {
+    final data = await _json('DELETE', '/api/auth/passkeys/$id');
+    return ((data['passkeys'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PasskeyItem.fromJson)
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> beginPasskeyLogin({String username = ''}) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/passkeys/login/begin',
+      body: <String, dynamic>{'username': username},
+    );
+    return (data['options'] as Map<String, dynamic>?) ?? data;
+  }
+
+  Future<AccessUser> finishPasskeyLogin(Map<String, dynamic> response) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/passkeys/login/finish',
+      body: <String, dynamic>{'response': response},
+    );
+    return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<String> forgotPassword(String account) async {
+    final data = await _json(
+      'POST',
+      '/api/auth/forgot-password',
+      body: <String, dynamic>{'account': account},
+    );
+    return (data['message'] as String?) ??
+        'Contact your server administrator to issue a temporary password.';
+  }
+
+  Future<String> adminResetPassword(int userId) async {
+    final data = await _json('POST', '/api/admin/users/$userId/reset-password');
+    return (data['temporaryPassword'] as String?) ?? '';
+  }
+
   Future<void> close() => _http.close();
 }

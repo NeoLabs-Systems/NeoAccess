@@ -95,6 +95,29 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
     if (!_controller.isAuthenticated) {
       return AuthScreen(controller: _controller);
     }
+    final user = _controller.user;
+    if (user != null && user.mustChangePassword) {
+      return NeoForcePasswordChangeScreen(
+        username: user.username,
+        minLength: neoMinPasswordLength,
+        onSignOut: () => _controller.logout(),
+        onSubmit: (currentPassword, newPassword) async {
+          try {
+            await _controller.api.changePassword(
+              currentPassword: currentPassword,
+              newPassword: newPassword,
+            );
+            final status = await _controller.api.fetchAuthStatus();
+            if (status.user != null) {
+              _controller.setCurrentUser(status.user!);
+            }
+            return null;
+          } catch (e) {
+            return e is NeoApiException ? e.message : '$e';
+          }
+        },
+      );
+    }
     return NeoAccessShell(controller: _controller);
   }
 }

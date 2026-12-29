@@ -7,6 +7,7 @@ import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../assistant/ai_settings_page.dart';
 import 'account_export_helper.dart';
+import 'passkeys_section.dart';
 import 'qr_scanner_dialog.dart';
 
 const double _railBreakpoint = 760;
@@ -730,6 +731,7 @@ class _SecuritySectionState extends State<_SecuritySection> {
             ),
           ],
         ),
+        PasskeysSection(controller: widget.controller),
         NeoSettingsGroup(
           palette: p,
           title: t.settings2faTitle,

@@ -50,12 +50,12 @@ func TestFullEndToEndSSHVNCProxmox2FAAdmin(t *testing.T) {
 	postJSON(t, client, ts.URL+"/api/auth/register", map[string]any{
 		"username": "admin",
 		"email":    "admin@neolabs.local",
-		"password": "AdminPassword123!",
+		"password": "C0smic!Vault#9472",
 	}, http.StatusCreated)
 
 	// 2. Test 2FA TOTP enrollment + login challenge
 	setup2FA := postJSON(t, client, ts.URL+"/api/auth/2fa/setup", map[string]any{
-		"password": "AdminPassword123!",
+		"password": "C0smic!Vault#9472",
 	}, http.StatusOK)
 	secret := setup2FA["secret"].(string)
 	code, err := totp.Code(secret, time.Now())
@@ -68,7 +68,7 @@ func TestFullEndToEndSSHVNCProxmox2FAAdmin(t *testing.T) {
 	// Login without 2FA code -> requiresTotp
 	challenge := postJSON(t, client, ts.URL+"/api/auth/login", map[string]any{
 		"username": "admin",
-		"password": "AdminPassword123!",
+		"password": "C0smic!Vault#9472",
 	}, http.StatusOK)
 	if challenge["requiresTotp"] != true {
 		t.Fatalf("expected requiresTotp=true, got %v", challenge)
@@ -77,7 +77,7 @@ func TestFullEndToEndSSHVNCProxmox2FAAdmin(t *testing.T) {
 	code, _ = totp.Code(secret, time.Now())
 	loginOK := postJSON(t, client, ts.URL+"/api/auth/login", map[string]any{
 		"username": "admin",
-		"password": "AdminPassword123!",
+		"password": "C0smic!Vault#9472",
 		"totpCode": code,
 	}, http.StatusOK)
 	if loginOK["user"] == nil {
@@ -88,7 +88,7 @@ func TestFullEndToEndSSHVNCProxmox2FAAdmin(t *testing.T) {
 	postJSON(t, client, ts.URL+"/api/admin/users", map[string]any{
 		"username": "operator",
 		"email":    "op@neolabs.local",
-		"password": "OperatorPassword123!",
+		"password": "N3bula!Key#8361",
 		"isAdmin":  false,
 	}, http.StatusCreated)
 	resp, err := client.Get(ts.URL + "/api/admin/users")

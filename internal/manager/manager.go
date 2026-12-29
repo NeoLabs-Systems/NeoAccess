@@ -60,6 +60,8 @@ func Run(ctx context.Context, args []string, opts Options) error {
 		return runUpdate(ctx, u, opts.Version, rest)
 	case "channel":
 		return runChannel(u, opts.Version, rest)
+	case "service":
+		return runService(u, opts.Version, rest)
 	case "backup":
 		return runBackup(ctx, u, opts.Version, rest)
 	case "restore":
@@ -96,6 +98,7 @@ func printHelp(u *cli.UI, all bool) {
 			title: "Server",
 			entries: [][2]string{
 				{"serve", "Run the NeoAccess server in the foreground"},
+				{"service [install|start|stop|restart|status]", "Manage the per-user background service"},
 				{"status", "Check server health, database path and counts"},
 				{"doctor", "Run read-only security, database and asset diagnostics"},
 				{"update [--check] [stable|beta]", "Check for or install the newest NeoAccess release"},

@@ -426,6 +426,75 @@ class _AdminScreenState extends State<AdminScreen> {
                             ),
                           ),
                           IconButton(
+                            tooltip: 'Reset password',
+                            onPressed: () async {
+                              try {
+                                final temp = await widget.controller.api
+                                    .adminResetPassword(u.id);
+                                if (!mounted) return;
+                                await showDialog<void>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text('Temporary password · ${u.username}'),
+                                    content: SizedBox(
+                                      width: 400,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: <Widget>[
+                                          Text(
+                                            'Share this one-time password securely. The user will be required to choose a new password on next sign-in.',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: p.textSecondary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: p.bgTertiary,
+                                              borderRadius: BorderRadius.circular(
+                                                NeoRadius.control,
+                                              ),
+                                              border: Border.all(color: p.border),
+                                            ),
+                                            child: SelectableText(
+                                              temp,
+                                              style: TextStyle(
+                                                fontFamily: kNeoFontMono,
+                                                package: kNeoFontPackage,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                                color: p.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    actions: <Widget>[
+                                      FilledButton(
+                                        onPressed: () => Navigator.of(ctx).pop(),
+                                        child: const Text('Done'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              } catch (e) {
+                                if (mounted) {
+                                  showNeoToast(
+                                    context,
+                                    e is NeoApiException ? e.message : '$e',
+                                    isError: true,
+                                  );
+                                }
+                              }
+                            },
+                            icon: const Icon(Icons.key_outlined, size: 18),
+                          ),
+                          IconButton(
                             tooltip: u.disabled
                                 ? t.adminToggleEnable
                                 : t.adminToggleDisable,

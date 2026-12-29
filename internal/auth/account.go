@@ -14,6 +14,7 @@ import (
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/lockout"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
+	"github.com/NeoLabs-Systems/neolabs-go/pwpolicy"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
 	"github.com/NeoLabs-Systems/neolabs-go/totp"
 )
@@ -156,8 +157,17 @@ func (s *Service) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
 		return
 	}
-	if len(body.NewPassword) < 8 {
-		httpx.ErrorCode(w, http.StatusBadRequest, "Password must be at least 8 characters", "WEAK_PASSWORD")
+	strength := pwpolicy.Evaluate(body.NewPassword, pwpolicy.Context{
+		Username: u.Username,
+		Email:    u.Email,
+		AppName:  "neoaccess",
+	})
+	if !strength.IsAcceptable {
+		msg := "Password does not meet security requirements"
+		if len(strength.Feedback) > 0 {
+			msg = strength.Feedback[0]
+		}
+		httpx.ErrorCode(w, http.StatusBadRequest, msg, "WEAK_PASSWORD")
 		return
 	}
 	confirmKey := lockout.ConfirmKey(strconv.FormatInt(u.ID, 10))
@@ -181,7 +191,7 @@ func (s *Service) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to secure new password")
 		return
 	}
-	if _, err := s.db.W.ExecContext(r.Context(), `UPDATE users SET password_hash = ? WHERE id = ?`, newHash, u.ID); err != nil {
+	if _, err := s.db.W.ExecContext(r.Context(), `UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?`, newHash, u.ID); err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to update password")
 		return
 	}

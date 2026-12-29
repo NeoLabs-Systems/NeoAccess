@@ -45,7 +45,7 @@ func TestNeoAccessCoreWorkflow(t *testing.T) {
 	regRes := postJSON(t, client, ts.URL+"/api/auth/register", map[string]any{
 		"username": "admin",
 		"email":    "admin@neolabs.local",
-		"password": "super-strong-password-123",
+		"password": "C0smic!Vault#9472",
 	}, http.StatusCreated)
 	if regRes["user"] == nil {
 		t.Fatalf("expected user in register response: %v", regRes)

@@ -362,6 +362,15 @@ class NeoAccessController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> loginWithPasskey({String username = ''}) async {
+    final client = createNeoWebAuthnClient();
+    final options = await api.beginPasskeyLogin(username: username);
+    final assertion = await client.getAssertion(options);
+    _user = await api.finishPasskeyLogin(assertion);
+    await refreshWorkspace();
+    notifyListeners();
+  }
+
   Future<void> register({
     required String username,
     required String email,

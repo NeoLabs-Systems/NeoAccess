@@ -88,6 +88,7 @@ class AccessUser {
     required this.isAdmin,
     this.totpEnabled = false,
     this.disabled = false,
+    this.mustChangePassword = false,
     required this.createdAt,
   });
 
@@ -98,6 +99,7 @@ class AccessUser {
   final bool isAdmin;
   final bool totpEnabled;
   final bool disabled;
+  final bool mustChangePassword;
   final String createdAt;
 
   String get effectiveName =>
@@ -111,7 +113,35 @@ class AccessUser {
     isAdmin: json['isAdmin'] == true,
     totpEnabled: json['totpEnabled'] == true,
     disabled: json['disabled'] == true,
+    mustChangePassword: json['mustChangePassword'] == true,
     createdAt: (json['createdAt'] as String?) ?? '',
+  );
+}
+
+class PasskeyItem {
+  const PasskeyItem({
+    required this.id,
+    required this.label,
+    required this.rpId,
+    this.createdAt,
+    this.lastUsedAt,
+    this.backedUp = false,
+  });
+
+  final int id;
+  final String label;
+  final String rpId;
+  final String? createdAt;
+  final String? lastUsedAt;
+  final bool backedUp;
+
+  factory PasskeyItem.fromJson(Map<String, dynamic> json) => PasskeyItem(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    label: (json['label'] as String?) ?? '',
+    rpId: (json['rpId'] as String?) ?? '',
+    createdAt: json['createdAt'] as String?,
+    lastUsedAt: json['lastUsedAt'] as String?,
+    backedUp: json['backedUp'] == true,
   );
 }
 

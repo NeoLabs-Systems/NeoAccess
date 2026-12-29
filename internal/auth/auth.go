@@ -14,7 +14,9 @@ import (
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/lockout"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
+	"github.com/NeoLabs-Systems/neolabs-go/pwpolicy"
 	"github.com/NeoLabs-Systems/neolabs-go/qrlogin"
+	"github.com/NeoLabs-Systems/neolabs-go/ratelimit"
 	"github.com/NeoLabs-Systems/neolabs-go/secretbox"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
 	"github.com/NeoLabs-Systems/neolabs-go/totp"
@@ -24,17 +26,18 @@ const sessionUserKey = "userId"
 
 // User is the sanitized account representation returned to clients.
 type User struct {
-	ID          int64  `json:"id"`
-	Username    string `json:"username"`
-	DisplayName string `json:"displayName"`
-	Email       string `json:"email"`
-	IsAdmin     bool   `json:"isAdmin"`
-	TotpEnabled bool   `json:"totpEnabled"`
-	Disabled    bool   `json:"disabled"`
-	CreatedAt   string `json:"createdAt"`
+	ID                 int64  `json:"id"`
+	Username           string `json:"username"`
+	DisplayName        string `json:"displayName"`
+	Email              string `json:"email"`
+	IsAdmin            bool   `json:"isAdmin"`
+	TotpEnabled        bool   `json:"totpEnabled"`
+	Disabled           bool   `json:"disabled"`
+	MustChangePassword bool   `json:"mustChangePassword"`
+	CreatedAt          string `json:"createdAt"`
 }
 
-// Service manages local accounts, 2FA (TOTP), QR login, and session authentication.
+// Service manages local accounts, 2FA (TOTP), passkeys, QR login, and session authentication.
 type Service struct {
 	db                *dbx.DB
 	box               *secretbox.Box
@@ -42,6 +45,7 @@ type Service struct {
 	sessStore         *sessionx.Store
 	lockout           lockout.Store
 	allowRegistration bool
+	trustProxy        bool
 }
 
 // New creates an auth Service.
@@ -58,6 +62,11 @@ func New(db *dbx.DB, box *secretbox.Box, allowRegistration bool) *Service {
 // SetSessionStore attaches the shared sessionx store for active session management.
 func (s *Service) SetSessionStore(store *sessionx.Store) {
 	s.sessStore = store
+}
+
+// SetTrustProxy configures whether X-Forwarded-Proto/Host headers are trusted (for WebAuthn RP origin).
+func (s *Service) SetTrustProxy(trust bool) {
+	s.trustProxy = trust
 }
 
 type userCtxKey struct{}
@@ -91,11 +100,24 @@ func (s *Service) AllowRegistration(ctx context.Context) bool {
 	return s.allowRegistration
 }
 
-// Register mounts auth, 2FA, QR login, and account management endpoints on mux.
+// Register mounts auth, 2FA, passkeys, QR login, and account management endpoints on mux.
 func (s *Service) Register(mux *http.ServeMux) {
+	authLimiter := ratelimit.New(ratelimit.Config{
+		Window: 15 * time.Minute,
+		Max:    60,
+		Message: map[string]string{
+			"error": "Too many authentication attempts. Please try again later.",
+			"code":  "RATE_LIMITED",
+		},
+	})
+	limit := func(h http.HandlerFunc) http.HandlerFunc {
+		return authLimiter.Middleware(h).ServeHTTP
+	}
+
 	mux.HandleFunc("GET /api/auth/status", s.handleStatus)
-	mux.HandleFunc("POST /api/auth/register", s.handleRegister)
-	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
+	mux.HandleFunc("POST /api/auth/register", limit(s.handleRegister))
+	mux.HandleFunc("POST /api/auth/login", limit(s.handleLogin))
+	mux.HandleFunc("POST /api/auth/forgot-password", limit(s.handleForgotPassword))
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", s.RequireAuth(s.handleMe))
 
@@ -103,7 +125,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/2fa/enable", s.RequireAuth(s.handle2FAEnable))
 	mux.HandleFunc("POST /api/auth/2fa/disable", s.RequireAuth(s.handle2FADisable))
 
-	mux.HandleFunc("POST /api/auth/qr-login/challenge", s.handleQRChallenge)
+	mux.HandleFunc("POST /api/auth/qr-login/challenge", limit(s.handleQRChallenge))
 	mux.HandleFunc("POST /api/auth/qr-login/challenge/{id}/status", s.handleQRStatus)
 	mux.HandleFunc("POST /api/auth/qr-login/challenge/{id}/cancel", s.handleQRCancel)
 	mux.HandleFunc("POST /api/auth/qr-login/challenge/{id}/claim", s.handleQRClaim)
@@ -111,6 +133,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/account/qr-login/approve", s.RequireAuth(s.handleQRApprove))
 	mux.HandleFunc("POST /api/account/qr-login/decline", s.RequireAuth(s.handleQRDecline))
 
+	s.registerPasskeyRoutes(mux, authLimiter)
 	s.registerAccountRoutes(mux)
 }
 
@@ -188,8 +211,17 @@ func (s *Service) handleRegister(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusBadRequest, "Username must be between 2 and 64 characters", "INVALID_USERNAME")
 		return
 	}
-	if len(body.Password) < 8 {
-		httpx.ErrorCode(w, http.StatusBadRequest, "Password must be at least 8 characters", "WEAK_PASSWORD")
+	strength := pwpolicy.Evaluate(body.Password, pwpolicy.Context{
+		Username: body.Username,
+		Email:    body.Email,
+		AppName:  "neoaccess",
+	})
+	if !strength.IsAcceptable {
+		msg := "Password does not meet security requirements"
+		if len(strength.Feedback) > 0 {
+			msg = strength.Feedback[0]
+		}
+		httpx.ErrorCode(w, http.StatusBadRequest, msg, "WEAK_PASSWORD")
 		return
 	}
 
@@ -415,14 +447,27 @@ func (s *Service) handle2FADisable(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": updated})
 }
 
+func (s *Service) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Account string `json:"account"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&body)
+	// Always return a constant response so account existence is never leaked.
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"message": "If an administrator has enabled password resets for this server, contact your server administrator to issue a temporary password.",
+	})
+}
+
 func (s *Service) getUserByID(ctx context.Context, id int64) (User, error) {
 	var u User
-	var isAdmin, totpEnabled, disabled int
+	var isAdmin, totpEnabled, disabled, mustChange int
 	err := s.db.R.QueryRowContext(ctx,
-		`SELECT id, username, display_name, email, is_admin, totp_enabled, disabled, created_at FROM users WHERE id = ?`, id,
-	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &isAdmin, &totpEnabled, &disabled, &u.CreatedAt)
+		`SELECT id, username, display_name, email, is_admin, totp_enabled, disabled, must_change_password, created_at FROM users WHERE id = ?`, id,
+	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &isAdmin, &totpEnabled, &disabled, &mustChange, &u.CreatedAt)
 	u.IsAdmin = isAdmin != 0
 	u.TotpEnabled = totpEnabled != 0
 	u.Disabled = disabled != 0
+	u.MustChangePassword = mustChange != 0
 	return u, err
 }

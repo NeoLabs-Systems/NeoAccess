@@ -18,6 +18,7 @@ func Steps() []dbx.Step {
 		migration006Extensions,
 		migration007AccountProfile,
 		migration008AssistantAndNeoRouter,
+		migration009PasskeysAndPasswordReset,
 	}
 }
 
@@ -242,6 +243,35 @@ func migration008AssistantAndNeoRouter(ctx context.Context, tx *sql.Tx) error {
 			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
 			PRIMARY KEY (user_id, scope)
 		)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migration009PasskeysAndPasswordReset(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0`,
+		`CREATE TABLE IF NOT EXISTS passkeys (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			credential_id TEXT NOT NULL UNIQUE,
+			public_key TEXT NOT NULL,
+			counter INTEGER NOT NULL DEFAULT 0,
+			rp_id TEXT NOT NULL,
+			transports_json TEXT NOT NULL DEFAULT '[]',
+			device_type TEXT NOT NULL DEFAULT 'singleDevice',
+			backed_up INTEGER NOT NULL DEFAULT 0,
+			user_verified INTEGER NOT NULL DEFAULT 0,
+			label TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			last_used_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_passkeys_user ON passkeys(user_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_passkeys_rp ON passkeys(rp_id)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {
