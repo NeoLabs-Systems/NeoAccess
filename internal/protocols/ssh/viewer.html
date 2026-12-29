@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeoAccess SSH Terminal</title>
+  <link rel="stylesheet" href="/viewer/ssh/assets/xterm.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #0A0F0C; color: #ECEFE5;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .bar {
+      height: 34px; padding: 0 12px; display: flex; align-items: center; gap: 10px;
+      background: #171F1A; border-bottom: 1px solid rgba(224,240,224,0.09);
+      font-size: 12px; flex-shrink: 0;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #D9A24B; flex-shrink: 0; }
+    .dot.ok { background: #74C07C; }
+    .dot.err { background: #DE8A78; }
+    .badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+      color: #E1B052; background: rgba(225,176,82,0.14);
+      border: 1px solid rgba(225,176,82,0.35); border-radius: 6px; padding: 2px 6px;
+    }
+    .status { color: #AEB7A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .spacer { flex: 1; }
+    .btn {
+      background: #1C261F; color: #ECEFE5;
+      border: 1px solid rgba(224,240,224,0.14); border-radius: 6px;
+      padding: 3px 9px; font-size: 11px; cursor: pointer;
+    }
+    .btn:hover { border-color: #E1B052; color: #E1B052; }
+    #term-wrap {
+      flex: 1; width: 100%; min-height: 0;
+      padding: 10px 12px 6px 12px; background: #0A0F0C;
+    }
+    #terminal { width: 100%; height: 100%; }
+    .xterm-viewport::-webkit-scrollbar { width: 8px; }
+    .xterm-viewport::-webkit-scrollbar-track { background: #0A0F0C; }
+    .xterm-viewport::-webkit-scrollbar-thumb { background: #26332A; border-radius: 4px; }
+    .keys {
+      height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 6px;
+      background: #171F1A; border-top: 1px solid rgba(224,240,224,0.09);
+      flex-shrink: 0; overflow-x: auto;
+    }
+    .kbtn {
+      background: #1C261F; color: #AEB7A6;
+      border: 1px solid rgba(224,240,224,0.12); border-radius: 6px;
+      padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      flex-shrink: 0;
+    }
+    .kbtn:hover { border-color: #E1B052; color: #ECEFE5; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <span id="dot" class="dot"></span>
+    <span class="badge">SSH</span>
+    <span id="status" class="status">Verbinde...</span>
+    <span class="spacer"></span>
+    <span id="dims" style="font-family: ui-monospace, monospace; font-size: 11px; color: #838D7D;"></span>
+    <button id="clearBtn" class="btn">Clear</button>
+    <button id="reconBtn" class="btn">Neu verbinden</button>
+  </div>
+  <div id="term-wrap"><div id="terminal"></div></div>
+  <div class="keys">
+    <button class="kbtn" data-seq="&#27;">ESC</button>
+    <button class="kbtn" data-seq="&#9;">TAB</button>
+    <button class="kbtn" data-seq="&#3;">CTRL+C</button>
+    <button class="kbtn" data-seq="&#4;">CTRL+D</button>
+    <button class="kbtn" data-seq="&#12;">CTRL+L</button>
+    <button class="kbtn" data-seq="&#27;[A">↑</button>
+    <button class="kbtn" data-seq="&#27;[B">↓</button>
+    <button class="kbtn" data-seq="&#27;[D">←</button>
+    <button class="kbtn" data-seq="&#27;[C">→</button>
+  </div>
+
+  <script src="/viewer/ssh/assets/xterm.js"></script>
+  <script src="/viewer/ssh/assets/addon-fit.js"></script>
+  <script src="/viewer/ssh/assets/addon-web-links.js"></script>
+  <script>
+    const hostId = window.location.pathname.split('/').filter(Boolean).pop();
+    const dot = document.getElementById('dot');
+    const statusEl = document.getElementById('status');
+    const dimsEl = document.getElementById('dims');
+
+    const term = new Terminal({
+      cursorBlink: true,
+      cursorStyle: 'block',
+      fontFamily: "'JetBrains Mono', 'Geist Mono', 'SF Mono', 'Fira Code', ui-monospace, Menlo, Consolas, monospace",
+      fontSize: 13.5,
+      lineHeight: 1.25,
+      letterSpacing: 0,
+      scrollback: 10000,
+      theme: {
+        background: '#0A0F0C',
+        foreground: '#ECEFE5',
+        cursor: '#E1B052',
+        cursorAccent: '#0A0F0C',
+        selectionBackground: 'rgba(225, 176, 82, 0.28)',
+        black: '#1C261F',
+        red: '#DE8A78',
+        green: '#74C07C',
+        yellow: '#E1B052',
+        blue: '#6FB0A4',
+        magenta: '#C594C5',
+        cyan: '#6FB0A4',
+        white: '#ECEFE5',
+        brightBlack: '#6B7567',
+        brightRed: '#E9A292',
+        brightGreen: '#84BA87',
+        brightYellow: '#EAC272',
+        brightBlue: '#89C7BC',
+        brightMagenta: '#D8A6D8',
+        brightCyan: '#89C7BC',
+        brightWhite: '#FFFFFF',
+      }
+    });
+
+    const fitAddon = new FitAddon.FitAddon();
+    const webLinksAddon = new WebLinksAddon.WebLinksAddon();
+    term.loadAddon(fitAddon);
+    term.loadAddon(webLinksAddon);
+    term.open(document.getElementById('terminal'));
+
+    let ws = null;
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+
+    function setState(kind, text) {
+      dot.className = 'dot ' + (kind === 'ok' ? 'ok' : kind === 'err' ? 'err' : '');
+      statusEl.textContent = text;
+    }
+
+    function sendResize() {
+      fitAddon.fit();
+      dimsEl.textContent = `${term.cols}×${term.rows}`;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
+      }
+    }
+
+    function sendInput(str) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(encoder.encode(str));
+      }
+    }
+
+    function connect() {
+      if (ws) { try { ws.close(); } catch {} }
+      fitAddon.fit();
+      dimsEl.textContent = `${term.cols}×${term.rows}`;
+      setState('wait', 'Verbinde über SSH...');
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${window.location.host}/ws/ssh/${hostId}?cols=${term.cols}&rows=${term.rows}`);
+      ws.binaryType = 'arraybuffer';
+
+      ws.onopen = () => {
+        term.focus();
+      };
+
+      ws.onmessage = (ev) => {
+        if (typeof ev.data === 'string') {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg.type === 'status') {
+              if (msg.status === 'connected') {
+                setState('ok', 'Verbunden');
+                sendResize();
+                term.focus();
+              } else if (msg.status === 'connecting') {
+                setState('wait', msg.detail || 'Verbinde...');
+              } else if (msg.status === 'disconnected') {
+                setState('err', 'Verbindung beendet');
+              }
+            } else if (msg.type === 'error') {
+              setState('err', msg.message || 'SSH-Fehler');
+              term.writeln(`\r\n\x1b[31m[NeoAccess] ${msg.message}\x1b[0m`);
+            }
+          } catch {
+            term.write(ev.data);
+          }
+          return;
+        }
+        term.write(new Uint8Array(ev.data));
+      };
+
+      ws.onerror = () => setState('err', 'WebSocket-Verbindungsfehler');
+      ws.onclose = () => {
+        if (!dot.classList.contains('err')) setState('err', 'Verbindung getrennt');
+      };
+    }
+
+    term.onData((data) => sendInput(data));
+
+    const ro = new ResizeObserver(() => sendResize());
+    ro.observe(document.getElementById('term-wrap'));
+
+    document.getElementById('reconBtn').onclick = () => { term.reset(); connect(); };
+    document.getElementById('clearBtn').onclick = () => term.clear();
+    document.querySelectorAll('.kbtn').forEach((btn) => {
+      btn.onclick = () => { sendInput(btn.dataset.seq); term.focus(); };
+    });
+
+    // Bridge for Flutter Snippets drawer -> active xterm.js terminal
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      if (ev.data && ev.data.type === 'neoaccess.send' && typeof ev.data.text === 'string') {
+        sendInput(ev.data.text);
+        term.focus();
+      }
+    });
+
+    connect();
+  </script>
+</body>
+</html>

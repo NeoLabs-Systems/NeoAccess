@@ -3,13 +3,16 @@ package sshproto
 import (
 	"bytes"
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +27,12 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/ssh"
 )
+
+//go:embed viewer.html
+var sshViewerHTML []byte
+
+//go:embed assets/*
+var xtermAssets embed.FS
 
 // Gateway bridges authenticated WebSocket connections to SSH PTY sessions
 // and supports one-shot quick-exec for Snippets without an interactive shell.
@@ -46,10 +55,32 @@ func NewGateway(gate *wsgate.Gate, hostsSvc *hosts.Service, vaultSvc *vault.Serv
 	}
 }
 
-// Register mounts the SSH WebSocket and quick-exec endpoints on mux.
+// Register mounts the SSH WebSocket, xterm.js viewer, and quick-exec endpoints on mux.
 func (g *Gateway) Register(mux *http.ServeMux, authSvc *auth.Service) {
 	mux.HandleFunc("GET /ws/ssh/{hostId}", g.handleWS)
+	mux.HandleFunc("GET /viewer/ssh/assets/{file}", g.handleAsset)
+	mux.HandleFunc("GET /viewer/ssh/{hostId}", authSvc.RequireAuth(g.handleViewer))
 	mux.HandleFunc("POST /api/hosts/{id}/exec", authSvc.RequireAuth(g.handleQuickExec))
+}
+
+func (g *Gateway) handleViewer(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(sshViewerHTML)
+}
+
+func (g *Gateway) handleAsset(w http.ResponseWriter, r *http.Request) {
+	name := filepath.Base(r.PathValue("file"))
+	data, err := xtermAssets.ReadFile("assets/" + name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if ct := mime.TypeByExtension(filepath.Ext(name)); ct != "" {
+		w.Header().Set("Content-Type", ct)
+	}
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	_, _ = w.Write(data)
 }
 
 type controlMessage struct {

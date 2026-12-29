@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
-import 'package:xterm2/xterm.dart';
 
 import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 import '../proxmox/proxmox_pane.dart';
+import 'ssh_terminal_pane.dart';
 import 'vnc_viewer_pane.dart';
 
 class ConsoleScreen extends StatefulWidget {
@@ -19,36 +19,6 @@ class ConsoleScreen extends StatefulWidget {
 
 class _ConsoleScreenState extends State<ConsoleScreen> {
   bool _showSnippetsDrawer = false;
-
-  TerminalTheme _buildTerminalTheme(NeoLabsPalette p, Brightness brightness) {
-    return TerminalTheme(
-      cursor: p.accent,
-      selection: p.accent.withValues(alpha: 0.30),
-      foreground: p.textPrimary,
-      background: brightness == Brightness.dark
-          ? const Color(0xFF0A0F0C)
-          : const Color(0xFF141A16),
-      black: const Color(0xFF1C2420),
-      red: p.danger,
-      green: p.success,
-      yellow: p.accent,
-      blue: p.info,
-      magenta: const Color(0xFFC594C5),
-      cyan: p.info,
-      white: const Color(0xFFECEFE5),
-      brightBlack: const Color(0xFF6B7567),
-      brightRed: p.danger,
-      brightGreen: p.accentAlt,
-      brightYellow: p.accentHover,
-      brightBlue: p.info,
-      brightMagenta: const Color(0xFFD8A6D8),
-      brightCyan: p.info,
-      brightWhite: const Color(0xFFFFFFFF),
-      searchHitBackground: p.accentMuted,
-      searchHitBackgroundCurrent: p.accent,
-      searchHitForeground: p.onAccent,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +48,8 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
       );
     }
 
+    final activeIdx = sessions.indexWhere((s) => s.id == active.id).clamp(0, sessions.length - 1);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -99,14 +71,11 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
                   itemBuilder: (context, index) {
                     final s = sessions[index];
                     final isSelected = s.id == active.id;
-                    return ListenableBuilder(
-                      listenable: s,
-                      builder: (context, _) => _SessionTabPill(
-                        session: s,
-                        selected: isSelected,
-                        onTap: () => widget.controller.selectSession(s.id),
-                        onClose: () => widget.controller.closeSession(s.id),
-                      ),
+                    return _SessionTabPill(
+                      session: s,
+                      selected: isSelected,
+                      onTap: () => widget.controller.selectSession(s.id),
+                      onClose: () => widget.controller.closeSession(s.id),
                     );
                   },
                 ),
@@ -143,61 +112,17 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
             ],
           ),
         ),
-        // Active session status bar + body + optional snippets drawer
+        // Keep every open session alive in IndexedStack so switching tabs never drops SSH/VNC!
         Expanded(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(
-                child: ListenableBuilder(
-                  listenable: active,
-                  builder: (context, _) {
-                    if (active.host.protocol == HostProtocol.vnc ||
-                        active.host.protocol == HostProtocol.ard) {
-                      return VncViewerPane(
-                        key: ValueKey<String>('vnc-${active.id}'),
-                        viewerUrl: widget.controller.api.vncViewerUrl(
-                          active.host.id,
-                        ),
-                      );
-                    }
-                    if (active.host.protocol == HostProtocol.proxmox) {
-                      return ProxmoxPane(
-                        key: ValueKey<String>('pve-${active.id}'),
-                        controller: widget.controller,
-                        host: active.host,
-                      );
-                    }
-                    if (active.host.protocol != HostProtocol.ssh) {
-                      return _ProtocolPreviewPane(session: active);
-                    }
-                    final brightness = Theme.of(context).brightness;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        _TerminalStatusBar(session: active),
-                        Expanded(
-                          child: Container(
-                            color: brightness == Brightness.dark
-                                ? const Color(0xFF0A0F0C)
-                                : const Color(0xFF141A16),
-                            padding: const EdgeInsets.all(6),
-                            child: TerminalView(
-                              active.terminal,
-                              key: ValueKey<String>(active.id),
-                              autofocus: true,
-                              theme: _buildTerminalTheme(p, brightness),
-                              textStyle: const TerminalStyle(
-                                fontFamily: kNeoFontMono,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                        _QuickKeysBar(session: active),
-                      ],
-                    );
-                  },
+                child: IndexedStack(
+                  index: activeIdx,
+                  children: sessions
+                      .map((s) => _buildSessionPane(s))
+                      .toList(),
                 ),
               ),
               if (_showSnippetsDrawer)
@@ -210,6 +135,34 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
         ),
       ],
     );
+  }
+
+  Widget _buildSessionPane(ConsoleTabSession session) {
+    switch (session.host.protocol) {
+      case HostProtocol.ssh:
+        return SshTerminalPane(
+          key: ValueKey<String>('ssh-${session.id}'),
+          viewerUrl: widget.controller.api.sshViewerUrl(session.host.id),
+          sessionKey: session.id,
+        );
+      case HostProtocol.vnc:
+      case HostProtocol.ard:
+        return VncViewerPane(
+          key: ValueKey<String>('vnc-${session.id}'),
+          viewerUrl: widget.controller.api.vncViewerUrl(session.host.id),
+        );
+      case HostProtocol.proxmox:
+        return ProxmoxPane(
+          key: ValueKey<String>('pve-${session.id}'),
+          controller: widget.controller,
+          host: session.host,
+        );
+      case HostProtocol.jetkvm:
+        return _ProtocolPreviewPane(
+          key: ValueKey<String>('kvm-${session.id}'),
+          session: session,
+        );
+    }
   }
 }
 
@@ -225,19 +178,6 @@ class _SessionTabPill extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onClose;
-
-  Color _dotColor(NeoLabsPalette p) {
-    switch (session.state) {
-      case SessionConnectionState.connected:
-        return p.success;
-      case SessionConnectionState.connecting:
-        return p.warning;
-      case SessionConnectionState.disconnected:
-        return p.textMuted;
-      case SessionConnectionState.error:
-        return p.danger;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +204,7 @@ class _SessionTabPill extends StatelessWidget {
                 height: 7,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: _dotColor(p),
+                  color: p.success,
                 ),
               ),
               const SizedBox(width: 7),
@@ -295,122 +235,6 @@ class _SessionTabPill extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _TerminalStatusBar extends StatelessWidget {
-  const _TerminalStatusBar({required this.session});
-
-  final ConsoleTabSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = paletteOf(context);
-    final isError = session.state == SessionConnectionState.error;
-    final isDisconnected = session.state == SessionConnectionState.disconnected;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: p.bgTertiary,
-        border: Border(bottom: BorderSide(color: p.border)),
-      ),
-      child: Row(
-        children: <Widget>[
-          ProtocolBadge(protocol: session.host.protocol, compact: true),
-          const SizedBox(width: 10),
-          Text(
-            session.host.addressDisplay,
-            style: TextStyle(
-              fontFamily: kNeoFontMono,
-              package: kNeoFontPackage,
-              fontSize: 12,
-              color: p.textSecondary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              session.statusMessage,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: isError
-                    ? p.danger
-                    : (isDisconnected ? p.warning : p.textMuted),
-              ),
-            ),
-          ),
-          if (isError || isDisconnected)
-            TextButton.icon(
-              onPressed: session.connect,
-              icon: const Icon(Icons.refresh_rounded, size: 15),
-              label: const Text('Neu verbinden'),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickKeysBar extends StatelessWidget {
-  const _QuickKeysBar({required this.session});
-
-  final ConsoleTabSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = paletteOf(context);
-    final keys = <(String, String)>[
-      ('ESC', '\x1b'),
-      ('TAB', '\t'),
-      ('CTRL+C', '\x03'),
-      ('CTRL+D', '\x04'),
-      ('CTRL+L', '\x0c'),
-      ('↑', '\x1b[A'),
-      ('↓', '\x1b[B'),
-    ];
-    return Container(
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: p.bgSecondary,
-        border: Border(top: BorderSide(color: p.border)),
-      ),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: keys.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
-        itemBuilder: (context, i) {
-          final (label, seq) = keys[i];
-          return Center(
-            child: InkWell(
-              onTap: () => session.sendText(seq),
-              borderRadius: BorderRadius.circular(NeoRadius.tag),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: p.bgTertiary,
-                  borderRadius: BorderRadius.circular(NeoRadius.tag),
-                  border: Border.all(color: p.border),
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: kNeoFontMono,
-                    package: kNeoFontPackage,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: p.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
       ),
     );
   }
@@ -478,7 +302,9 @@ class _ConsoleSnippetsDrawer extends StatelessWidget {
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             color: p.bgCard,
-                            borderRadius: BorderRadius.circular(NeoRadius.control),
+                            borderRadius: BorderRadius.circular(
+                              NeoRadius.control,
+                            ),
                             border: Border.all(color: p.border),
                           ),
                           child: Column(
@@ -520,23 +346,13 @@ class _ConsoleSnippetsDrawer extends StatelessWidget {
 }
 
 class _ProtocolPreviewPane extends StatelessWidget {
-  const _ProtocolPreviewPane({required this.session});
+  const _ProtocolPreviewPane({super.key, required this.session});
 
   final ConsoleTabSession session;
 
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
-    final phaseHint = switch (session.host.protocol) {
-      HostProtocol.vnc || HostProtocol.ard =>
-        'Phase 2: Go-RFB/ARD-Proxy + eingebetteter noVNC-Viewer.',
-      HostProtocol.proxmox =>
-        'Phase 3: Proxmox VE Cluster-Sync, Power-Controls & direkte VM/LXC-Konsole.',
-      HostProtocol.jetkvm =>
-        'Phase 4: JetKVM WebRTC-Signaling-Proxy + BIOS/ATX-Steuerung.',
-      HostProtocol.ssh => '',
-    };
-
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -570,7 +386,7 @@ class _ProtocolPreviewPane extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Dieser Host ist bereits sauber im Core & Vault angelegt. $phaseHint',
+                  'Phase 4: JetKVM WebRTC-Signaling-Proxy + BIOS/ATX-Steuerung.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5,

@@ -3,22 +3,68 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import 'models.dart';
 
-/// Authentic NeoLabs dot-matrix mascot mark matching NeoAgent, NeoRouter, NeoCloud, and NeoRecall.
+/// Bespoke NeoAccess geometric brand mark following the NeoLabs app-icon
+/// system (olive rounded-square tile #4B5750, crisp #ECEFE5 geometry, and
+/// signature warm gold #E1B052 accent node).
 class NeoAccessBrandMark extends StatelessWidget {
-  const NeoAccessBrandMark({super.key, this.size = 38, this.animate = true});
+  const NeoAccessBrandMark({super.key, this.size = 38});
 
   final double size;
-  final bool animate;
 
   @override
   Widget build(BuildContext context) {
-    return NeoMascot(
-      mood: MascotMood.idle,
-      size: size,
-      animate: animate,
-      product: 'NeoAccess',
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _NeoAccessMarkPainter()),
     );
   }
+}
+
+class _NeoAccessMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(s * 0.225),
+    );
+    canvas.drawRRect(rrect, Paint()..color = const Color(0xFF4B5750));
+
+    final stroke = Paint()
+      ..color = const Color(0xFFECEFE5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.068
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Outer open access portal frame (top-left to bottom-left to bottom-right)
+    final frame = Path()
+      ..moveTo(s * 0.68, s * 0.24)
+      ..lineTo(s * 0.30, s * 0.24)
+      ..quadraticBezierTo(s * 0.22, s * 0.24, s * 0.22, s * 0.32)
+      ..lineTo(s * 0.22, s * 0.68)
+      ..quadraticBezierTo(s * 0.22, s * 0.76, s * 0.30, s * 0.76)
+      ..lineTo(s * 0.68, s * 0.76);
+    canvas.drawPath(frame, stroke);
+
+    // Terminal / access chevron `>`
+    final chevron = Path()
+      ..moveTo(s * 0.38, s * 0.40)
+      ..lineTo(s * 0.51, s * 0.50)
+      ..lineTo(s * 0.38, s * 0.60);
+    canvas.drawPath(chevron, stroke);
+
+    // Signature NeoLabs gold connection node
+    canvas.drawCircle(
+      Offset(s * 0.73, s * 0.50),
+      s * 0.082,
+      Paint()..color = const Color(0xFFE1B052),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Protocol pill badge (SSH, VNC, ARD, Proxmox, JetKVM) using palette tokens only.

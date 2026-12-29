@@ -5,8 +5,27 @@ import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 
-enum _AdminTab { users, server, audit }
+enum _AdminTab { users, server }
 
+class _AdminSearchEntry {
+  const _AdminSearchEntry(this.title, this.tab, this.keywords);
+
+  final String title;
+  final _AdminTab tab;
+  final String keywords;
+
+  bool matches(String query) {
+    final haystack = '${title.toLowerCase()} $keywords';
+    return query
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .every(haystack.contains);
+  }
+}
+
+/// Server administration matching NeoRouter & NeoAgent 1:1:
+/// clean title + description, search bar indexing all settings,
+/// flat NeoLabs tab chips, and NeoSettingsGroup/NeoSettingsRow cards.
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key, required this.controller});
 
@@ -17,6 +36,7 @@ class AdminScreen extends StatefulWidget {
 }
 
 class _AdminScreenState extends State<AdminScreen> {
+  final TextEditingController _search = TextEditingController();
   _AdminTab _tab = _AdminTab.users;
   bool _loading = true;
   String? _error;
@@ -24,10 +44,39 @@ class _AdminScreenState extends State<AdminScreen> {
   List<AccessUser> _users = const [];
   Map<String, dynamic> _overview = const {};
 
+  static const List<_AdminSearchEntry> _entries = <_AdminSearchEntry>[
+    _AdminSearchEntry(
+      'Registrierung',
+      _AdminTab.users,
+      'registration open signup registrierung offen',
+    ),
+    _AdminSearchEntry(
+      'Benutzer',
+      _AdminTab.users,
+      'users accounts konten admin role 2fa delete disable',
+    ),
+    _AdminSearchEntry(
+      'Letzte Aktivität',
+      _AdminTab.users,
+      'audit log connections ssh vnc history',
+    ),
+    _AdminSearchEntry(
+      'Server-Informationen',
+      _AdminTab.server,
+      'version status resources encryption secretbox',
+    ),
+  ];
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -51,6 +100,13 @@ class _AdminScreenState extends State<AdminScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _openTab(_AdminTab tab) {
+    setState(() {
+      _tab = tab;
+      _search.clear();
+    });
   }
 
   Future<void> _createUserDialog() async {
@@ -81,7 +137,9 @@ class _AdminScreenState extends State<AdminScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: emailCtrl,
-                    decoration: const InputDecoration(labelText: 'E-Mail (optional)'),
+                    decoration: const InputDecoration(
+                      labelText: 'E-Mail (optional)',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -152,71 +210,106 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
+    final query = _search.text.trim().toLowerCase();
+    final matches = query.isEmpty
+        ? const <_AdminSearchEntry>[]
+        : _entries.where((e) => e.matches(query)).toList();
+
     return Align(
-      alignment: Alignment.topCenter,
+      alignment: Alignment.topLeft,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: kNeoContentMaxWidth),
+        constraints: const BoxConstraints(maxWidth: 940),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(28, 28, 28, 40),
+          padding: neoSettingsPagePadding(context),
           children: <Widget>[
-            NeoAccessPageHeader(
-              eyebrow: 'Server-Administration',
-              title: 'Admin',
-              subtitle:
-                  'Benutzerverwaltung, Registrierungs-Richtlinien und Audit-Protokoll.',
-              actions: <Widget>[
-                IconButton.outlined(
-                  tooltip: 'Aktualisieren',
-                  onPressed: _loading ? null : _load,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                ),
-                if (_tab == _AdminTab.users)
-                  FilledButton.icon(
-                    onPressed: _createUserDialog,
-                    icon: const Icon(Icons.person_add_outlined, size: 17),
-                    label: const Text('Benutzer erstellen'),
+            Text('Admin', style: neoDisplayTitleStyle(p, 30)),
+            const SizedBox(height: 6),
+            Text(
+              'Benutzerkonten, Registrierungs-Richtlinien und Server-Status dieser Instanz.',
+              style: TextStyle(fontSize: 14, color: p.textSecondary, height: 1.45),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) {
+                if (matches.isNotEmpty) _openTab(matches.first.tab);
+              },
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'Admin-Einstellungen durchsuchen...',
+                prefixIcon: Icon(Icons.search, size: 18, color: p.textMuted),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: Icon(Icons.close, size: 18, color: p.textMuted),
+                        onPressed: () => setState(_search.clear),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (query.isNotEmpty)
+              matches.isEmpty
+                  ? NeoAccessEmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'Keine Treffer',
+                      description: 'Keine Admin-Einstellung passt zu „$query“.',
+                    )
+                  : NeoSettingsCard(
+                      palette: p,
+                      children: <Widget>[
+                        for (final entry in matches)
+                          ListTile(
+                            leading: Icon(
+                              entry.tab == _AdminTab.users
+                                  ? Icons.group_outlined
+                                  : Icons.dns_outlined,
+                              color: p.accent,
+                            ),
+                            title: Text(entry.title),
+                            subtitle: Text(
+                              entry.tab == _AdminTab.users
+                                  ? 'Benutzer'
+                                  : 'Server',
+                              style: TextStyle(color: p.textMuted, fontSize: 12),
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => _openTab(entry.tab),
+                          ),
+                      ],
+                    )
+            else ...<Widget>[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  _AdminTabChip(
+                    icon: Icons.group_outlined,
+                    label: 'Benutzer',
+                    active: _tab == _AdminTab.users,
+                    onTap: () => _openTab(_AdminTab.users),
                   ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                ChoiceChip(
-                  avatar: const Icon(Icons.group_outlined, size: 16),
-                  label: Text('Benutzer (${_users.length})'),
-                  selected: _tab == _AdminTab.users,
-                  onSelected: (_) => setState(() => _tab = _AdminTab.users),
-                ),
-                ChoiceChip(
-                  avatar: const Icon(Icons.dns_outlined, size: 16),
-                  label: const Text('Server'),
-                  selected: _tab == _AdminTab.server,
-                  onSelected: (_) => setState(() => _tab = _AdminTab.server),
-                ),
-                ChoiceChip(
-                  avatar: const Icon(Icons.history_rounded, size: 16),
-                  label: const Text('Audit-Log'),
-                  selected: _tab == _AdminTab.audit,
-                  onSelected: (_) => setState(() => _tab = _AdminTab.audit),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(40),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_error != null)
-              Text(_error!, style: TextStyle(color: p.danger))
-            else if (_tab == _AdminTab.users)
-              _buildUsersTab(p)
-            else if (_tab == _AdminTab.server)
-              _buildServerTab(p)
-            else
-              _buildAuditTab(p),
+                  _AdminTabChip(
+                    icon: Icons.dns_outlined,
+                    label: 'Server',
+                    active: _tab == _AdminTab.server,
+                    onTap: () => _openTab(_AdminTab.server),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(40),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_error != null)
+                Text(_error!, style: TextStyle(color: p.danger))
+              else if (_tab == _AdminTab.users)
+                _buildUsersTab(p)
+              else
+                _buildServerTab(p),
+            ],
           ],
         ),
       ),
@@ -225,87 +318,23 @@ class _AdminScreenState extends State<AdminScreen> {
 
   Widget _buildUsersTab(NeoLabsPalette p) {
     final currentId = widget.controller.user?.id;
-    return NeoSettingsGroup(
-      palette: p,
-      title: 'Benutzerkonten',
-      description: 'Verwalte Zugänge, Admin-Rollen und 2FA-Status.',
-      children: <Widget>[
-        for (final u in _users)
-          NeoSettingsRow(
-            palette: p,
-            label: u.username,
-            tag: u.isAdmin ? 'Admin' : (u.disabled ? 'Deaktiviert' : null),
-            description: [
-              if (u.email.isNotEmpty) u.email,
-              u.totpEnabled ? '2FA aktiv' : '2FA inaktiv',
-            ].join(' · '),
-            control: u.id == currentId
-                ? Text(
-                    'Aktuelles Konto',
-                    style: TextStyle(fontSize: 12.5, color: p.textMuted),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      OutlinedButton(
-                        onPressed: () async {
-                          await widget.controller.api.updateAdminUser(u.id, {
-                            'isAdmin': !u.isAdmin,
-                          });
-                          await _load();
-                        },
-                        child: Text(u.isAdmin ? 'Admin entziehen' : 'Zum Admin'),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: u.disabled ? 'Aktivieren' : 'Deaktivieren',
-                        onPressed: () async {
-                          await widget.controller.api.updateAdminUser(u.id, {
-                            'disabled': !u.disabled,
-                          });
-                          await _load();
-                        },
-                        icon: Icon(
-                          u.disabled
-                              ? Icons.check_circle_outline_rounded
-                              : Icons.block_rounded,
-                          size: 18,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Benutzer löschen',
-                        onPressed: () async {
-                          await widget.controller.api.deleteAdminUser(u.id);
-                          await _load();
-                        },
-                        icon: Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18,
-                          color: p.danger,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildServerTab(NeoLabsPalette p) {
     final allowReg = _overview['allowRegistration'] == true;
+    final logs = ((_overview['auditLogs'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         NeoSettingsGroup(
           palette: p,
-          title: 'Zugang & Registrierung',
-          description: 'Steuere, ob sich neue Benutzer selbst registrieren dürfen.',
+          title: 'Registrierung',
           children: <Widget>[
             NeoSettingsRow(
               palette: p,
-              label: 'Offene Registrierung erlauben',
+              label: 'Offene Registrierung',
               description:
-                  'Wenn deaktiviert, können nur Admins neue Konten erstellen.',
+                  'Erlaubt neuen Benutzern, sich selbstständig auf diesem Server zu registrieren.',
               control: Switch(
                 value: allowReg,
                 onChanged: (v) async {
@@ -320,48 +349,179 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
         NeoSettingsGroup(
           palette: p,
-          title: 'Instanz-Übersicht',
+          title: 'Benutzer',
+          description: '${_users.length} ${_users.length == 1 ? "Konto" : "Konten"}',
+          trailing: FilledButton.icon(
+            onPressed: _createUserDialog,
+            icon: const Icon(Icons.person_add_outlined, size: 17),
+            label: const Text('Benutzer erstellen'),
+          ),
           children: <Widget>[
-            NeoSettingsRow(
-              palette: p,
-              label: 'Server-Version',
-              description: '${_overview['version'] ?? '-'}',
-            ),
-            NeoSettingsRow(
-              palette: p,
-              label: 'Ressourcen',
-              description:
-                  '${_overview['userCount'] ?? 0} Benutzer · ${_overview['hostCount'] ?? 0} Server · ${_overview['snippetCount'] ?? 0} Snippets',
-            ),
+            for (final u in _users)
+              NeoSettingsRow(
+                palette: p,
+                label: u.username,
+                tag: u.isAdmin ? 'Admin' : (u.disabled ? 'Deaktiviert' : null),
+                description: [
+                  if (u.email.isNotEmpty) u.email,
+                  u.totpEnabled ? '2FA aktiv' : '2FA inaktiv',
+                ].join(' · '),
+                control: u.id == currentId
+                    ? Text(
+                        'Du',
+                        style: TextStyle(fontSize: 12.5, color: p.textMuted),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          OutlinedButton(
+                            onPressed: () async {
+                              await widget.controller.api.updateAdminUser(u.id, {
+                                'isAdmin': !u.isAdmin,
+                              });
+                              await _load();
+                            },
+                            child: Text(
+                              u.isAdmin ? 'Admin entziehen' : 'Zum Admin',
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            tooltip: u.disabled ? 'Aktivieren' : 'Deaktivieren',
+                            onPressed: () async {
+                              await widget.controller.api.updateAdminUser(u.id, {
+                                'disabled': !u.disabled,
+                              });
+                              await _load();
+                            },
+                            icon: Icon(
+                              u.disabled
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.block_rounded,
+                              size: 18,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Benutzer löschen',
+                            onPressed: () async {
+                              await widget.controller.api.deleteAdminUser(u.id);
+                              await _load();
+                            },
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: p.danger,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+          ],
+        ),
+        NeoSettingsGroup(
+          palette: p,
+          title: 'Letzte Aktivität',
+          description: 'Verbindungs- und Sicherheitsereignisse dieser Instanz.',
+          children: <Widget>[
+            if (logs.isEmpty)
+              NeoSettingsRow(
+                palette: p,
+                label: 'Keine Ereignisse protokolliert',
+              )
+            else
+              for (final entry in logs.take(15))
+                NeoSettingsRow(
+                  palette: p,
+                  label: '${entry['action']} · ${entry['details']}',
+                  description:
+                      '${entry['username'] ?? '-'} · ${entry['remoteAddr'] ?? ''} · ${entry['createdAt'] ?? ''}',
+                ),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildAuditTab(NeoLabsPalette p) {
-    final logs = ((_overview['auditLogs'] as List?) ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .toList();
-    if (logs.isEmpty) {
-      return const NeoAccessEmptyState(
-        icon: Icons.history_rounded,
-        title: 'Noch keine Audit-Einträge',
-        description: 'SSH- und VNC-Verbindungen werden hier automatisch protokolliert.',
-      );
-    }
+  Widget _buildServerTab(NeoLabsPalette p) {
     return NeoSettingsGroup(
       palette: p,
-      title: 'Letzte Verbindungen',
+      title: 'Server',
+      description: 'Laufzeitdaten und Sicherheitskonfiguration von NeoAccess.',
       children: <Widget>[
-        for (final entry in logs)
-          NeoSettingsRow(
-            palette: p,
-            label: '${entry['action']} · ${entry['details']}',
-            description:
-                '${entry['username'] ?? '-'} · ${entry['remoteAddr'] ?? ''} · ${entry['createdAt'] ?? ''}',
-          ),
+        NeoSettingsRow(
+          palette: p,
+          label: 'Version',
+          description: '${_overview['version'] ?? '-'}',
+        ),
+        NeoSettingsRow(
+          palette: p,
+          label: 'Ressourcen',
+          description:
+              '${_overview['userCount'] ?? 0} Benutzer · ${_overview['hostCount'] ?? 0} Server · ${_overview['snippetCount'] ?? 0} Snippets',
+        ),
+        NeoSettingsRow(
+          palette: p,
+          label: 'Verschlüsselung',
+          description:
+              'AES-256-GCM (neolabs-go/secretbox) für Host-Zugänge & 2FA-Secrets.',
+        ),
       ],
+    );
+  }
+}
+
+class _AdminTabChip extends StatelessWidget {
+  const _AdminTabChip({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    final radius = BorderRadius.circular(NeoRadius.control);
+    return Material(
+      color: active ? p.accentMuted : p.bgCard,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: active ? p.accent.withValues(alpha: 0.45) : p.border,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                icon,
+                size: 16,
+                color: active ? p.accent : p.textMuted,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  color: active ? p.textPrimary : p.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

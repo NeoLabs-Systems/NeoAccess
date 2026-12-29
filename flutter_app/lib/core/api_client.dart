@@ -118,6 +118,7 @@ class NeoAccessApi {
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
+  String sshViewerUrl(String hostId) => '$_baseUrl/viewer/ssh/$hostId';
   String vncViewerUrl(String hostId) => '$_baseUrl/viewer/vnc/$hostId';
 
   Future<Map<String, dynamic>> login({

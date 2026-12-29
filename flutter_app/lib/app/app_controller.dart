@@ -1,179 +1,28 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
-import 'package:xterm2/xterm.dart';
 
 import '../core/api_client.dart';
 import '../core/models.dart';
+import '../features/console/ssh_terminal_pane.dart';
 
 enum AppTab { servers, console, snippets, admin, settings }
 
-enum SessionConnectionState { connecting, connected, disconnected, error }
-
-/// Live tab inside the Console workspace. Keeps terminal state alive even while
-/// the user switches to Servers, Snippets, or Settings.
-class ConsoleTabSession extends ChangeNotifier {
-  ConsoleTabSession({
+/// Lightweight handle for an open tab in the Console workspace.
+/// SSH (`@xterm/xterm`) and VNC/ARD (`HTML5 Canvas`) manage their own direct
+/// WebSocket connections inside their embedded viewers for 60fps rendering.
+class ConsoleTabSession {
+  const ConsoleTabSession({
     required this.id,
     required this.host,
-    required this.api,
-  }) : terminal = Terminal(maxLines: 10000) {
-    if (host.protocol == HostProtocol.ssh) {
-      terminal.onOutput = _handleTerminalOutput;
-      terminal.onResize = _handleTerminalResize;
-    }
-  }
+  });
 
   final String id;
   final HostItem host;
-  final NeoAccessApi api;
-  final Terminal terminal;
-
-  WebSocketChannel? _channel;
-  StreamSubscription<dynamic>? _sub;
-
-  SessionConnectionState _state = SessionConnectionState.connecting;
-  String _statusMessage = 'Verbinde...';
-  String? _fingerprint;
-
-  SessionConnectionState get state => _state;
-  String get statusMessage => _statusMessage;
-  String? get fingerprint => _fingerprint;
-
-  void connect() {
-    if (host.protocol != HostProtocol.ssh) {
-      _state = SessionConnectionState.connected;
-      _statusMessage = '${host.protocol.label} bereit (Vorschau)';
-      notifyListeners();
-      return;
-    }
-    _disconnectSocketOnly();
-    _state = SessionConnectionState.connecting;
-    _statusMessage = 'Verbinde zu ${host.hostname}:${host.port}...';
-    notifyListeners();
-
-    final uri = api.sshWebSocketUri(
-      host.id,
-      cols: terminal.viewWidth > 0 ? terminal.viewWidth : 100,
-      rows: terminal.viewHeight > 0 ? terminal.viewHeight : 32,
-    );
-
-    try {
-      final channel = WebSocketChannel.connect(uri);
-      _channel = channel;
-      _sub = channel.stream.listen(
-        _onMessage,
-        onError: (Object err) {
-          _state = SessionConnectionState.error;
-          _statusMessage = 'Verbindungsfehler: $err';
-          terminal.write('\r\n\x1b[31m[NeoAccess] $err\x1b[0m\r\n');
-          notifyListeners();
-        },
-        onDone: () {
-          if (_state != SessionConnectionState.error) {
-            _state = SessionConnectionState.disconnected;
-            _statusMessage = 'Verbindung getrennt';
-            terminal.write('\r\n\x1b[33m[NeoAccess] Verbindung beendet.\x1b[0m\r\n');
-            notifyListeners();
-          }
-        },
-      );
-    } catch (e) {
-      _state = SessionConnectionState.error;
-      _statusMessage = e.toString();
-      notifyListeners();
-    }
-  }
-
-  void _onMessage(dynamic event) {
-    if (event is Uint8List) {
-      terminal.write(utf8.decode(event, allowMalformed: true));
-      return;
-    }
-    if (event is List<int>) {
-      terminal.write(utf8.decode(event, allowMalformed: true));
-      return;
-    }
-    if (event is String) {
-      try {
-        final decoded = jsonDecode(event);
-        if (decoded is Map<String, dynamic>) {
-          final type = decoded['type'] as String?;
-          if (type == 'status') {
-            final status = decoded['status'] as String?;
-            if (status == 'connected') {
-              _state = SessionConnectionState.connected;
-              _statusMessage = 'Verbunden';
-              _fingerprint = decoded['fingerprint'] as String?;
-            } else if (status == 'connecting') {
-              _state = SessionConnectionState.connecting;
-              _statusMessage = (decoded['detail'] as String?) ?? 'Verbinde...';
-            } else if (status == 'disconnected') {
-              _state = SessionConnectionState.disconnected;
-              _statusMessage = 'Getrennt';
-            }
-            notifyListeners();
-            return;
-          }
-          if (type == 'error') {
-            final msg = (decoded['message'] as String?) ?? 'SSH-Fehler';
-            _state = SessionConnectionState.error;
-            _statusMessage = msg;
-            terminal.write('\r\n\x1b[31m[NeoAccess] $msg\x1b[0m\r\n');
-            notifyListeners();
-            return;
-          }
-        }
-      } catch (_) {
-        terminal.write(event);
-      }
-    }
-  }
-
-  void _handleTerminalOutput(String data) {
-    final ch = _channel;
-    if (ch == null || _state != SessionConnectionState.connected) return;
-    ch.sink.add(Uint8List.fromList(utf8.encode(data)));
-  }
-
-  void _handleTerminalResize(
-    int width,
-    int height,
-    int pixelWidth,
-    int pixelHeight,
-  ) {
-    final ch = _channel;
-    if (ch == null) return;
-    ch.sink.add(
-      jsonEncode(<String, dynamic>{
-        'type': 'resize',
-        'cols': width,
-        'rows': height,
-      }),
-    );
-  }
 
   void sendText(String text, {bool execute = false}) {
     final payload = execute && !text.endsWith('\n') ? '$text\r' : text;
-    _handleTerminalOutput(payload);
-  }
-
-  void _disconnectSocketOnly() {
-    _sub?.cancel();
-    _sub = null;
-    _channel?.sink.close();
-    _channel = null;
-  }
-
-  @override
-  void dispose() {
-    _disconnectSocketOnly();
-    super.dispose();
+    SshTerminalPane.sendToSession(id, payload);
   }
 }
 
@@ -316,9 +165,6 @@ class NeoAccessController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    for (final s in _sessions) {
-      s.dispose();
-    }
     _sessions.clear();
     _activeSessionId = null;
     await api.logout();
@@ -402,13 +248,11 @@ class NeoAccessController extends ChangeNotifier {
     final sess = ConsoleTabSession(
       id: 'sess-$_sessionCounter-${host.id}',
       host: host,
-      api: api,
     );
     _sessions.add(sess);
     _activeSessionId = sess.id;
     _activeTab = AppTab.console;
     notifyListeners();
-    sess.connect();
   }
 
   void selectSession(String sessionId) {
@@ -420,8 +264,7 @@ class NeoAccessController extends ChangeNotifier {
   void closeSession(String sessionId) {
     final idx = _sessions.indexWhere((s) => s.id == sessionId);
     if (idx < 0) return;
-    final removed = _sessions.removeAt(idx);
-    removed.dispose();
+    _sessions.removeAt(idx);
     if (_activeSessionId == sessionId) {
       if (_sessions.isEmpty) {
         _activeSessionId = null;
@@ -454,9 +297,7 @@ class NeoAccessController extends ChangeNotifier {
 
   @override
   void dispose() {
-    for (final s in _sessions) {
-      s.dispose();
-    }
+    _sessions.clear();
     themeController.dispose();
     api.close();
     super.dispose();
