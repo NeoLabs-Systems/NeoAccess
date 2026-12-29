@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neoaccess/internal/admin"
+	"github.com/NeoLabs-Systems/neoaccess/internal/assistant"
 	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
 	"github.com/NeoLabs-Systems/neoaccess/internal/config"
 	"github.com/NeoLabs-Systems/neoaccess/internal/extensions"
@@ -42,12 +43,13 @@ type App struct {
 	Config  config.Config
 	Handler http.Handler
 
-	db       *dbx.DB
-	web      *webclient.Handler
-	sshGate  *wsgate.Gate
-	vncGate  *wsgate.Gate
-	log      *slog.Logger
-	sessions *sessions.Registry
+	db        *dbx.DB
+	web       *webclient.Handler
+	sshGate   *wsgate.Gate
+	vncGate   *wsgate.Gate
+	log       *slog.Logger
+	sessions  *sessions.Registry
+	assistant *assistant.Service
 }
 
 // New initializes SQLite, migrations, secretbox, sessionx, and all NeoAccess modules.
@@ -155,6 +157,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		Log:     log,
 	}
 
+	assistantSvc := assistant.New(db, box, authSvc, hostsSvc, extReg, sshGW, log)
+
 	authSvc.Register(mux)
 	adminSvc.Register(mux)
 	updatesSvc.Routes(mux, authSvc.RequireAdmin)
@@ -167,6 +171,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	sshGW.Register(mux, authSvc)
 	statsSvc.Register(mux, authSvc)
 	vncGW.Register(mux, authSvc)
+	assistantSvc.Register(mux)
 
 	mux.HandleFunc("GET /api/public/status", func(w http.ResponseWriter, r *http.Request) {
 		now := time.Now().UTC()
@@ -250,19 +255,23 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	)
 
 	return &App{
-		Config:   cfg,
-		Handler:  handler,
-		db:       db,
-		web:      webHandler,
-		sshGate:  sshGate,
-		vncGate:  vncGate,
-		log:      log,
-		sessions: sessReg,
+		Config:    cfg,
+		Handler:   handler,
+		db:        db,
+		web:       webHandler,
+		sshGate:   sshGate,
+		vncGate:   vncGate,
+		log:       log,
+		sessions:  sessReg,
+		assistant: assistantSvc,
 	}, nil
 }
 
 // Close shuts down active WebSockets, static file roots, and SQLite pools.
 func (a *App) Close() error {
+	if a.assistant != nil {
+		a.assistant.Close()
+	}
 	if a.sshGate != nil {
 		a.sshGate.Close()
 	}

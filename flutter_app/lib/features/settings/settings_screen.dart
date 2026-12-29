@@ -5,13 +5,14 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import '../../app/app_controller.dart';
 import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../assistant/ai_settings_page.dart';
 import 'account_export_helper.dart';
 import 'qr_scanner_dialog.dart';
 
 const double _railBreakpoint = 760;
 const double _railWidth = 268;
 
-enum _SettingsPage { profile, security, general }
+enum _SettingsPage { profile, security, general, ai }
 
 enum _SettingsScope { account, app }
 
@@ -25,18 +26,21 @@ extension on _SettingsPage {
     _SettingsPage.profile => Icons.person_outline,
     _SettingsPage.security => Icons.shield_outlined,
     _SettingsPage.general => Icons.tune,
+    _SettingsPage.ai => Icons.auto_awesome_outlined,
   };
 
   String label(AppL10n t) => switch (this) {
     _SettingsPage.profile => t.settingsPageProfile,
     _SettingsPage.security => t.settingsPageSecurity,
     _SettingsPage.general => t.settingsPageGeneral,
+    _SettingsPage.ai => 'AI',
   };
 
   String description(AppL10n t) => switch (this) {
     _SettingsPage.profile => t.settingsPageProfileDescription,
     _SettingsPage.security => t.settingsPageSecurityDescription,
     _SettingsPage.general => t.settingsPageGeneralDescription,
+    _SettingsPage.ai => 'AI assistant, model selection, and NeoRouter.',
   };
 }
 
@@ -233,6 +237,7 @@ class _SettingsPageContent extends StatelessWidget {
                   _SettingsPage.profile => _ProfileSection(controller: controller),
                   _SettingsPage.security => _SecuritySection(controller: controller),
                   _SettingsPage.general => _GeneralSection(controller: controller),
+                  _SettingsPage.ai => AiSettingsPage(controller: controller),
                 },
                 const SizedBox(height: NeoSpacing.xl),
               ],

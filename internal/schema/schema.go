@@ -17,6 +17,7 @@ func Steps() []dbx.Step {
 		migration005LoginFailures,
 		migration006Extensions,
 		migration007AccountProfile,
+		migration008AssistantAndNeoRouter,
 	}
 }
 
@@ -221,4 +222,31 @@ func migration006Extensions(ctx context.Context, tx *sql.Tx) error {
 func migration007AccountProfile(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, `ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''`)
 	return err
+}
+
+func migration008AssistantAndNeoRouter(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS ai_settings (
+			scope TEXT PRIMARY KEY,
+			enabled INTEGER NOT NULL DEFAULT 0,
+			model TEXT NOT NULL DEFAULT 'auto:default',
+			neorouter_url TEXT NOT NULL DEFAULT '',
+			neorouter_key_enc TEXT NOT NULL DEFAULT '',
+			neorouter_roles_json TEXT NOT NULL DEFAULT '["chat"]',
+			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`CREATE TABLE IF NOT EXISTS assistant_chats (
+			user_id TEXT NOT NULL,
+			scope TEXT NOT NULL,
+			state_json TEXT NOT NULL,
+			updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			PRIMARY KEY (user_id, scope)
+		)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
 }

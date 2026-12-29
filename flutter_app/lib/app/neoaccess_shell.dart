@@ -6,6 +6,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import '../core/widgets.dart';
 import '../features/admin/admin_screen.dart';
+import '../features/assistant/assistant_overlay.dart';
 import '../features/console/console_screen.dart';
 import '../features/extensions/extensions_screen.dart';
 import '../features/hosts/hosts_screen.dart';
@@ -232,7 +233,10 @@ class _NeoAccessShellState extends State<NeoAccessShell> {
             },
           ),
         },
-        child: content,
+        child: NeoAccessAssistantOverlay(
+          controller: controller,
+          child: content,
+        ),
       ),
     );
   }

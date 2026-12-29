@@ -5,9 +5,10 @@ import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../assistant/admin_ai_tab.dart';
 import 'admin_update.dart';
 
-enum _AdminTab { users, server }
+enum _AdminTab { users, ai, server }
 
 class _AdminSearchEntry {
   const _AdminSearchEntry(this.title, this.tab, this.keywords);
@@ -215,6 +216,11 @@ class _AdminScreenState extends State<AdminScreen> {
         'audit log connections ssh vnc history',
       ),
       _AdminSearchEntry(
+        'AI & NeoRouter',
+        _AdminTab.ai,
+        'ai assistant neorouter model llm router',
+      ),
+      _AdminSearchEntry(
         t.adminNavSettings,
         _AdminTab.server,
         'version status resources server update channel release',
@@ -279,16 +285,20 @@ class _AdminScreenState extends State<AdminScreen> {
                         for (final entry in matches)
                           ListTile(
                             leading: Icon(
-                              entry.tab == _AdminTab.users
-                                  ? Icons.group_outlined
-                                  : Icons.dns_outlined,
+                              switch (entry.tab) {
+                                _AdminTab.users => Icons.group_outlined,
+                                _AdminTab.ai => Icons.auto_awesome_outlined,
+                                _AdminTab.server => Icons.dns_outlined,
+                              },
                               color: p.accent,
                             ),
                             title: Text(entry.title),
                             subtitle: Text(
-                              entry.tab == _AdminTab.users
-                                  ? t.adminNavUsers
-                                  : t.adminNavSettings,
+                              switch (entry.tab) {
+                                _AdminTab.users => t.adminNavUsers,
+                                _AdminTab.ai => 'AI & NeoRouter',
+                                _AdminTab.server => t.adminNavSettings,
+                              },
                               style: TextStyle(color: p.textMuted, fontSize: 12),
                             ),
                             trailing: const Icon(Icons.chevron_right_rounded),
@@ -308,6 +318,12 @@ class _AdminScreenState extends State<AdminScreen> {
                     onTap: () => _openTab(_AdminTab.users),
                   ),
                   _AdminTabChip(
+                    icon: Icons.auto_awesome_outlined,
+                    label: 'AI & NeoRouter',
+                    active: _tab == _AdminTab.ai,
+                    onTap: () => _openTab(_AdminTab.ai),
+                  ),
+                  _AdminTabChip(
                     icon: Icons.dns_outlined,
                     label: t.adminNavSettings,
                     active: _tab == _AdminTab.server,
@@ -316,7 +332,9 @@ class _AdminScreenState extends State<AdminScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-              if (_loading)
+              if (_tab == _AdminTab.ai)
+                AdminAiTab(controller: widget.controller)
+              else if (_loading)
                 const Padding(
                   padding: EdgeInsets.all(40),
                   child: Center(child: CircularProgressIndicator()),

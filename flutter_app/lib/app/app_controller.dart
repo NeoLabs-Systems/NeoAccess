@@ -80,6 +80,11 @@ class NeoAccessController extends ChangeNotifier {
   List<ExtensionItem> _extensions = const [];
   final Map<String, HostTestResult> _testResults = <String, HostTestResult>{};
 
+  bool _aiServerEnabled = false;
+  bool _aiUserEnabled = false;
+  bool _aiAvailable = false;
+  String _aiModel = 'auto:default';
+
   final List<ConsoleTabSession> _sessions = <ConsoleTabSession>[];
   String? _activeSessionId;
   int _sessionCounter = 0;
@@ -98,6 +103,12 @@ class NeoAccessController extends ChangeNotifier {
   bool get focusMode => _focusMode;
   bool get suppressFestive => _suppressFestive;
   Locale? get locale => _locale;
+
+  bool get aiServerEnabled => _aiServerEnabled;
+  bool get aiUserEnabled => _aiUserEnabled;
+  bool get aiAvailable => _aiAvailable;
+  String get aiModel => _aiModel;
+  bool get showAssistant => isAuthenticated && _aiServerEnabled && _aiUserEnabled;
 
   void setFestiveSuppressed(bool suppressed) {
     if (_suppressFestive == suppressed) return;
@@ -375,6 +386,9 @@ class NeoAccessController extends ChangeNotifier {
     _groups = const [];
     _snippets = const [];
     _extensions = const [];
+    _aiServerEnabled = false;
+    _aiUserEnabled = false;
+    _aiAvailable = false;
     _activeTab = AppTab.servers;
     _prefs?.setString(_selectedSectionPrefsKey, AppTab.servers.name);
     notifyListeners();
@@ -391,8 +405,31 @@ class NeoAccessController extends ChangeNotifier {
     _hosts = results[1] as List<HostItem>;
     _snippets = results[2] as List<SnippetItem>;
     _extensions = results[3] as List<ExtensionItem>;
+    await refreshAiStatus();
     notifyListeners();
     probeAllHosts();
+  }
+
+  Future<void> refreshAiStatus() async {
+    try {
+      final st = await api.aiStatus();
+      _aiServerEnabled = st['serverEnabled'] == true;
+      _aiUserEnabled = st['userEnabled'] == true;
+      _aiAvailable = st['available'] == true;
+      _aiModel = (st['model'] as String?) ?? 'auto:default';
+      notifyListeners();
+    } catch (_) {
+      // Keep previous AI status if unreachable.
+    }
+  }
+
+  Future<void> updateUserAiSettings({bool? enabled, String? model}) async {
+    final st = await api.updateUserAiSettings(enabled: enabled, model: model);
+    _aiServerEnabled = st['serverEnabled'] == true;
+    _aiUserEnabled = st['userEnabled'] == true;
+    _aiAvailable = st['available'] == true;
+    _aiModel = (st['model'] as String?) ?? 'auto:default';
+    notifyListeners();
   }
 
   Future<void> toggleExtension(String id, bool enabled) async {

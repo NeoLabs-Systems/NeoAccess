@@ -232,13 +232,13 @@ func (r *Registry) snapshot() []Extension {
 	return out
 }
 
-func (r *Registry) handleList(w http.ResponseWriter, req *http.Request) {
-	u, _ := auth.UserFromContext(req.Context())
+// ListForUser returns all registered extensions with their per-user state.
+func (r *Registry) ListForUser(ctx context.Context, userID int64) []ExtensionView {
 	exts := r.snapshot()
 	views := make([]ExtensionView, 0, len(exts))
 	for _, ext := range exts {
 		m := ext.Manifest()
-		st := r.StateFor(req.Context(), u.ID, m.ID)
+		st := r.StateFor(ctx, userID, m.ID)
 		views = append(views, ExtensionView{
 			Manifest:  m,
 			Enabled:   st.Enabled,
@@ -249,6 +249,12 @@ func (r *Registry) handleList(w http.ResponseWriter, req *http.Request) {
 	sort.SliceStable(views, func(i, j int) bool {
 		return views[i].Name < views[j].Name
 	})
+	return views
+}
+
+func (r *Registry) handleList(w http.ResponseWriter, req *http.Request) {
+	u, _ := auth.UserFromContext(req.Context())
+	views := r.ListForUser(req.Context(), u.ID)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"extensions": views})
 }
 

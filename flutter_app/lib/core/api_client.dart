@@ -662,5 +662,94 @@ class NeoAccessApi implements NeoAccountTransport {
   Future<Map<String, dynamic>> setUpdateChannel(String channel) =>
       _json('PUT', '/api/admin/update/channel', body: <String, dynamic>{'channel': channel});
 
+  // AI Assistant & NeoRouter
+  Future<Map<String, dynamic>> aiStatus() => _json('GET', '/api/ai/status');
+
+  Future<Map<String, dynamic>> updateUserAiSettings({
+    bool? enabled,
+    String? model,
+  }) => _json(
+    'PUT',
+    '/api/ai/settings',
+    body: <String, dynamic>{
+      'enabled': ?enabled,
+      'model': ?model,
+    },
+  );
+
+  Future<List<Map<String, dynamic>>> aiModels() async {
+    final data = await _json('GET', '/api/ai/models');
+    return ((data['models'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> adminAiConfig() => _json('GET', '/api/admin/ai');
+
+  Future<Map<String, dynamic>> updateAdminAiConfig({
+    bool? enabled,
+    String? model,
+  }) => _json(
+    'PUT',
+    '/api/admin/ai',
+    body: <String, dynamic>{
+      'enabled': ?enabled,
+      'model': ?model,
+    },
+  );
+
+  Future<Map<String, dynamic>> neoRouterState() => _json('GET', '/api/neorouter');
+
+  Future<Map<String, dynamic>> connectNeoRouter({
+    required String scope,
+    required String address,
+    String? apiKey,
+  }) => _json(
+    'POST',
+    '/api/neorouter/connect',
+    body: <String, dynamic>{
+      'scope': scope,
+      'address': address,
+      if (apiKey != null && apiKey.trim().isNotEmpty) 'apiKey': apiKey.trim(),
+    },
+  );
+
+  Future<Map<String, dynamic>> neoRouterConnectStatus(String id) =>
+      _json('GET', '/api/neorouter/connect/${Uri.encodeComponent(id)}');
+
+  Future<void> disconnectNeoRouter(String scope) async {
+    await _json('DELETE', '/api/neorouter/${Uri.encodeComponent(scope)}');
+  }
+
+  // neolabs-go/agent/host conversation routes
+  Future<Map<String, dynamic>> assistantView() => _json('GET', '/api/assistant');
+
+  Future<Map<String, dynamic>> assistantEvents(int after) =>
+      _json('GET', '/api/assistant/events?after=$after');
+
+  Future<void> assistantSend(String text) async {
+    await _json(
+      'POST',
+      '/api/assistant/messages',
+      body: <String, dynamic>{'text': text},
+    );
+  }
+
+  Future<void> assistantDecide(String approvalId, {required bool approve}) async {
+    await _json(
+      'POST',
+      '/api/assistant/approvals/${Uri.encodeComponent(approvalId)}',
+      body: <String, dynamic>{'approve': approve},
+    );
+  }
+
+  Future<void> assistantReset() async {
+    await _json('DELETE', '/api/assistant');
+  }
+
+  Future<void> assistantStop() async {
+    await _json('POST', '/api/assistant/stop');
+  }
+
   Future<void> close() => _http.close();
 }
