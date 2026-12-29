@@ -201,6 +201,27 @@ class HostItem {
   final String? hostKeyFingerprint;
   final String? lastConnectedAt;
 
+  /// All protocols enabled on this host (multi-select via config["protocols"]),
+  /// always including the primary [protocol].
+  List<HostProtocol> get enabledProtocols {
+    final result = <HostProtocol>[];
+    final raw = config['protocols'];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is String && item.trim().isNotEmpty) {
+          final parsed = HostProtocol.fromValue(item);
+          if (!result.contains(parsed)) {
+            result.add(parsed);
+          }
+        }
+      }
+    }
+    if (!result.contains(protocol)) {
+      result.insert(0, protocol);
+    }
+    return result;
+  }
+
   String get addressDisplay {
     final userPrefix = username.isNotEmpty ? '$username@' : '';
     final portSuffix = port != protocol.defaultPort ? ':$port' : '';

@@ -305,11 +305,15 @@ class _SecuritySection extends StatefulWidget {
 class _SecuritySectionState extends State<_SecuritySection> {
   String? _pendingSecret;
   String? _pendingUri;
+  final _setupPasswordCtrl = TextEditingController();
+  final _disablePasswordCtrl = TextEditingController();
   final _codeCtrl = TextEditingController();
   bool _busy = false;
 
   @override
   void dispose() {
+    _setupPasswordCtrl.dispose();
+    _disablePasswordCtrl.dispose();
     _codeCtrl.dispose();
     super.dispose();
   }
@@ -317,7 +321,9 @@ class _SecuritySectionState extends State<_SecuritySection> {
   Future<void> _startSetup() async {
     setState(() => _busy = true);
     try {
-      final data = await widget.controller.api.setup2FA();
+      final data = await widget.controller.api.setup2FA(
+        _setupPasswordCtrl.text,
+      );
       if (mounted) {
         setState(() {
           _pendingSecret = data['secret'] as String?;
@@ -335,12 +341,15 @@ class _SecuritySectionState extends State<_SecuritySection> {
     final t = AppL10n.of(context);
     setState(() => _busy = true);
     try {
-      final updated = await widget.controller.api.enable2FA(_codeCtrl.text.trim());
+      final updated = await widget.controller.api.enable2FA(
+        _codeCtrl.text.trim(),
+      );
       widget.controller.setCurrentUser(updated);
       if (mounted) {
         setState(() {
           _pendingSecret = null;
           _pendingUri = null;
+          _setupPasswordCtrl.clear();
           _codeCtrl.clear();
         });
         showNeoToast(context, t.settings2faEnabledSuccess);
@@ -352,43 +361,23 @@ class _SecuritySectionState extends State<_SecuritySection> {
     }
   }
 
-  Future<void> _disableDialog() async {
+  Future<void> _disableTwoFactor() async {
     final t = AppL10n.of(context);
-    final passCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.settings2faDisableButton),
-        content: TextField(
-          controller: passCtrl,
-          obscureText: true,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: t.settings2faDisablePasswordLabel,
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(t.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(t.settings2faDisableButton),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      try {
-        final updated = await widget.controller.api.disable2FA(passCtrl.text);
-        widget.controller.setCurrentUser(updated);
-        if (mounted) showNeoToast(context, t.settings2faDisabledSuccess);
-      } catch (e) {
-        if (mounted) showNeoToast(context, e.toString(), isError: true);
+    setState(() => _busy = true);
+    try {
+      final updated = await widget.controller.api.disable2FA(
+        _disablePasswordCtrl.text,
+      );
+      widget.controller.setCurrentUser(updated);
+      if (mounted) {
+        _disablePasswordCtrl.clear();
+        showNeoToast(context, t.settings2faDisabledSuccess);
       }
+    } catch (e) {
+      if (mounted) showNeoToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    passCtrl.dispose();
   }
 
   @override
@@ -396,29 +385,32 @@ class _SecuritySectionState extends State<_SecuritySection> {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
     final enabled = widget.controller.user?.totpEnabled == true;
+    final showQrScanner =
+        MediaQuery.sizeOf(context).width < NeoBreakpoints.mobile;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        NeoSettingsGroup(
-          palette: p,
-          title: t.settingsQrTitle,
-          children: <Widget>[
-            NeoSettingsRow(
-              palette: p,
-              label: t.settingsScanLoginQr,
-              description: t.settingsScanLoginQrDesc,
-              control: FilledButton.icon(
-                onPressed: () => startQrLoginApprovalFlow(
-                  context,
-                  widget.controller,
+        if (showQrScanner)
+          NeoSettingsGroup(
+            palette: p,
+            title: t.settingsQrTitle,
+            children: <Widget>[
+              NeoSettingsRow(
+                palette: p,
+                label: t.settingsScanLoginQr,
+                description: t.settingsScanLoginQrDesc,
+                control: FilledButton.icon(
+                  onPressed: () => startQrLoginApprovalFlow(
+                    context,
+                    widget.controller,
+                  ),
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                  label: Text(t.settingsScanLoginQr),
                 ),
-                icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                label: Text(t.settingsScanLoginQr),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         NeoSettingsGroup(
           palette: p,
           title: t.settings2faTitle,
@@ -430,114 +422,136 @@ class _SecuritySectionState extends State<_SecuritySection> {
             color: enabled ? p.success : p.warning,
           ),
           children: <Widget>[
-            if (_pendingUri != null && _pendingSecret != null)
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    NeoAuthQrPlate(
-                      payload: _pendingUri!,
-                      preparing: false,
-                      size: 164,
-                    ),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            t.settings2faScanHint,
-                            style: TextStyle(fontSize: 13, color: p.textSecondary),
-                          ),
-                          const SizedBox(height: 8),
-                          InkWell(
-                            onTap: () {
-                              Clipboard.setData(
-                                ClipboardData(text: _pendingSecret!),
-                              );
-                              showNeoToast(context, t.commonCopied);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: p.bgTertiary,
-                                borderRadius: BorderRadius.circular(
-                                  NeoRadius.control,
-                                ),
-                                border: Border.all(color: p.border),
-                              ),
-                              child: Text(
-                                _pendingSecret!,
-                                style: TextStyle(
-                                  fontFamily: kNeoFontMono,
-                                  package: kNeoFontPackage,
-                                  fontSize: 12,
-                                  color: p.accent,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: <Widget>[
-                              SizedBox(
-                                width: 190,
-                                child: TextField(
-                                  controller: _codeCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: InputDecoration(
-                                    labelText: t.settings2faCodeLabel,
-                                    hintText: '123456',
-                                  ),
-                                  onSubmitted: (_) => _confirmEnable(),
-                                ),
-                              ),
-                              FilledButton(
-                                onPressed: _busy ? null : _confirmEnable,
-                                child: Text(t.settings2faConfirmEnable),
-                              ),
-                              TextButton(
-                                onPressed: _busy
-                                    ? null
-                                    : () => setState(() {
-                                        _pendingSecret = null;
-                                        _pendingUri = null;
-                                        _codeCtrl.clear();
-                                      }),
-                                child: Text(t.commonCancel),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: enabled
-                      ? OutlinedButton(
-                          onPressed: _disableDialog,
-                          child: Text(t.settings2faDisableButton),
-                        )
-                      : FilledButton(
-                          onPressed: _busy ? null : _startSetup,
-                          child: Text(t.settings2faEnableButton),
-                        ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: enabled
+                  ? _buildDisableTwoFactorPanel(p, t)
+                  : _buildEnableTwoFactorPanel(p, t),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEnableTwoFactorPanel(NeoLabsPalette p, AppL10n t) {
+    if (_pendingUri == null || _pendingSecret == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          TextField(
+            controller: _setupPasswordCtrl,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: t.settingsCurrentPassword,
+            ),
+            onSubmitted: (_) => _busy ? null : _startSetup(),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _busy ? null : _startSetup,
+            icon: const Icon(Icons.qr_code_2_outlined, size: 18),
+            label: Text(t.settings2faStartSetup),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          t.settings2faScanHint,
+          style: TextStyle(fontSize: 13, color: p.textSecondary),
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: NeoAuthQrPlate(
+            payload: _pendingUri!,
+            preparing: false,
+            size: 200,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: InkWell(
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: _pendingSecret!));
+              showNeoToast(context, t.commonCopied);
+            },
+            borderRadius: BorderRadius.circular(NeoRadius.control),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: p.bgTertiary,
+                borderRadius: BorderRadius.circular(NeoRadius.control),
+                border: Border.all(color: p.border),
+              ),
+              child: SelectableText(
+                _pendingSecret!,
+                style: TextStyle(
+                  fontFamily: kNeoFontMono,
+                  package: kNeoFontPackage,
+                  fontSize: 12.5,
+                  color: p.textSecondary,
                 ),
               ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _codeCtrl,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: t.settings2faCodeLabel,
+            hintText: '123456',
+          ),
+          onSubmitted: (_) => _busy ? null : _confirmEnable(),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: <Widget>[
+            FilledButton.icon(
+              onPressed: _busy ? null : _confirmEnable,
+              icon: const Icon(Icons.verified_user_outlined, size: 18),
+              label: Text(t.settings2faConfirmEnable),
+            ),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _pendingSecret = null;
+                      _pendingUri = null;
+                      _codeCtrl.clear();
+                    }),
+              child: Text(t.commonCancel),
+            ),
           ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDisableTwoFactorPanel(NeoLabsPalette p, AppL10n t) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        TextField(
+          controller: _disablePasswordCtrl,
+          obscureText: true,
+          decoration: InputDecoration(
+            labelText: t.settingsCurrentPassword,
+          ),
+          onSubmitted: (_) => _busy ? null : _disableTwoFactor(),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _busy ? null : _disableTwoFactor,
+          icon: const Icon(Icons.lock_open_outlined, size: 18),
+          label: Text(t.settings2faDisableButton),
         ),
       ],
     );
@@ -552,20 +566,55 @@ class _StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(NeoRadius.pill),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: color,
+        gradient: LinearGradient(
+          colors: <Color>[
+            color.withValues(alpha: 0.18),
+            color.withValues(alpha: 0.07),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        border: Border.all(color: color.withValues(alpha: 0.26)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: color.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color,
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: color.withValues(alpha: 0.35),
+                  blurRadius: 8,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -166,6 +166,17 @@ func (s *Service) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if (body.Disabled != nil && *body.Disabled) || (body.IsAdmin != nil && !*body.IsAdmin) {
+		var otherAdmins int
+		_ = s.db.R.QueryRowContext(r.Context(),
+			`SELECT COUNT(*) FROM users WHERE is_admin = 1 AND disabled = 0 AND id != ?`, targetID,
+		).Scan(&otherAdmins)
+		if otherAdmins == 0 {
+			httpx.ErrorCode(w, http.StatusBadRequest, "Cannot remove or disable the last active administrator", "LAST_ADMIN")
+			return
+		}
+	}
+
 	if body.IsAdmin != nil {
 		v := 0
 		if *body.IsAdmin {
@@ -198,6 +209,14 @@ func (s *Service) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if targetID == actor.ID {
 		httpx.ErrorCode(w, http.StatusBadRequest, "Cannot delete your own account", "SELF_DELETE")
+		return
+	}
+	var otherAdmins int
+	_ = s.db.R.QueryRowContext(r.Context(),
+		`SELECT COUNT(*) FROM users WHERE is_admin = 1 AND disabled = 0 AND id != ?`, targetID,
+	).Scan(&otherAdmins)
+	if otherAdmins == 0 {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Cannot delete the last active administrator", "LAST_ADMIN")
 		return
 	}
 	res, err := s.db.W.ExecContext(r.Context(), `DELETE FROM users WHERE id = ?`, targetID)

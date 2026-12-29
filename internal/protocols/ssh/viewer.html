@@ -158,7 +158,10 @@
       dimsEl.textContent = `${term.cols}×${term.rows}`;
       setState('wait', 'Verbinde über SSH...');
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(`${proto}//${window.location.host}/ws/ssh/${hostId}?cols=${term.cols}&rows=${term.rows}`);
+      const params = new URLSearchParams(window.location.search);
+      const wsParams = new URLSearchParams({ cols: String(term.cols), rows: String(term.rows) });
+      if (params.get('cmd')) wsParams.set('cmd', params.get('cmd'));
+      ws = new WebSocket(`${proto}//${window.location.host}/ws/ssh/${hostId}?${wsParams.toString()}`);
       ws.binaryType = 'arraybuffer';
 
       ws.onopen = () => {

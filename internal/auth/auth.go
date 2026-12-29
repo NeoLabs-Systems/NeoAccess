@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
+	"github.com/NeoLabs-Systems/neolabs-go/lockout"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
 	"github.com/NeoLabs-Systems/neolabs-go/qrlogin"
 	"github.com/NeoLabs-Systems/neolabs-go/secretbox"
@@ -36,6 +38,7 @@ type Service struct {
 	db                *dbx.DB
 	box               *secretbox.Box
 	qrStore           *qrlogin.Store
+	lockout           lockout.Store
 	allowRegistration bool
 }
 
@@ -45,6 +48,7 @@ func New(db *dbx.DB, box *secretbox.Box, allowRegistration bool) *Service {
 		db:                db,
 		box:               box,
 		qrStore:           &qrlogin.Store{DB: db},
+		lockout:           lockout.Store{DB: db.W},
 		allowRegistration: allowRegistration,
 	}
 }
@@ -241,6 +245,16 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	lockKey := "login:" + strings.ToLower(body.Username)
+	if err := s.lockout.Attempt(r.Context(), lockKey, "login"); err != nil {
+		var le *lockout.LockedError
+		if errors.As(err, &le) {
+			w.Header().Set("Retry-After", strconv.Itoa(le.RetryAfter))
+			httpx.ErrorCode(w, le.Status(), le.Error(), le.Code())
+			return
+		}
+	}
+
 	var u User
 	var hash, totpSecretEnc string
 	var isAdmin, totpEnabled, disabled int
@@ -262,6 +276,7 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	if u.TotpEnabled {
 		if strings.TrimSpace(body.TotpCode) == "" {
+			_ = s.lockout.Clear(r.Context(), lockKey, "login")
 			httpx.WriteJSON(w, http.StatusOK, map[string]any{
 				"requiresTotp": true,
 			})
@@ -274,6 +289,7 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	_ = s.lockout.Clear(r.Context(), lockKey, "login")
 	if sess := sessionx.FromContext(r.Context()); sess != nil {
 		sess.Regenerate()
 		sess.Set(sessionUserKey, u.ID)
@@ -295,6 +311,28 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handle2FASetup(w http.ResponseWriter, r *http.Request) {
 	u, _ := UserFromContext(r.Context())
+	var body struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
+		return
+	}
+	confirmKey := lockout.ConfirmKey(strconv.FormatInt(u.ID, 10))
+	if err := s.lockout.Attempt(r.Context(), confirmKey, "password"); err != nil {
+		var le *lockout.LockedError
+		if errors.As(err, &le) {
+			w.Header().Set("Retry-After", strconv.Itoa(le.RetryAfter))
+			httpx.ErrorCode(w, le.Status(), le.Error(), le.Code())
+			return
+		}
+	}
+	var hash string
+	if err := s.db.R.QueryRowContext(r.Context(), `SELECT password_hash FROM users WHERE id = ?`, u.ID).Scan(&hash); err != nil || !passhash.Verify(hash, body.Password) {
+		httpx.ErrorCode(w, http.StatusUnauthorized, "Invalid password", "INVALID_CREDENTIALS")
+		return
+	}
+	_ = s.lockout.Clear(r.Context(), confirmKey, "password")
 	secret, err := totp.GenerateSecret()
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to generate 2FA secret")
@@ -354,11 +392,21 @@ func (s *Service) handle2FADisable(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
 		return
 	}
+	confirmKey := lockout.ConfirmKey(strconv.FormatInt(u.ID, 10))
+	if err := s.lockout.Attempt(r.Context(), confirmKey, "password"); err != nil {
+		var le *lockout.LockedError
+		if errors.As(err, &le) {
+			w.Header().Set("Retry-After", strconv.Itoa(le.RetryAfter))
+			httpx.ErrorCode(w, le.Status(), le.Error(), le.Code())
+			return
+		}
+	}
 	var hash string
 	if err := s.db.R.QueryRowContext(r.Context(), `SELECT password_hash FROM users WHERE id = ?`, u.ID).Scan(&hash); err != nil || !passhash.Verify(hash, body.Password) {
 		httpx.ErrorCode(w, http.StatusUnauthorized, "Invalid password", "INVALID_CREDENTIALS")
 		return
 	}
+	_ = s.lockout.Clear(r.Context(), confirmKey, "password")
 	if _, err := s.db.W.ExecContext(r.Context(), `UPDATE users SET totp_enabled = 0, totp_secret_enc = '' WHERE id = ?`, u.ID); err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to disable 2FA")
 		return

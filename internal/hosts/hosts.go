@@ -68,6 +68,73 @@ type Host struct {
 	UpdatedAt          string         `json:"updatedAt"`
 }
 
+// HasProtocol reports whether the host supports proto (either as its primary
+// protocol or in its multi-protocol config["protocols"] list).
+func (h Host) HasProtocol(proto string) bool {
+	if h.Protocol == proto {
+		return true
+	}
+	if h.Config == nil {
+		return false
+	}
+	raw, ok := h.Config["protocols"]
+	if !ok {
+		return false
+	}
+	switch list := raw.(type) {
+	case []any:
+		for _, item := range list {
+			if s, ok := item.(string); ok && strings.EqualFold(strings.TrimSpace(s), proto) {
+				return true
+			}
+		}
+	case []string:
+		for _, s := range list {
+			if strings.EqualFold(strings.TrimSpace(s), proto) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ProtocolPort resolves the port for a specific protocol on a multi-protocol host.
+func (h Host) ProtocolPort(proto string, fallback int) int {
+	if h.Config != nil {
+		key := proto + "Port"
+		if proto == ProtoARD {
+			if p := intFromConfig(h.Config, "vncPort"); p > 0 {
+				return p
+			}
+		}
+		if p := intFromConfig(h.Config, key); p > 0 {
+			return p
+		}
+	}
+	if h.Protocol == proto && h.Port > 0 && h.Port <= 65535 {
+		return h.Port
+	}
+	return fallback
+}
+
+func intFromConfig(cfg map[string]any, key string) int {
+	switch v := cfg[key].(type) {
+	case float64:
+		if int(v) > 0 && int(v) <= 65535 {
+			return int(v)
+		}
+	case int:
+		if v > 0 && v <= 65535 {
+			return v
+		}
+	case string:
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n > 0 && n <= 65535 {
+			return n
+		}
+	}
+	return 0
+}
+
 // ResolvedHost includes decrypted inline auth material for server-side protocol adapters.
 type ResolvedHost struct {
 	Host

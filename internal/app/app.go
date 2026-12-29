@@ -23,6 +23,7 @@ import (
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/health"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
+	"github.com/NeoLabs-Systems/neolabs-go/secheaders"
 	"github.com/NeoLabs-Systems/neolabs-go/secretbox"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
 	"github.com/NeoLabs-Systems/neolabs-go/webclient"
@@ -153,9 +154,18 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		http.NotFound(w, r)
 	})
 
+	secCfg := secheaders.Config{
+		ReferrerPolicy: "strict-origin-when-cross-origin",
+		CORP:           "same-site",
+	}
+	if cfg.SecureCookies {
+		secCfg.HSTSMaxAgeSeconds = 31536000
+	}
+
 	handler := httpx.Chain(
 		mux,
 		httpx.Recover(log),
+		secheaders.Middleware(secCfg),
 		httpx.APICaseGuard(),
 		httpx.MaxBody(4<<20),
 		sessMgr.Middleware,

@@ -274,9 +274,32 @@ class _SnippetsScreenState extends State<SnippetsScreen> {
                               },
                               onEdit: () => _openEditor(sn),
                               onDelete: () async {
-                                await widget.controller.deleteSnippet(sn.id);
-                                if (context.mounted) {
-                                  showNeoToast(context, t.commonDelete);
+                                final confirm = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: Text(t.commonDelete),
+                                    content: Text(
+                                      t.hostsDeleteConfirmBody(sn.name),
+                                    ),
+                                    actions: <Widget>[
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(false),
+                                        child: Text(t.commonCancel),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(true),
+                                        child: Text(t.commonDelete),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirm == true) {
+                                  await widget.controller.deleteSnippet(sn.id);
+                                  if (context.mounted) {
+                                    showNeoToast(context, t.commonDelete);
+                                  }
                                 }
                               },
                             ),

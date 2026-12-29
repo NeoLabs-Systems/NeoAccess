@@ -369,8 +369,10 @@ class _AdminScreenState extends State<AdminScreen> {
                         '—',
                         style: TextStyle(fontSize: 12.5, color: p.textMuted),
                       )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
+                    : Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
                           OutlinedButton(
                             onPressed: () async {
@@ -383,7 +385,6 @@ class _AdminScreenState extends State<AdminScreen> {
                               u.isAdmin ? t.adminRoleUser : t.adminMakeAdmin,
                             ),
                           ),
-                          const SizedBox(width: 6),
                           IconButton(
                             tooltip: u.disabled
                                 ? t.adminToggleEnable
@@ -404,8 +405,43 @@ class _AdminScreenState extends State<AdminScreen> {
                           IconButton(
                             tooltip: t.adminDeleteUser,
                             onPressed: () async {
-                              await widget.controller.api.deleteAdminUser(u.id);
-                              await _load();
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: Text(t.adminDeleteUser),
+                                  content: Text(
+                                    t.hostsDeleteConfirmBody(u.username),
+                                  ),
+                                  actions: <Widget>[
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(false),
+                                      child: Text(t.commonCancel),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(true),
+                                      child: Text(t.commonDelete),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm == true) {
+                                try {
+                                  await widget.controller.api.deleteAdminUser(
+                                    u.id,
+                                  );
+                                  await _load();
+                                } catch (e) {
+                                  if (mounted) {
+                                    showNeoToast(
+                                      context,
+                                      e.toString(),
+                                      isError: true,
+                                    );
+                                  }
+                                }
+                              }
                             },
                             icon: Icon(
                               Icons.delete_outline_rounded,
@@ -466,6 +502,7 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 }
 
+/// Pill-shaped tab chip matching NeoAgent & NeoRouter admin console 1:1.
 class _AdminTabChip extends StatelessWidget {
   const _AdminTabChip({
     required this.icon,
@@ -482,10 +519,9 @@ class _AdminTabChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = paletteOf(context);
-    final radius = BorderRadius.circular(NeoRadius.control);
+    final radius = BorderRadius.circular(NeoRadius.pill);
     return Material(
-      color: active ? p.accentMuted : p.bgCard,
-      borderRadius: radius,
+      color: Colors.transparent,
       child: InkWell(
         borderRadius: radius,
         onTap: onTap,
@@ -493,8 +529,9 @@ class _AdminTabChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
             borderRadius: radius,
+            color: active ? p.bgTertiary : Colors.transparent,
             border: Border.all(
-              color: active ? p.accent.withValues(alpha: 0.45) : p.border,
+              color: active ? p.borderLight : p.border,
             ),
           ),
           child: Row(
@@ -502,15 +539,17 @@ class _AdminTabChip extends StatelessWidget {
             children: <Widget>[
               Icon(
                 icon,
-                size: 16,
-                color: active ? p.accent : p.textMuted,
+                size: 15,
+                color: active ? p.textPrimary : p.textMuted,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 7),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  fontFamily: kNeoFontSans,
+                  package: kNeoFontPackage,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
                   color: active ? p.textPrimary : p.textSecondary,
                 ),
               ),

@@ -621,7 +621,10 @@ class AppL10nEn extends AppL10n {
       'Add a second step with an authenticator app like 1Password, Authy or Google Authenticator.';
 
   @override
-  String get settings2faEnableButton => 'Set up 2FA';
+  String get settings2faEnableButton => 'Enable 2FA';
+
+  @override
+  String get settings2faStartSetup => 'Start setup';
 
   @override
   String get settings2faDisableButton => 'Disable 2FA';
@@ -631,13 +634,16 @@ class AppL10nEn extends AppL10n {
       'Scan this QR code with your authenticator app or enter the secret manually:';
 
   @override
-  String get settings2faCodeLabel => '6-digit verification code';
+  String get settings2faCodeLabel => 'Authenticator code';
 
   @override
-  String get settings2faConfirmEnable => 'Verify & enable';
+  String get settings2faConfirmEnable => 'Enable 2FA';
 
   @override
-  String get settings2faDisablePasswordLabel => 'Confirm your password';
+  String get settingsCurrentPassword => 'Current password';
+
+  @override
+  String get settings2faDisablePasswordLabel => 'Current password';
 
   @override
   String get settings2faEnabledSuccess => 'Two-factor authentication enabled.';

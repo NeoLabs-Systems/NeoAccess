@@ -170,60 +170,31 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
             icon: Icons.cloud_off_rounded,
             title: t.commonServerUnreachable,
             description: _error!,
-            action: Column(
-              mainAxisSize: MainAxisSize.min,
+            action: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
               children: <Widget>[
-                if (_isTlsError && !_ignoreTls) ...<Widget>[
-                  Container(
-                    constraints: const BoxConstraints(maxWidth: 460),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.bgTertiary,
-                      borderRadius: BorderRadius.circular(NeoRadius.control),
-                      border: Border.all(color: p.border),
-                    ),
-                    child: SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        t.hostEditorIgnoreTls,
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                      value: _ignoreTls,
-                      onChanged: _savingTls ? null : _toggleIgnoreTls,
-                    ),
+                if (_isTlsError && !_ignoreTls)
+                  FilledButton.icon(
+                    onPressed: _savingTls
+                        ? null
+                        : () => _toggleIgnoreTls(true),
+                    icon: const Icon(Icons.verified_user_outlined, size: 16),
+                    label: Text(t.proxmoxIgnoreTlsRetry),
                   ),
-                  const SizedBox(height: 12),
-                ],
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  alignment: WrapAlignment.center,
-                  children: <Widget>[
-                    if (_isTlsError && !_ignoreTls)
-                      FilledButton.icon(
-                        onPressed: _savingTls
-                            ? null
-                            : () => _toggleIgnoreTls(true),
-                        icon: const Icon(Icons.verified_user_outlined, size: 16),
-                        label: Text(t.proxmoxIgnoreTlsRetry),
-                      ),
-                    OutlinedButton.icon(
-                      onPressed: _load,
-                      icon: const Icon(Icons.refresh_rounded, size: 16),
-                      label: Text(t.commonRefresh),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => widget.controller.openHostSession(
-                        host,
-                        protocolOverride: HostProtocol.ssh,
-                      ),
-                      icon: const Icon(Icons.terminal_rounded, size: 16),
-                      label: Text(t.proxmoxOpenSsh),
-                    ),
-                  ],
+                OutlinedButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: Text(t.commonRefresh),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => widget.controller.openHostSession(
+                    host,
+                    protocolOverride: HostProtocol.ssh,
+                  ),
+                  icon: const Icon(Icons.terminal_rounded, size: 16),
+                  label: Text(t.proxmoxOpenSsh),
                 ),
               ],
             ),
@@ -268,8 +239,9 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
+                        : Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
                             children: <Widget>[
                               if (!g.isRunning)
                                 FilledButton.icon(
@@ -281,6 +253,22 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
                                   label: Text(t.consoleProxmoxStart),
                                 )
                               else ...<Widget>[
+                                FilledButton.tonalIcon(
+                                  onPressed: () =>
+                                      widget.controller.openHostSession(
+                                        host,
+                                        protocolOverride: HostProtocol.ssh,
+                                        initialCommand: g.type == 'lxc'
+                                            ? 'pct enter ${g.vmid}'
+                                            : 'qm terminal ${g.vmid}',
+                                        customTitle: '${g.name} (${g.vmid})',
+                                      ),
+                                  icon: const Icon(
+                                    Icons.terminal_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(t.navConsole),
+                                ),
                                 OutlinedButton.icon(
                                   onPressed: () => _powerAction(g, 'reboot'),
                                   icon: const Icon(
@@ -289,7 +277,6 @@ class _ProxmoxPaneState extends State<ProxmoxPane> {
                                   ),
                                   label: Text(t.consoleProxmoxReboot),
                                 ),
-                                const SizedBox(width: 8),
                                 OutlinedButton.icon(
                                   onPressed: () => _powerAction(g, 'stop'),
                                   icon: Icon(

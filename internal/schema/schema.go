@@ -14,6 +14,7 @@ func Steps() []dbx.Step {
 		migration002HostAuthAndConfig,
 		migration003TotpAndAdmin,
 		migration004QrLogin,
+		migration005LoginFailures,
 	}
 }
 
@@ -161,4 +162,21 @@ func migration004QrLogin(ctx context.Context, tx *sql.Tx) error {
 		created_at TEXT DEFAULT (datetime('now'))
 	)`)
 	return err
+}
+
+func migration005LoginFailures(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS login_failures (
+			account_key TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			failed_at_ms INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_login_failures_key_time ON login_failures(account_key, failed_at_ms)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
 }

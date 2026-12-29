@@ -143,7 +143,10 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
       case HostProtocol.ssh:
         return SshTerminalPane(
           key: ValueKey<String>('ssh-${session.id}'),
-          viewerUrl: widget.controller.api.sshViewerUrl(session.host.id),
+          viewerUrl: widget.controller.api.sshViewerUrl(
+            session.host.id,
+            cmd: session.initialCommand,
+          ),
           sessionKey: session.id,
         );
       case HostProtocol.vnc:
@@ -227,7 +230,7 @@ class _SessionTabPill extends StatelessWidget {
               const SizedBox(width: 4),
               InkWell(
                 onTap: onClose,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(NeoRadius.tag),
                 child: Padding(
                   padding: const EdgeInsets.all(4),
                   child: Icon(Icons.close_rounded, size: 14, color: p.textMuted),

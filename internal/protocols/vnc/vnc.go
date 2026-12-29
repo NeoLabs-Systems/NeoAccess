@@ -83,7 +83,7 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Host not found", http.StatusNotFound)
 		return
 	}
-	if target.Protocol != hosts.ProtoVNC && target.Protocol != hosts.ProtoARD {
+	if !target.HasProtocol(hosts.ProtoVNC) && !target.HasProtocol(hosts.ProtoARD) {
 		http.Error(w, "Host is not VNC or ARD", http.StatusBadRequest)
 		return
 	}
@@ -98,13 +98,14 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	go ws.KeepAlive(ctx, 25*time.Second)
 
+	vncPort := target.ProtocolPort(hosts.ProtoVNC, 5900)
 	_ = ws.SendJSON(map[string]any{
 		"type":   "status",
 		"status": "connecting",
-		"detail": fmt.Sprintf("Verbinde zu %s:%d...", target.Hostname, target.Port),
+		"detail": fmt.Sprintf("Verbinde zu %s:%d...", target.Hostname, vncPort),
 	})
 
-	addr := net.JoinHostPort(target.Hostname, strconv.Itoa(target.Port))
+	addr := net.JoinHostPort(target.Hostname, strconv.Itoa(vncPort))
 	tcpConn, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", addr)
 	if err != nil {
 		_ = ws.SendJSON(map[string]any{"type": "error", "message": fmt.Sprintf("TCP-Verbindung fehlgeschlagen: %v", err)})

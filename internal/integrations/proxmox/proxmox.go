@@ -54,7 +54,7 @@ func (s *Service) handleResources(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusNotFound, "Proxmox host not found", "NOT_FOUND")
 		return
 	}
-	if target.Protocol != hosts.ProtoProxmox {
+	if !target.HasProtocol(hosts.ProtoProxmox) {
 		httpx.ErrorCode(w, http.StatusBadRequest, "Host is not a Proxmox VE integration", "BAD_REQUEST")
 		return
 	}

@@ -112,7 +112,7 @@ func (g *Gateway) handleQuickExec(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusNotFound, "Host not found", "NOT_FOUND")
 		return
 	}
-	if target.Protocol != hosts.ProtoSSH && target.Protocol != hosts.ProtoProxmox {
+	if !target.HasProtocol(hosts.ProtoSSH) && !target.HasProtocol(hosts.ProtoProxmox) {
 		httpx.ErrorCode(w, http.StatusBadRequest, "Quick-Exec requires an SSH or Proxmox host", "UNSUPPORTED_PROTOCOL")
 		return
 	}
@@ -176,7 +176,7 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Host not found", http.StatusNotFound)
 		return
 	}
-	if target.Protocol != hosts.ProtoSSH && target.Protocol != hosts.ProtoProxmox {
+	if !target.HasProtocol(hosts.ProtoSSH) && !target.HasProtocol(hosts.ProtoProxmox) {
 		http.Error(w, "Host does not support SSH", http.StatusBadRequest)
 		return
 	}
@@ -264,6 +264,10 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	// Optional startup command configured on host.
 	if startup, ok := target.Config["startupCommand"].(string); ok && strings.TrimSpace(startup) != "" {
 		_, _ = io.WriteString(stdin, strings.TrimSpace(startup)+"\n")
+	}
+	// Optional session-specific command (e.g. Proxmox LXC/VM console via pct enter / qm terminal).
+	if cmd := strings.TrimSpace(r.URL.Query().Get("cmd")); cmd != "" {
+		_, _ = io.WriteString(stdin, cmd+"\n")
 	}
 
 	sessionID := uuid.NewString()
@@ -355,23 +359,7 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 }
 
 func resolveSSHPort(target hosts.ResolvedHost) int {
-	if target.Protocol == hosts.ProtoProxmox {
-		switch v := target.Config["sshPort"].(type) {
-		case float64:
-			if int(v) > 0 && int(v) <= 65535 {
-				return int(v)
-			}
-		case int:
-			if v > 0 && v <= 65535 {
-				return v
-			}
-		}
-		return 22
-	}
-	if target.Port > 0 {
-		return target.Port
-	}
-	return 22
+	return target.ProtocolPort(hosts.ProtoSSH, 22)
 }
 
 func resolveSSHUser(target hosts.ResolvedHost, fallback string) string {

@@ -16,18 +16,26 @@ class ConsoleTabSession {
     required this.id,
     required this.host,
     this.protocolOverride,
+    this.initialCommand,
+    this.customTitle,
   });
 
   final String id;
   final HostItem host;
   final HostProtocol? protocolOverride;
+  final String? initialCommand;
+  final String? customTitle;
 
   HostProtocol get effectiveProtocol => protocolOverride ?? host.protocol;
 
-  String get tabLabel =>
-      protocolOverride != null && protocolOverride != host.protocol
-      ? '${host.name} (${protocolOverride!.label})'
-      : host.name;
+  String get tabLabel {
+    if (customTitle != null && customTitle!.trim().isNotEmpty) {
+      return customTitle!.trim();
+    }
+    return protocolOverride != null && protocolOverride != host.protocol
+        ? '${host.name} (${protocolOverride!.label})'
+        : host.name;
+  }
 
   void sendText(String text, {bool execute = false}) {
     final payload = execute && !text.endsWith('\n') ? '$text\r' : text;
@@ -84,8 +92,8 @@ class NeoAccessController extends ChangeNotifier {
   List<HostItem> get sshHosts => _hosts
       .where(
         (h) =>
-            h.protocol == HostProtocol.ssh ||
-            h.protocol == HostProtocol.proxmox,
+            h.enabledProtocols.contains(HostProtocol.ssh) ||
+            h.enabledProtocols.contains(HostProtocol.proxmox),
       )
       .toList();
   List<SnippetItem> get snippets => _snippets;
@@ -332,12 +340,19 @@ class NeoAccessController extends ChangeNotifier {
     );
   }
 
-  void openHostSession(HostItem host, {HostProtocol? protocolOverride}) {
+  void openHostSession(
+    HostItem host, {
+    HostProtocol? protocolOverride,
+    String? initialCommand,
+    String? customTitle,
+  }) {
     _sessionCounter++;
     final sess = ConsoleTabSession(
       id: 'sess-$_sessionCounter-${host.id}',
       host: host,
       protocolOverride: protocolOverride,
+      initialCommand: initialCommand,
+      customTitle: customTitle,
     );
     _sessions.add(sess);
     _activeSessionId = sess.id;

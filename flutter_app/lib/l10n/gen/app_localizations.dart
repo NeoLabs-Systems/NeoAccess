@@ -1252,8 +1252,14 @@ abstract class AppL10n {
   /// No description provided for @settings2faEnableButton.
   ///
   /// In en, this message translates to:
-  /// **'Set up 2FA'**
+  /// **'Enable 2FA'**
   String get settings2faEnableButton;
+
+  /// No description provided for @settings2faStartSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Start setup'**
+  String get settings2faStartSetup;
 
   /// No description provided for @settings2faDisableButton.
   ///
@@ -1270,19 +1276,25 @@ abstract class AppL10n {
   /// No description provided for @settings2faCodeLabel.
   ///
   /// In en, this message translates to:
-  /// **'6-digit verification code'**
+  /// **'Authenticator code'**
   String get settings2faCodeLabel;
 
   /// No description provided for @settings2faConfirmEnable.
   ///
   /// In en, this message translates to:
-  /// **'Verify & enable'**
+  /// **'Enable 2FA'**
   String get settings2faConfirmEnable;
+
+  /// No description provided for @settingsCurrentPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get settingsCurrentPassword;
 
   /// No description provided for @settings2faDisablePasswordLabel.
   ///
   /// In en, this message translates to:
-  /// **'Confirm your password'**
+  /// **'Current password'**
   String get settings2faDisablePasswordLabel;
 
   /// No description provided for @settings2faEnabledSuccess.

@@ -118,7 +118,12 @@ class NeoAccessApi {
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
-  String sshViewerUrl(String hostId) => '$_baseUrl/viewer/ssh/$hostId';
+  String sshViewerUrl(String hostId, {String? cmd}) {
+    final base = '$_baseUrl/viewer/ssh/$hostId';
+    if (cmd == null || cmd.trim().isEmpty) return base;
+    return '$base?cmd=${Uri.encodeQueryComponent(cmd.trim())}';
+  }
+
   String vncViewerUrl(String hostId) => '$_baseUrl/viewer/vnc/$hostId';
 
   Future<Map<String, dynamic>> login({
@@ -143,7 +148,11 @@ class NeoAccessApi {
     return AccessUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
-  Future<Map<String, dynamic>> setup2FA() => _json('POST', '/api/auth/2fa/setup');
+  Future<Map<String, dynamic>> setup2FA(String password) => _json(
+    'POST',
+    '/api/auth/2fa/setup',
+    body: <String, dynamic>{'password': password},
+  );
 
   Future<AccessUser> enable2FA(String code) async {
     final data = await _json(

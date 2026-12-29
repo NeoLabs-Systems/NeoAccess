@@ -110,6 +110,74 @@ class _HostsScreenState extends State<HostsScreen> {
     }
   }
 
+  Future<void> _connectHost(HostItem host) async {
+    final protos = host.enabledProtocols;
+    if (protos.length <= 1) {
+      widget.controller.openHostSession(host);
+      return;
+    }
+    final picked = await showDialog<HostProtocol>(
+      context: context,
+      builder: (ctx) {
+        final p = paletteOf(ctx);
+        final t = AppL10n.of(ctx);
+        return AlertDialog(
+          title: Text('${t.commonConnect} · ${host.name}'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int i = 0; i < protos.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(ctx).pop(protos[i]),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        ProtocolBadge(protocol: protos[i], compact: true),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            protos[i].label,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: p.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(t.commonCancel),
+            ),
+          ],
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      widget.controller.openHostSession(host, protocolOverride: picked);
+    }
+  }
+
   Future<void> _deleteHost(HostItem host) async {
     final t = AppL10n.of(context);
     final confirm = await showDialog<bool>(
@@ -143,15 +211,10 @@ class _HostsScreenState extends State<HostsScreen> {
     final groups = List<HostGroup>.from(widget.controller.groups)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
-    // Organize hosts into folder sections (only non-empty folders shown)
+    // Organize hosts into sections: ungrouped servers first at the top,
+    // followed by folders alphabetically below.
     final sections = <({String id, String title, bool isFolder, List<HostItem> items})>[];
     final knownGroupIds = groups.map((g) => g.id).toSet();
-    for (final g in groups) {
-      final items = hosts.where((h) => h.groupId == g.id).toList();
-      if (items.isNotEmpty) {
-        sections.add((id: g.id, title: g.name, isFolder: true, items: items));
-      }
-    }
     final ungrouped = hosts
         .where((h) => h.groupId == null || !knownGroupIds.contains(h.groupId))
         .toList();
@@ -163,15 +226,28 @@ class _HostsScreenState extends State<HostsScreen> {
         items: ungrouped,
       ));
     }
+    for (final g in groups) {
+      final items = hosts.where((h) => h.groupId == g.id).toList();
+      if (items.isNotEmpty) {
+        sections.add((id: g.id, title: g.name, isFolder: true, items: items));
+      }
+    }
     final showSectionHeaders =
-        groups.isNotEmpty && (sections.length > 1 || (sections.length == 1 && sections.first.isFolder));
+        groups.isNotEmpty &&
+        (sections.length > 1 || (sections.length == 1 && sections.first.isFolder));
+    final isMobile = MediaQuery.sizeOf(context).width < NeoBreakpoints.mobile;
 
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: kNeoContentMaxWidth),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(28, 28, 28, 40),
+          padding: EdgeInsets.fromLTRB(
+            isMobile ? 16 : 28,
+            isMobile ? 18 : 28,
+            isMobile ? 16 : 28,
+            40,
+          ),
           children: <Widget>[
             NeoAccessPageHeader(
               eyebrow: t.appTitle,
@@ -198,7 +274,7 @@ class _HostsScreenState extends State<HostsScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
                 SizedBox(
-                  width: 320,
+                  width: isMobile ? double.infinity : 300,
                   child: TextField(
                     controller: _searchCtrl,
                     onChanged: (_) => setState(() {}),
@@ -242,42 +318,21 @@ class _HostsScreenState extends State<HostsScreen> {
                   onSelectionChanged: (s) =>
                       setState(() => _selectedCategory = s.first),
                 ),
-                PopupMenuButton<_HostSort>(
-                  tooltip: t.hostsSortName,
-                  initialValue: _sort,
-                  onSelected: (v) => setState(() => _sort = v),
-                  itemBuilder: (_) => <PopupMenuEntry<_HostSort>>[
-                    PopupMenuItem(
+                SegmentedButton<_HostSort>(
+                  showSelectedIcon: false,
+                  segments: <ButtonSegment<_HostSort>>[
+                    ButtonSegment<_HostSort>(
                       value: _HostSort.name,
-                      child: Text(t.hostsSortName),
+                      label: Text(t.hostsSortName),
                     ),
-                    PopupMenuItem(
+                    ButtonSegment<_HostSort>(
                       value: _HostSort.protocol,
-                      child: Text(t.hostsSortProtocol),
+                      label: Text(t.hostsSortProtocol),
                     ),
                   ],
-                  child: Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: p.bgCard,
-                      borderRadius: BorderRadius.circular(NeoRadius.control),
-                      border: Border.all(color: p.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(Icons.sort_rounded, size: 16, color: p.textSecondary),
-                        const SizedBox(width: 6),
-                        Text(
-                          _sort == _HostSort.name
-                              ? t.hostsSortName
-                              : t.hostsSortProtocol,
-                          style: TextStyle(fontSize: 13, color: p.textPrimary),
-                        ),
-                      ],
-                    ),
-                  ),
+                  selected: <_HostSort>{_sort},
+                  onSelectionChanged: (s) =>
+                      setState(() => _sort = s.first),
                 ),
                 SegmentedButton<bool>(
                   showSelectedIcon: false,
@@ -338,7 +393,7 @@ class _HostsScreenState extends State<HostsScreen> {
                     _HostListView(
                       hosts: sections[idx].items,
                       controller: widget.controller,
-                      onConnect: widget.controller.openHostSession,
+                      onConnect: _connectHost,
                       onStats: (h) => showHostStatsDialog(
                         context,
                         controller: widget.controller,
@@ -368,8 +423,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                   child: _HostCard(
                                     host: h,
                                     controller: widget.controller,
-                                    onConnect: () =>
-                                        widget.controller.openHostSession(h),
+                                    onConnect: () => _connectHost(h),
                                     onStats: () => showHostStatsDialog(
                                       context,
                                       controller: widget.controller,
@@ -500,24 +554,29 @@ class _HostCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              ProtocolBadge(protocol: host.protocol, compact: true),
-              const SizedBox(width: 8),
-              if (host.tags.isNotEmpty)
-                Expanded(
-                  child: Text(
-                    host.tags.take(2).map((tag) => '#$tag').join(' '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: kNeoFontMono,
-                      package: kNeoFontPackage,
-                      fontSize: 11,
-                      color: p.textMuted,
-                    ),
-                  ),
-                )
-              else
-                const Spacer(),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    for (final proto in host.enabledProtocols)
+                      ProtocolBadge(protocol: proto, compact: true),
+                    if (host.tags.isNotEmpty)
+                      Text(
+                        host.tags.take(2).map((tag) => '#$tag').join(' '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: kNeoFontMono,
+                          package: kNeoFontPackage,
+                          fontSize: 11,
+                          color: p.textMuted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               SizedBox(
                 width: 28,
                 height: 28,

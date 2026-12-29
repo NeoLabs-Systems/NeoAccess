@@ -64,11 +64,18 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
           themeMode: _controller.themeController.mode,
           theme: NeoLabsTheme.build(Brightness.light),
           darkTheme: NeoLabsTheme.build(Brightness.dark),
-          builder: (context, child) => NeoFestiveOverlay(
-            controller: _controller.festiveController,
-            palette: paletteOf(context),
-            child: child ?? const SizedBox.shrink(),
-          ),
+          builder: (context, child) {
+            final content = child ?? const SizedBox.shrink();
+            final onActiveConsole =
+                _controller.activeTab == AppTab.console &&
+                _controller.sessions.isNotEmpty;
+            if (onActiveConsole) return content;
+            return NeoFestiveOverlay(
+              controller: _controller.festiveController,
+              palette: paletteOf(context),
+              child: content,
+            );
+          },
           home: _buildHome(),
         );
       },

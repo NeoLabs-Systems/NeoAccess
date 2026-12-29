@@ -32,6 +32,8 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
 
   HostCategory _category = HostCategory.remote;
   HostProtocol _protocol = HostProtocol.ssh;
+  final Set<HostProtocol> _selectedProtocols = <HostProtocol>{HostProtocol.ssh};
+  final _vncPortCtrl = TextEditingController();
   String? _groupId;
 
   final _usernameCtrl = TextEditingController();
@@ -64,6 +66,9 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     if (h != null) {
       _category = h.category;
       _protocol = h.protocol;
+      _selectedProtocols
+        ..clear()
+        ..addAll(h.enabledProtocols);
       _nameCtrl.text = h.name;
       _hostnameCtrl.text = h.hostname;
       _portCtrl.text = h.port.toString();
@@ -81,6 +86,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       _proxmoxRealmCtrl.text = (cfg['proxmoxRealm'] as String?) ?? 'pam';
       _proxmoxSshPortCtrl.text = (cfg['sshPort']?.toString()) ?? '22';
       _proxmoxSshUserCtrl.text = (cfg['sshUser'] as String?) ?? '';
+      _vncPortCtrl.text = (cfg['vncPort']?.toString()) ?? '5900';
       _wolMacCtrl.text = (cfg['wolMac'] as String?) ?? '';
       _tlsVerify = cfg['tlsVerify'] == true;
       _vncViewOnly = cfg['viewOnly'] == true;
@@ -90,6 +96,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       _keepaliveCtrl.text = '30';
       _proxmoxRealmCtrl.text = 'pam';
       _proxmoxSshPortCtrl.text = '22';
+      _vncPortCtrl.text = '5900';
       _tlsVerify = false;
     }
   }
@@ -111,23 +118,21 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     _proxmoxRealmCtrl.dispose();
     _proxmoxSshPortCtrl.dispose();
     _proxmoxSshUserCtrl.dispose();
+    _vncPortCtrl.dispose();
     _wolMacCtrl.dispose();
     _notesCtrl.dispose();
     super.dispose();
   }
 
   List<HostAuthType> _allowedAuthTypes() {
-    switch (_protocol) {
-      case HostProtocol.ssh:
-        return const [HostAuthType.password, HostAuthType.sshKey];
-      case HostProtocol.vnc:
-      case HostProtocol.ard:
-        return const [HostAuthType.password, HostAuthType.none];
-      case HostProtocol.proxmox:
-        return const [HostAuthType.apiToken, HostAuthType.password];
-      case HostProtocol.jetkvm:
-        return const [HostAuthType.apiToken, HostAuthType.password, HostAuthType.none];
+    if (_selectedProtocols.contains(HostProtocol.proxmox) ||
+        _selectedProtocols.contains(HostProtocol.jetkvm)) {
+      return const [HostAuthType.apiToken, HostAuthType.password, HostAuthType.sshKey];
     }
+    if (_selectedProtocols.contains(HostProtocol.ssh)) {
+      return const [HostAuthType.password, HostAuthType.sshKey];
+    }
+    return const [HostAuthType.password, HostAuthType.none];
   }
 
   void _selectCategory(HostCategory next) {
@@ -135,13 +140,38 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     final protos = HostProtocol.forCategory(next);
     setState(() {
       _category = next;
+      _selectedProtocols
+        ..clear()
+        ..add(protos.first);
       _selectProtocolInternal(protos.first);
+    });
+  }
+
+  void _toggleProtocol(HostProtocol proto) {
+    setState(() {
+      if (_selectedProtocols.contains(proto)) {
+        if (_selectedProtocols.length == 1) return; // keep at least one
+        _selectedProtocols.remove(proto);
+        if (_protocol == proto) {
+          _selectProtocolInternal(_selectedProtocols.first);
+        }
+      } else {
+        _selectedProtocols.add(proto);
+        if (proto == HostProtocol.proxmox || proto == HostProtocol.jetkvm) {
+          _category = HostCategory.platform;
+        }
+      }
+      final allowed = _allowedAuthTypes();
+      if (!allowed.contains(_authType)) {
+        _authType = allowed.first;
+      }
     });
   }
 
   void _selectProtocolInternal(HostProtocol proto) {
     final prevDefault = _protocol.defaultPort.toString();
     _protocol = proto;
+    _selectedProtocols.add(proto);
     _category = proto.category;
     if (_portCtrl.text.trim().isEmpty || _portCtrl.text.trim() == prevDefault) {
       _portCtrl.text = proto.defaultPort.toString();
@@ -174,8 +204,10 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
   }
 
   Map<String, dynamic> _buildConfigMap() {
-    final cfg = <String, dynamic>{};
-    if (_protocol == HostProtocol.ssh) {
+    final cfg = <String, dynamic>{
+      'protocols': _selectedProtocols.map((p) => p.value).toList(),
+    };
+    if (_selectedProtocols.contains(HostProtocol.ssh)) {
       if (_startupCmdCtrl.text.trim().isNotEmpty) {
         cfg['startupCommand'] = _startupCmdCtrl.text.trim();
       }
@@ -184,11 +216,20 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       }
       final ka = int.tryParse(_keepaliveCtrl.text.trim());
       if (ka != null && ka > 0) cfg['keepaliveSeconds'] = ka;
+      if (_protocol != HostProtocol.ssh) {
+        final sp = int.tryParse(_proxmoxSshPortCtrl.text.trim());
+        if (sp != null && sp > 0 && sp <= 65535) cfg['sshPort'] = sp;
+      }
     }
-    if (_protocol == HostProtocol.vnc || _protocol == HostProtocol.ard) {
+    if (_selectedProtocols.contains(HostProtocol.vnc) ||
+        _selectedProtocols.contains(HostProtocol.ard)) {
       cfg['viewOnly'] = _vncViewOnly;
+      if (_protocol != HostProtocol.vnc && _protocol != HostProtocol.ard) {
+        final vp = int.tryParse(_vncPortCtrl.text.trim());
+        if (vp != null && vp > 0 && vp <= 65535) cfg['vncPort'] = vp;
+      }
     }
-    if (_protocol == HostProtocol.proxmox) {
+    if (_selectedProtocols.contains(HostProtocol.proxmox)) {
       if (_proxmoxNodeCtrl.text.trim().isNotEmpty) {
         cfg['proxmoxNode'] = _proxmoxNodeCtrl.text.trim();
       }
@@ -204,7 +245,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       }
       cfg['tlsVerify'] = _tlsVerify;
     }
-    if (_protocol == HostProtocol.jetkvm) {
+    if (_selectedProtocols.contains(HostProtocol.jetkvm)) {
       cfg['tlsVerify'] = _tlsVerify;
     }
     if (_wolMacCtrl.text.trim().isNotEmpty) {
@@ -477,7 +518,6 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
     bool isEdit,
   ) {
     final groups = widget.controller.groups;
-    final protos = HostProtocol.forCategory(_category);
 
     return <Widget>[
       if (!isEdit) ...<Widget>[
@@ -527,11 +567,11 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
       Wrap(
         spacing: 8,
         runSpacing: 8,
-        children: protos.map((proto) {
-          return ChoiceChip(
-            selected: _protocol == proto,
+        children: HostProtocol.values.map((proto) {
+          return FilterChip(
+            selected: _selectedProtocols.contains(proto),
             label: Text(proto.label),
-            onSelected: (_) => setState(() => _selectProtocolInternal(proto)),
+            onSelected: (_) => _toggleProtocol(proto),
           );
         }).toList(),
       ),
@@ -571,11 +611,67 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
                 package: kNeoFontPackage,
                 fontSize: 13.5,
               ),
-              decoration: InputDecoration(labelText: t.hostEditorPort),
+              decoration: InputDecoration(
+                labelText: _selectedProtocols.length > 1
+                    ? '${_protocol.shortLabel} ${t.hostEditorPort}'
+                    : t.hostEditorPort,
+              ),
             ),
           ),
         ],
       ),
+      if (_selectedProtocols.length > 1 &&
+          ((_selectedProtocols.contains(HostProtocol.ssh) &&
+                  _protocol != HostProtocol.ssh) ||
+              ((_selectedProtocols.contains(HostProtocol.vnc) ||
+                      _selectedProtocols.contains(HostProtocol.ard)) &&
+                  _protocol != HostProtocol.vnc &&
+                  _protocol != HostProtocol.ard))) ...<Widget>[
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            if (_selectedProtocols.contains(HostProtocol.ssh) &&
+                _protocol != HostProtocol.ssh)
+              Expanded(
+                child: TextField(
+                  controller: _proxmoxSshPortCtrl,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(
+                    fontFamily: kNeoFontMono,
+                    package: kNeoFontPackage,
+                    fontSize: 13.5,
+                  ),
+                  decoration: InputDecoration(labelText: t.hostEditorSshPort),
+                ),
+              ),
+            if (_selectedProtocols.contains(HostProtocol.ssh) &&
+                _protocol != HostProtocol.ssh &&
+                (_selectedProtocols.contains(HostProtocol.vnc) ||
+                    _selectedProtocols.contains(HostProtocol.ard)) &&
+                _protocol != HostProtocol.vnc &&
+                _protocol != HostProtocol.ard)
+              const SizedBox(width: 12),
+            if ((_selectedProtocols.contains(HostProtocol.vnc) ||
+                    _selectedProtocols.contains(HostProtocol.ard)) &&
+                _protocol != HostProtocol.vnc &&
+                _protocol != HostProtocol.ard)
+              Expanded(
+                child: TextField(
+                  controller: _vncPortCtrl,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(
+                    fontFamily: kNeoFontMono,
+                    package: kNeoFontPackage,
+                    fontSize: 13.5,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'VNC / ARD ${t.hostEditorPort}',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
       const SizedBox(height: 12),
       Row(
         children: <Widget>[
@@ -612,7 +708,7 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
           ),
         ],
       ),
-      if (_protocol == HostProtocol.proxmox) ...<Widget>[
+      if (_selectedProtocols.contains(HostProtocol.proxmox)) ...<Widget>[
         const SizedBox(height: 12),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -820,13 +916,6 @@ class _HostEditorDialogState extends State<HostEditorDialog> {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 8),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t.hostEditorIgnoreTls),
-          value: !_tlsVerify,
-          onChanged: (ignore) => setState(() => _tlsVerify = !ignore),
         ),
         const SizedBox(height: 12),
       ],

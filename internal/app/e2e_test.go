@@ -54,7 +54,9 @@ func TestFullEndToEndSSHVNCProxmox2FAAdmin(t *testing.T) {
 	}, http.StatusCreated)
 
 	// 2. Test 2FA TOTP enrollment + login challenge
-	setup2FA := postJSON(t, client, ts.URL+"/api/auth/2fa/setup", map[string]any{}, http.StatusOK)
+	setup2FA := postJSON(t, client, ts.URL+"/api/auth/2fa/setup", map[string]any{
+		"password": "AdminPassword123!",
+	}, http.StatusOK)
 	secret := setup2FA["secret"].(string)
 	code, err := totp.Code(secret, time.Now())
 	if err != nil {
