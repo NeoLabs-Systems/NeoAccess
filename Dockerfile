@@ -20,10 +20,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY --from=go-builder /out/neoaccess /usr/local/bin/neoaccess
 COPY --from=web-builder /src/flutter_app/build/web /app/web
+COPY landing/ /app/landing
 
 ENV NEOACCESS_ADDR=0.0.0.0:8090
 ENV NEOACCESS_DATA_DIR=/data
 ENV NEOACCESS_APP_DIR=/app/web
+ENV NEOACCESS_LANDING_DIR=/app/landing
+ENV NEOACCESS_CONTAINER=true
 
 VOLUME ["/data"]
 EXPOSE 8090

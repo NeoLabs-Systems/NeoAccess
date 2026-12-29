@@ -480,5 +480,17 @@ class NeoAccessApi {
     await _json('POST', '/api/extensions/wake-on-lan/wake/$hostId');
   }
 
+  // Server updates (shared NeoLabs update contract)
+  Future<Map<String, dynamic>> updateStatus() => _json('GET', '/api/admin/update');
+
+  Future<Map<String, dynamic>> checkForUpdate() =>
+      _json('POST', '/api/admin/update/check');
+
+  Future<Map<String, dynamic>> startUpdate() =>
+      _json('POST', '/api/admin/update');
+
+  Future<Map<String, dynamic>> setUpdateChannel(String channel) =>
+      _json('PUT', '/api/admin/update/channel', body: <String, dynamic>{'channel': channel});
+
   Future<void> close() => _http.close();
 }

@@ -332,5 +332,66 @@
   },
 
   "paletteHint": "Jump to a server, snippet or page…",
-  "paletteEmpty": "No matching results."
+  "paletteEmpty": "No matching results.",
+
+  "updatesTitle": "Server updates",
+  "updatesHint": "Check GitHub Releases for new NeoAccess server versions or switch release channels.",
+  "updateChannel": "Release channel",
+  "updateChannelHint": "Stable follows official releases; Beta includes preview builds.",
+  "channelStable": "Stable",
+  "channelBeta": "Beta",
+  "updateCheckNow": "Check now",
+  "updateNeverChecked": "Not checked yet",
+  "lastChecked": "Last checked {ago}",
+  "@lastChecked": {
+    "placeholders": {
+      "ago": { "type": "String" }
+    }
+  },
+  "updateUpToDate": "Up to date",
+  "updateCheckFailed": "Couldn't reach GitHub Releases. Try again later.",
+  "updateDetails": "Details",
+  "updateContainerTitle": "Managed by container image",
+  "updateContainerHint": "Pull the latest ghcr.io/neolabs-systems/neoaccess image and recreate the container to update.",
+  "updateNotGitTitle": "Manual update required",
+  "updateNotGitHint": "Download the latest NeoAccess binary from the Download Centre or GitHub Releases.",
+  "updateReadyTitle": "Update available",
+  "updateReadySubtitle": "A newer NeoAccess release is ready to install.",
+  "updateWhatsNew": "What's new",
+  "updateNow": "Update now",
+  "updateConfirmTitle": "Update NeoAccess now?",
+  "updateConfirmMessage": "The server binary will be replaced and NeoAccess will briefly restart.",
+  "updatingTitle": "Updating NeoAccess…",
+  "updatingToTitle": "Updating to {version}…",
+  "@updatingToTitle": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "updateReconnecting": "Waiting for the server to come back…",
+  "updateHandsOff": "You can keep this tab open — it will reconnect automatically.",
+  "updateDoneTitle": "Update complete",
+  "updateDoneReloading": "NeoAccess has been updated. Reloading…",
+  "updateReload": "Reload",
+  "updateFailedTitle": "Update failed",
+  "updateRetry": "Retry",
+  "timeJustNow": "just now",
+  "timeMinutesAgo": "{count}m ago",
+  "@timeMinutesAgo": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "timeHoursAgo": "{count}h ago",
+  "@timeHoursAgo": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "timeDaysAgo": "{count}d ago",
+  "@timeDaysAgo": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  }
 }

@@ -5,6 +5,7 @@ import '../../app/app_controller.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
 import '../../l10n/gen/app_localizations.dart';
+import 'admin_update.dart';
 
 enum _AdminTab { users, server }
 
@@ -36,6 +37,9 @@ class AdminScreen extends StatefulWidget {
 
 class _AdminScreenState extends State<AdminScreen> {
   final TextEditingController _search = TextEditingController();
+  late final NeoUpdateController _updates = createNeoAccessUpdateController(
+    widget.controller.api,
+  );
   _AdminTab _tab = _AdminTab.users;
   bool _loading = true;
   String? _error;
@@ -47,10 +51,12 @@ class _AdminScreenState extends State<AdminScreen> {
   void initState() {
     super.initState();
     _load();
+    _updates.load();
   }
 
   @override
   void dispose() {
+    _updates.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -203,7 +209,7 @@ class _AdminScreenState extends State<AdminScreen> {
       _AdminSearchEntry(
         t.adminNavSettings,
         _AdminTab.server,
-        'version status resources server',
+        'version status resources server update channel release',
       ),
     ];
 
@@ -225,7 +231,14 @@ class _AdminScreenState extends State<AdminScreen> {
               t.adminSubtitle,
               style: TextStyle(fontSize: 14, color: p.textSecondary, height: 1.45),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            NeoUpdateBanner(
+              palette: p,
+              controller: _updates,
+              strings: neoAccessUpdateStrings(t),
+              onReload: _load,
+            ),
+            const SizedBox(height: 4),
             TextField(
               controller: _search,
               onChanged: (_) => setState(() {}),
@@ -478,24 +491,34 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   Widget _buildServerTab(NeoLabsPalette p, AppL10n t) {
-    return NeoSettingsGroup(
-      palette: p,
-      title: t.settingsSystemServer,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        NeoSettingsRow(
+        NeoSettingsGroup(
           palette: p,
-          label: t.adminMetricVersion,
-          description: '${_overview['version'] ?? '-'}',
+          title: t.settingsSystemServer,
+          children: <Widget>[
+            NeoSettingsRow(
+              palette: p,
+              label: t.adminMetricVersion,
+              description: '${_overview['version'] ?? '-'}',
+            ),
+            NeoSettingsRow(
+              palette: p,
+              label: t.adminMetricUsers,
+              description: '${_overview['userCount'] ?? 0}',
+            ),
+            NeoSettingsRow(
+              palette: p,
+              label: t.adminMetricServers,
+              description: '${_overview['hostCount'] ?? 0}',
+            ),
+          ],
         ),
-        NeoSettingsRow(
+        NeoUpdateSettings(
           palette: p,
-          label: t.adminMetricUsers,
-          description: '${_overview['userCount'] ?? 0}',
-        ),
-        NeoSettingsRow(
-          palette: p,
-          label: t.adminMetricServers,
-          description: '${_overview['hostCount'] ?? 0}',
+          controller: _updates,
+          strings: neoAccessUpdateStrings(t),
         ),
       ],
     );

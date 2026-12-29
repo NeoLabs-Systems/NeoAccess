@@ -871,4 +871,127 @@ class AppL10nDe extends AppL10n {
 
   @override
   String get paletteEmpty => 'Keine passenden Ergebnisse.';
+
+  @override
+  String get updatesTitle => 'Server-Updates';
+
+  @override
+  String get updatesHint =>
+      'Auf GitHub Releases nach neuen NeoAccess-Serverversionen suchen oder den Release-Kanal wechseln.';
+
+  @override
+  String get updateChannel => 'Release-Kanal';
+
+  @override
+  String get updateChannelHint =>
+      'Stable folgt offiziellen Releases; Beta enthält Vorabversionen.';
+
+  @override
+  String get channelStable => 'Stable';
+
+  @override
+  String get channelBeta => 'Beta';
+
+  @override
+  String get updateCheckNow => 'Jetzt prüfen';
+
+  @override
+  String get updateNeverChecked => 'Noch nicht geprüft';
+
+  @override
+  String lastChecked(String ago) {
+    return 'Zuletzt geprüft $ago';
+  }
+
+  @override
+  String get updateUpToDate => 'Aktuell';
+
+  @override
+  String get updateCheckFailed =>
+      'GitHub Releases konnte nicht erreicht werden. Später erneut versuchen.';
+
+  @override
+  String get updateDetails => 'Details';
+
+  @override
+  String get updateContainerTitle => 'Über Container-Image verwaltet';
+
+  @override
+  String get updateContainerHint =>
+      'Ziehe das neueste Image ghcr.io/neolabs-systems/neoaccess und erstelle den Container zum Aktualisieren neu.';
+
+  @override
+  String get updateNotGitTitle => 'Manuelles Update erforderlich';
+
+  @override
+  String get updateNotGitHint =>
+      'Lade die neueste NeoAccess-Version im Download Centre oder über GitHub Releases herunter.';
+
+  @override
+  String get updateReadyTitle => 'Update verfügbar';
+
+  @override
+  String get updateReadySubtitle =>
+      'Eine neuere NeoAccess-Version steht zur Installation bereit.';
+
+  @override
+  String get updateWhatsNew => 'Neuigkeiten';
+
+  @override
+  String get updateNow => 'Jetzt aktualisieren';
+
+  @override
+  String get updateConfirmTitle => 'NeoAccess jetzt aktualisieren?';
+
+  @override
+  String get updateConfirmMessage =>
+      'Die Server-Datei wird ersetzt und NeoAccess startet kurz neu.';
+
+  @override
+  String get updatingTitle => 'NeoAccess wird aktualisiert…';
+
+  @override
+  String updatingToTitle(String version) {
+    return 'Aktualisiere auf $version…';
+  }
+
+  @override
+  String get updateReconnecting => 'Warte auf Neustart des Servers…';
+
+  @override
+  String get updateHandsOff =>
+      'Du kannst diesen Tab offen lassen — die Verbindung wird automatisch wiederhergestellt.';
+
+  @override
+  String get updateDoneTitle => 'Update abgeschlossen';
+
+  @override
+  String get updateDoneReloading => 'NeoAccess wurde aktualisiert. Lade neu…';
+
+  @override
+  String get updateReload => 'Neu laden';
+
+  @override
+  String get updateFailedTitle => 'Update fehlgeschlagen';
+
+  @override
+  String get updateRetry => 'Erneut versuchen';
+
+  @override
+  String get timeJustNow => 'gerade eben';
+
+  @override
+  String timeMinutesAgo(int count) {
+    return 'vor $count Min.';
+  }
+
+  @override
+  String timeHoursAgo(int count) {
+    return 'vor $count Std.';
+  }
+
+  @override
+  String timeDaysAgo(int count) {
+    return 'vor $count Tagen';
+  }
 }

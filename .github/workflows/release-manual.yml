@@ -1,0 +1,54 @@
+name: Release Manual
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild and publish (e.g. v0.2.0)
+        required: true
+        type: string
+      prerelease:
+        description: Publish as prerelease
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  build-cli:
+    name: Build Server & CLI
+    uses: ./.github/workflows/_build-cli.yml
+    with:
+      ref: ${{ inputs.tag }}
+      release_tag: ${{ inputs.tag }}
+
+  build-apps:
+    name: Build Native Apps
+    uses: ./.github/workflows/_build-apps.yml
+    with:
+      ref: ${{ inputs.tag }}
+      release_tag: ${{ inputs.tag }}
+
+  publish-docker:
+    name: Publish Docker Image
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/_publish-docker-image.yml
+    secrets: inherit
+    with:
+      ref: ${{ inputs.tag }}
+      release_tag: ${{ inputs.tag }}
+
+  publish-release:
+    name: Publish Release Assets
+    needs: [build-cli, build-apps]
+    uses: ./.github/workflows/_publish-release-assets.yml
+    secrets: inherit
+    with:
+      release_tag: ${{ inputs.tag }}
+      prerelease: ${{ inputs.prerelease }}

@@ -70,11 +70,16 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
                 _controller.suppressFestive ||
                 (_controller.activeTab == AppTab.console &&
                     _controller.sessions.isNotEmpty);
-            if (onActiveConsole) return content;
-            return NeoFestiveOverlay(
-              controller: _controller.festiveController,
-              palette: paletteOf(context),
-              child: content,
+            final decorated = onActiveConsole
+                ? content
+                : NeoFestiveOverlay(
+                    controller: _controller.festiveController,
+                    palette: paletteOf(context),
+                    child: content,
+                  );
+            return NeoHomeBanner(
+              ready: !_controller.initializing && _controller.isAuthenticated,
+              child: decorated,
             );
           },
           home: _buildHome(),

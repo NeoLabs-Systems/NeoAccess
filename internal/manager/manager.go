@@ -56,6 +56,10 @@ func Run(ctx context.Context, args []string, opts Options) error {
 		return runStatus(ctx, u, opts.Version)
 	case "doctor":
 		return runDoctor(ctx, u, opts.Version)
+	case "update":
+		return runUpdate(ctx, u, opts.Version, rest)
+	case "channel":
+		return runChannel(u, opts.Version, rest)
 	case "backup":
 		return runBackup(ctx, u, opts.Version, rest)
 	case "restore":
@@ -94,6 +98,8 @@ func printHelp(u *cli.UI, all bool) {
 				{"serve", "Run the NeoAccess server in the foreground"},
 				{"status", "Check server health, database path and counts"},
 				{"doctor", "Run read-only security, database and asset diagnostics"},
+				{"update [--check] [stable|beta]", "Check for or install the newest NeoAccess release"},
+				{"channel [stable|beta]", "Show or switch the release channel (stable or beta)"},
 				{"version", "Print the installed NeoAccess version"},
 			},
 		},

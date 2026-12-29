@@ -1,0 +1,86 @@
+name: Release Beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Beta SemVer version to release (e.g. 0.2.0-beta.1)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  create-release:
+    name: Tag & create draft beta release
+    needs: ci
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.tag.outputs.release_tag }}
+      release_sha: ${{ steps.tag.outputs.release_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Create git tag and draft beta GitHub release
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RAW_VER: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          VER="${RAW_VER#v}"
+          TAG="v${VER}"
+          SHA="$(git rev-parse HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -f "$TAG" "$SHA"
+          git push origin "refs/tags/$TAG"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "NeoAccess $TAG" --generate-notes --draft --prerelease
+          echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_sha=$SHA" >> "$GITHUB_OUTPUT"
+
+  build-cli:
+    name: Build Server & CLI
+    needs: create-release
+    uses: ./.github/workflows/_build-cli.yml
+    with:
+      ref: ${{ needs.create-release.outputs.release_sha }}
+      release_tag: ${{ needs.create-release.outputs.release_tag }}
+
+  build-apps:
+    name: Build Native Apps
+    needs: create-release
+    uses: ./.github/workflows/_build-apps.yml
+    with:
+      ref: ${{ needs.create-release.outputs.release_sha }}
+      release_tag: ${{ needs.create-release.outputs.release_tag }}
+
+  publish-docker:
+    name: Publish Docker Image
+    needs: create-release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/_publish-docker-image.yml
+    secrets: inherit
+    with:
+      ref: ${{ needs.create-release.outputs.release_sha }}
+      release_tag: ${{ needs.create-release.outputs.release_tag }}
+
+  publish-release:
+    name: Publish Beta Release Assets
+    needs: [create-release, build-cli, build-apps]
+    uses: ./.github/workflows/_publish-release-assets.yml
+    secrets: inherit
+    with:
+      release_tag: ${{ needs.create-release.outputs.release_tag }}
+      prerelease: true

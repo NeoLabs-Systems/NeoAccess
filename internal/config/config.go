@@ -20,6 +20,8 @@ type Config struct {
 	AllowedOrigins    []string
 	DataDir           string
 	AppDir            string
+	LandingDir        string
+	EnvFile           string
 	SessionSecret     string
 	VaultKey          string
 	AllowRegistration bool
@@ -70,6 +72,8 @@ func Load(version string) (Config, error) {
 		AllowedOrigins:    allowedOrigins,
 		DataDir:           envFirst("./data", "NEOACCESS_DATA_DIR", "DATA_DIR"),
 		AppDir:            envFirst("./flutter_app/build/web", "NEOACCESS_APP_DIR"),
+		LandingDir:        envFirst("./landing", "NEOACCESS_LANDING_DIR"),
+		EnvFile:           envFirst(".env", "NEOACCESS_ENV_FILE"),
 		SessionSecret:     envFirst("", "SESSION_SECRET", "NEOACCESS_SESSION_SECRET"),
 		VaultKey:          envFirst("", "NEOACCESS_MASTER_KEY", "NEOACCESS_VAULT_KEY"),
 		AllowRegistration: envBoolFirst(false, "NEOACCESS_ALLOW_SIGNUP", "NEOACCESS_ALLOW_REGISTRATION"),

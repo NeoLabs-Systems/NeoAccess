@@ -1698,6 +1698,216 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'No matching results.'**
   String get paletteEmpty;
+
+  /// No description provided for @updatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server updates'**
+  String get updatesTitle;
+
+  /// No description provided for @updatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check GitHub Releases for new NeoAccess server versions or switch release channels.'**
+  String get updatesHint;
+
+  /// No description provided for @updateChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Release channel'**
+  String get updateChannel;
+
+  /// No description provided for @updateChannelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stable follows official releases; Beta includes preview builds.'**
+  String get updateChannelHint;
+
+  /// No description provided for @channelStable.
+  ///
+  /// In en, this message translates to:
+  /// **'Stable'**
+  String get channelStable;
+
+  /// No description provided for @channelBeta.
+  ///
+  /// In en, this message translates to:
+  /// **'Beta'**
+  String get channelBeta;
+
+  /// No description provided for @updateCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get updateCheckNow;
+
+  /// No description provided for @updateNeverChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked yet'**
+  String get updateNeverChecked;
+
+  /// No description provided for @lastChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Last checked {ago}'**
+  String lastChecked(String ago);
+
+  /// No description provided for @updateUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get updateUpToDate;
+
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach GitHub Releases. Try again later.'**
+  String get updateCheckFailed;
+
+  /// No description provided for @updateDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get updateDetails;
+
+  /// No description provided for @updateContainerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Managed by container image'**
+  String get updateContainerTitle;
+
+  /// No description provided for @updateContainerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull the latest ghcr.io/neolabs-systems/neoaccess image and recreate the container to update.'**
+  String get updateContainerHint;
+
+  /// No description provided for @updateNotGitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual update required'**
+  String get updateNotGitTitle;
+
+  /// No description provided for @updateNotGitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the latest NeoAccess binary from the Download Centre or GitHub Releases.'**
+  String get updateNotGitHint;
+
+  /// No description provided for @updateReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get updateReadyTitle;
+
+  /// No description provided for @updateReadySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer NeoAccess release is ready to install.'**
+  String get updateReadySubtitle;
+
+  /// No description provided for @updateWhatsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new'**
+  String get updateWhatsNew;
+
+  /// No description provided for @updateNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Update now'**
+  String get updateNow;
+
+  /// No description provided for @updateConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update NeoAccess now?'**
+  String get updateConfirmTitle;
+
+  /// No description provided for @updateConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server binary will be replaced and NeoAccess will briefly restart.'**
+  String get updateConfirmMessage;
+
+  /// No description provided for @updatingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating NeoAccess…'**
+  String get updatingTitle;
+
+  /// No description provided for @updatingToTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating to {version}…'**
+  String updatingToTitle(String version);
+
+  /// No description provided for @updateReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the server to come back…'**
+  String get updateReconnecting;
+
+  /// No description provided for @updateHandsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'You can keep this tab open — it will reconnect automatically.'**
+  String get updateHandsOff;
+
+  /// No description provided for @updateDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update complete'**
+  String get updateDoneTitle;
+
+  /// No description provided for @updateDoneReloading.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoAccess has been updated. Reloading…'**
+  String get updateDoneReloading;
+
+  /// No description provided for @updateReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get updateReload;
+
+  /// No description provided for @updateFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update failed'**
+  String get updateFailedTitle;
+
+  /// No description provided for @updateRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get updateRetry;
+
+  /// No description provided for @timeJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get timeJustNow;
+
+  /// No description provided for @timeMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}m ago'**
+  String timeMinutesAgo(int count);
+
+  /// No description provided for @timeHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}h ago'**
+  String timeHoursAgo(int count);
+
+  /// No description provided for @timeDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}d ago'**
+  String timeDaysAgo(int count);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

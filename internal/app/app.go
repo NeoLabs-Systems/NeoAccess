@@ -22,6 +22,7 @@ import (
 	"github.com/NeoLabs-Systems/neoaccess/internal/sessions"
 	"github.com/NeoLabs-Systems/neoaccess/internal/snippets"
 	"github.com/NeoLabs-Systems/neoaccess/internal/stats"
+	"github.com/NeoLabs-Systems/neoaccess/internal/updates"
 	"github.com/NeoLabs-Systems/neoaccess/internal/vault"
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/health"
@@ -118,7 +119,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	vncGW.SetExtensions(extReg)
 
 	webHandler, err := webclient.New(webclient.Options{
-		AppDir: cfg.AppDir,
+		AppDir:     cfg.AppDir,
+		LandingDir: cfg.LandingDir,
 		SignedIn: func(r *http.Request) bool {
 			return auth.CurrentUserID(r) > 0
 		},
@@ -139,8 +141,16 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		},
 	})
 
+	updatesSvc := &updates.Service{
+		DataDir: cfg.DataDir,
+		EnvFile: cfg.EnvFile,
+		Version: cfg.Version,
+		Log:     log,
+	}
+
 	authSvc.Register(mux)
 	adminSvc.Register(mux)
+	updatesSvc.Routes(mux, authSvc.RequireAdmin)
 	vaultSvc.Register(mux, authSvc)
 	hostsSvc.Register(mux, authSvc)
 	snippetsSvc.Register(mux, authSvc)
@@ -156,13 +166,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, filepath.Join(cfg.AppDir, "favicon.png"))
 	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" {
-			http.Redirect(w, r, "/app/", http.StatusFound)
-			return
-		}
-		http.NotFound(w, r)
-	})
+	mux.HandleFunc("/", webHandler.ServeLanding)
 
 	secCfg := secheaders.Config{
 		ReferrerPolicy: "strict-origin-when-cross-origin",
