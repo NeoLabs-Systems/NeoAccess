@@ -113,7 +113,8 @@ func New(
 			}
 			conn := s.effectiveConnection(r.Context(), uid)
 			modelID := s.effectiveModel(r.Context(), uid)
-			return newRouterModel(conn, modelID, s.llmCache)
+			trusted := conn != nil && s.nrClient.Trusts(conn)
+			return newRouterModel(conn, modelID, trusted, s.llmCache)
 		},
 		RunContext: func(ctx context.Context, r *http.Request) context.Context {
 			return withUserID(ctx, auth.CurrentUserID(r))

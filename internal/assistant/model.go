@@ -16,7 +16,7 @@ type routerModel struct {
 	modelID  string
 }
 
-func newRouterModel(conn *neorouter.Connection, modelID string, cache *openaichat.Cache) agent.Model {
+func newRouterModel(conn *neorouter.Connection, modelID string, trusted bool, cache *openaichat.Cache) agent.Model {
 	if conn == nil {
 		return errModel{err: errors.New("NeoRouter is not connected. Ask an admin to connect NeoRouter under Admin > AI, or connect your own in Settings > AI.")}
 	}
@@ -24,8 +24,9 @@ func newRouterModel(conn *neorouter.Connection, modelID string, cache *openaicha
 		modelID = defaultModel
 	}
 	p := openaichat.NewNeoRouter(transport.Config{
-		BaseURL: conn.APIBase,
-		APIKey:  conn.APIKey,
+		BaseURL:        conn.APIBase,
+		APIKey:         conn.APIKey,
+		TrustedBaseURL: trusted,
 	}, cache)
 	return &routerModel{provider: p, modelID: modelID}
 }
