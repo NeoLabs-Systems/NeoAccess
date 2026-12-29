@@ -9,7 +9,7 @@ import '../../l10n/gen/app_localizations.dart';
 const double _railBreakpoint = 760;
 const double _railWidth = 268;
 
-enum _SettingsPage { profile, security, general, system }
+enum _SettingsPage { profile, security, general }
 
 enum _SettingsScope { account, app }
 
@@ -23,21 +23,18 @@ extension on _SettingsPage {
     _SettingsPage.profile => Icons.person_outline,
     _SettingsPage.security => Icons.shield_outlined,
     _SettingsPage.general => Icons.tune,
-    _SettingsPage.system => Icons.dns_outlined,
   };
 
   String label(AppL10n t) => switch (this) {
     _SettingsPage.profile => t.settingsPageProfile,
     _SettingsPage.security => t.settingsPageSecurity,
     _SettingsPage.general => t.settingsPageGeneral,
-    _SettingsPage.system => t.settingsPageSystem,
   };
 
   String description(AppL10n t) => switch (this) {
     _SettingsPage.profile => t.settingsPageProfileDescription,
     _SettingsPage.security => t.settingsPageSecurityDescription,
     _SettingsPage.general => t.settingsPageGeneralDescription,
-    _SettingsPage.system => t.settingsPageSystemDescription,
   };
 }
 
@@ -221,7 +218,6 @@ class _SettingsPageContent extends StatelessWidget {
                   _SettingsPage.profile => _ProfileSection(controller: controller),
                   _SettingsPage.security => _SecuritySection(controller: controller),
                   _SettingsPage.general => _GeneralSection(controller: controller),
-                  _SettingsPage.system => _SystemSection(controller: controller),
                 },
                 const SizedBox(height: NeoSpacing.xl),
               ],
@@ -649,36 +645,3 @@ class _GeneralSection extends StatelessWidget {
   }
 }
 
-class _SystemSection extends StatelessWidget {
-  const _SystemSection({required this.controller});
-
-  final NeoAccessController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = paletteOf(context);
-    final t = AppL10n.of(context);
-    return NeoSettingsGroup(
-      palette: p,
-      title: t.settingsSystemServer,
-      description: t.settingsPageSystemDescription,
-      children: <Widget>[
-        NeoSettingsRow(
-          palette: p,
-          label: t.settingsSystemVersion,
-          description: controller.serverVersion,
-        ),
-        NeoSettingsRow(
-          palette: p,
-          label: t.settingsSystemServersCount,
-          description: '${controller.hosts.length}',
-        ),
-        NeoSettingsRow(
-          palette: p,
-          label: t.settingsSystemOpenSessions,
-          description: '${controller.sessions.length}',
-        ),
-      ],
-    );
-  }
-}

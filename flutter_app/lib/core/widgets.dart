@@ -1,11 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import 'models.dart';
 
-/// Bespoke NeoAccess geometric brand mark following the NeoLabs app-icon
-/// system (olive rounded-square tile #4B5750, crisp #ECEFE5 geometry, and
-/// signature warm gold #E1B052 accent node).
+/// Official NeoAccess brand mark matching the NeoLabs logo family
+/// (NeoLabs / NeoRouter / NeoCloud / NeoRecall): 100x100 rx=22.5 tile in
+/// deep slate-teal (#364D52), concentric open orbital arcs in #ECEFE5,
+/// centered #ECEFE5 core, and signature #E1B052 gold orbital node.
 class NeoAccessBrandMark extends StatelessWidget {
   const NeoAccessBrandMark({super.key, this.size = 38});
 
@@ -29,38 +32,55 @@ class _NeoAccessMarkPainter extends CustomPainter {
       Offset.zero & size,
       Radius.circular(s * 0.225),
     );
-    canvas.drawRRect(rrect, Paint()..color = const Color(0xFF4B5750));
+    canvas.drawRRect(rrect, Paint()..color = const Color(0xFF364D52));
 
-    final stroke = Paint()
+    final center = Offset(s * 0.5, s * 0.5);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    // Rotated -42° (complementary to NeoCloud's +42° and NeoLabs/NeoRouter's 0°)
+    canvas.rotate(-42 * math.pi / 180);
+
+    final ringPaint = Paint()
       ..color = const Color(0xFFECEFE5)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.068
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+      ..strokeWidth = s * 0.05
+      ..strokeCap = StrokeCap.round;
 
-    // Outer open access portal frame (top-left to bottom-left to bottom-right)
-    final frame = Path()
-      ..moveTo(s * 0.68, s * 0.24)
-      ..lineTo(s * 0.30, s * 0.24)
-      ..quadraticBezierTo(s * 0.22, s * 0.24, s * 0.22, s * 0.32)
-      ..lineTo(s * 0.22, s * 0.68)
-      ..quadraticBezierTo(s * 0.22, s * 0.76, s * 0.30, s * 0.76)
-      ..lineTo(s * 0.68, s * 0.76);
-    canvas.drawPath(frame, stroke);
+    // Inner open orbital arc (r = 17/100, dash 78 / circumference ~106.8 -> ~263°)
+    final innerRect = Rect.fromCircle(center: Offset.zero, radius: s * 0.17);
+    canvas.drawArc(
+      innerRect,
+      -35 * math.pi / 180,
+      263 * math.pi / 180,
+      false,
+      ringPaint,
+    );
 
-    // Terminal / access chevron `>`
-    final chevron = Path()
-      ..moveTo(s * 0.38, s * 0.40)
-      ..lineTo(s * 0.51, s * 0.50)
-      ..lineTo(s * 0.38, s * 0.60);
-    canvas.drawPath(chevron, stroke);
+    // Outer open orbital arc (r = 30/100, dash 150 / circumference ~188.5 -> ~286°)
+    final outerRect = Rect.fromCircle(center: Offset.zero, radius: s * 0.30);
+    canvas.drawArc(
+      outerRect,
+      70 * math.pi / 180,
+      286 * math.pi / 180,
+      false,
+      ringPaint,
+    );
 
-    // Signature NeoLabs gold connection node
+    // Centered #ECEFE5 core
     canvas.drawCircle(
-      Offset(s * 0.73, s * 0.50),
-      s * 0.082,
+      Offset.zero,
+      s * 0.07,
+      Paint()..color = const Color(0xFFECEFE5),
+    );
+
+    // Signature NeoLabs gold orbital node (#E1B052) on the outer ring
+    canvas.drawCircle(
+      Offset(0, -s * 0.30),
+      s * 0.056,
       Paint()..color = const Color(0xFFE1B052),
     );
+
+    canvas.restore();
   }
 
   @override
