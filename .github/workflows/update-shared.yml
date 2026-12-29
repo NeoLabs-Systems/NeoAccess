@@ -27,10 +27,10 @@ jobs:
           ref: beta
 
       - name: Set up Go
-        uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@abedd3c07f2cf94d4629ad21d992e2be31b4682e
+        uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@450cf0d5cdda9e19b7369a95f7d1b6c9cbacee4f
 
       - name: Set up Flutter
-        uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-flutter@abedd3c07f2cf94d4629ad21d992e2be31b4682e
+        uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-flutter@450cf0d5cdda9e19b7369a95f7d1b6c9cbacee4f
 
       - name: Update modules
         env:
