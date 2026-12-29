@@ -182,7 +182,7 @@ func (e *Extension) OnSessionChunk(_ context.Context, _ map[string]any, ev exten
 	if ev.Stream == "stderr" {
 		stream = "e"
 	} else if ev.Stream == "frame" {
-		stream = "m"
+		stream = "v"
 	}
 	offset := ev.Timestamp.Sub(buf.startedAt).Milliseconds()
 	if offset < 0 {

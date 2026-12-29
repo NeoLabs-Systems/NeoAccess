@@ -7,16 +7,17 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; background: #0A0F0C; color: #ECEFE5; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
-    .bar { height: 34px; padding: 0 12px; display: flex; align-items: center; gap: 10px; background: #171F1A; border-bottom: 1px solid rgba(224,240,224,0.10); font-size: 12px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #D9A24B; }
+    .bar { height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: #171F1A; border-bottom: 1px solid rgba(224,240,224,0.10); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #D9A24B; flex-shrink: 0; }
     .dot.ok { background: #74C07C; }
     .dot.err { background: #DE8A78; }
     .spacer { flex: 1; }
-    button { background: #1C261F; color: #ECEFE5; border: 1px solid rgba(224,240,224,0.16); border-radius: 6px; padding: 3px 9px; font-size: 11px; cursor: pointer; }
-    button:hover { border-color: #E1B052; color: #E1B052; }
-    .stage { width: 100%; height: calc(100% - 34px); display: flex; align-items: center; justify-content: center; overflow: auto; }
+    .meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #838D7D; font-size: 11px; }
+    button, select { background: #1C261F; color: #ECEFE5; border: 1px solid rgba(224,240,224,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer; }
+    button:hover, select:hover { border-color: #E1B052; color: #E1B052; }
+    .stage { width: 100%; height: calc(100% - 36px); display: flex; align-items: center; justify-content: center; overflow: auto; }
     canvas { max-width: 100%; max-height: 100%; image-rendering: auto; outline: none; background: #000; box-shadow: 0 12px 36px rgba(0,0,0,0.45); }
-    .overlay { position: fixed; inset: 34px 0 0 0; display: flex; align-items: center; justify-content: center; background: rgba(10,15,12,0.86); font-size: 13px; color: #AEB7A6; }
+    .overlay { position: fixed; inset: 36px 0 0 0; display: flex; align-items: center; justify-content: center; background: rgba(10,15,12,0.86); font-size: 13px; color: #AEB7A6; text-align: center; padding: 20px; }
     .hidden { display: none; }
   </style>
 </head>
@@ -25,7 +26,14 @@
     <span id="dot" class="dot"></span>
     <span id="status">Verbinde...</span>
     <span class="spacer"></span>
-    <span id="res" style="font-family: monospace; color: #838D7D;"></span>
+    <span id="rtt" class="meta"></span>
+    <span id="res" class="meta"></span>
+    <select id="qualitySel" title="Bildqualität">
+      <option value="auto" selected>Auto</option>
+      <option value="high">Hoch</option>
+      <option value="medium">Mittel</option>
+      <option value="low">Sparsam</option>
+    </select>
     <button id="cadBtn" title="Ctrl+Alt+Del senden">Ctrl+Alt+Del</button>
     <button id="reconBtn">Neu verbinden</button>
   </div>
@@ -37,15 +45,24 @@
   <script>
     const hostId = window.location.pathname.split('/').filter(Boolean).pop();
     const canvas = document.getElementById('screen');
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     const dot = document.getElementById('dot');
     const statusEl = document.getElementById('status');
     const resEl = document.getElementById('res');
+    const rttEl = document.getElementById('rtt');
     const overlay = document.getElementById('overlay');
+    const qualitySel = document.getElementById('qualitySel');
 
     let ws = null;
     let width = 0, height = 0;
     let pointerMask = 0;
+    let pingTimer = null;
+    let reconTimer = null;
+    let reconAttempt = 0;
+    let manualClose = false;
+    let lastMoveSent = 0;
+    let pendingMove = null;
+    let moveTimer = null;
 
     function setState(kind, text) {
       dot.className = 'dot ' + (kind === 'ok' ? 'ok' : kind === 'err' ? 'err' : '');
@@ -58,12 +75,71 @@
       if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
     }
 
+    function clearTimers() {
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      if (reconTimer) { clearTimeout(reconTimer); reconTimer = null; }
+    }
+
+    function scheduleReconnect() {
+      if (manualClose) return;
+      reconAttempt = Math.min(reconAttempt + 1, 6);
+      const delayMs = Math.min(1000 * Math.pow(2, reconAttempt - 1), 15000);
+      setState('wait', `Verbindung getrennt — erneuter Versuch in ${Math.round(delayMs / 1000)}s...`);
+      reconTimer = setTimeout(connect, delayMs);
+    }
+
+    async function handleBinaryFrame(buf) {
+      const dv = new DataView(buf);
+      if (dv.byteLength < 10) {
+        sendJSON({ type: 'ack' });
+        return;
+      }
+      const codec = dv.getUint8(0);
+      const x = dv.getUint16(2, false);
+      const y = dv.getUint16(4, false);
+      const w = dv.getUint16(6, false);
+      const h = dv.getUint16(8, false);
+      const t0 = performance.now();
+
+      try {
+        if (codec === 1) {
+          // Adaptive JPEG tile decoded off-main-thread for low CPU on slow PCs.
+          const blob = new Blob([new Uint8Array(buf, 10)], { type: 'image/jpeg' });
+          if (typeof createImageBitmap === 'function') {
+            const bmp = await createImageBitmap(blob);
+            ctx.drawImage(bmp, x, y, w, h);
+            bmp.close();
+          } else {
+            const url = URL.createObjectURL(blob);
+            await new Promise((resolve) => {
+              const img = new Image();
+              img.onload = () => { ctx.drawImage(img, x, y, w, h); URL.revokeObjectURL(url); resolve(); };
+              img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+              img.src = url;
+            });
+          }
+        }
+      } finally {
+        const decodeMs = Math.round(performance.now() - t0);
+        sendJSON({ type: 'ack', rttMs: decodeMs });
+      }
+    }
+
     function connect() {
-      if (ws) { try { ws.close(); } catch {} }
+      clearTimers();
+      manualClose = false;
+      if (ws) { try { ws.onclose = null; ws.close(); } catch {} }
       setState('wait', 'Verbinde mit VNC/ARD...');
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       ws = new WebSocket(`${proto}//${window.location.host}/ws/vnc/${hostId}`);
       ws.binaryType = 'arraybuffer';
+
+      ws.onopen = () => {
+        reconAttempt = 0;
+        sendJSON({ type: 'quality', mode: qualitySel.value });
+        // 15s heartbeat keeps Cloudflare tunnels & proxies alive and measures live RTT.
+        pingTimer = setInterval(() => sendJSON({ type: 'ping', ts: Date.now() }), 15000);
+      };
 
       ws.onmessage = (ev) => {
         if (typeof ev.data === 'string') {
@@ -74,6 +150,13 @@
             resEl.textContent = `${width}×${height}`;
             setState('ok', msg.name || 'Verbunden');
             canvas.focus();
+          } else if (msg.type === 'resize') {
+            width = msg.width; height = msg.height;
+            canvas.width = width; canvas.height = height;
+            resEl.textContent = `${width}×${height}`;
+          } else if (msg.type === 'pong' && msg.ts) {
+            const rtt = Math.max(1, Date.now() - msg.ts);
+            rttEl.textContent = `${rtt} ms`;
           } else if (msg.type === 'status') {
             setState(msg.status === 'connected' ? 'ok' : 'wait', msg.detail || msg.status);
           } else if (msg.type === 'error') {
@@ -81,24 +164,13 @@
           }
           return;
         }
-        // Binary frame format from Go RFB proxy:
-        // [uint16 x][uint16 y][uint16 w][uint16 h][RGBA bytes (w*h*4)]
-        const dv = new DataView(ev.data);
-        if (dv.byteLength < 8) return;
-        const x = dv.getUint16(0, false);
-        const y = dv.getUint16(2, false);
-        const w = dv.getUint16(4, false);
-        const h = dv.getUint16(6, false);
-        const pixels = new Uint8ClampedArray(ev.data, 8);
-        if (w > 0 && h > 0 && pixels.length === w * h * 4) {
-          const img = new ImageData(pixels, w, h);
-          ctx.putImageData(img, x, y);
-        }
+        handleBinaryFrame(ev.data);
       };
 
-      ws.onerror = () => setState('err', 'WebSocket-Verbindungsfehler');
+      ws.onerror = () => {};
       ws.onclose = () => {
-        if (!dot.classList.contains('err')) setState('err', 'Verbindung getrennt');
+        clearTimers();
+        scheduleReconnect();
       };
     }
 
@@ -110,10 +182,29 @@
       return [x, y];
     }
 
+    // Throttle mousemove to 35ms to avoid flooding slow links & Cloudflare proxies.
     canvas.addEventListener('mousemove', (e) => {
       const [x, y] = mapCoords(e);
-      sendJSON({ type: 'pointer', x, y, mask: pointerMask });
+      const now = performance.now();
+      if (now - lastMoveSent >= 35) {
+        lastMoveSent = now;
+        pendingMove = null;
+        sendJSON({ type: 'pointer', x, y, mask: pointerMask });
+      } else {
+        pendingMove = [x, y];
+        if (!moveTimer) {
+          moveTimer = setTimeout(() => {
+            moveTimer = null;
+            if (pendingMove) {
+              lastMoveSent = performance.now();
+              sendJSON({ type: 'pointer', x: pendingMove[0], y: pendingMove[1], mask: pointerMask });
+              pendingMove = null;
+            }
+          }, 35);
+        }
+      }
     });
+
     canvas.addEventListener('mousedown', (e) => {
       canvas.focus();
       pointerMask |= (1 << e.button);
@@ -125,6 +216,13 @@
       const [x, y] = mapCoords(e);
       sendJSON({ type: 'pointer', x, y, mask: pointerMask });
     });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const [x, y] = mapCoords(e);
+      const bit = e.deltaY < 0 ? (1 << 3) : (1 << 4);
+      sendJSON({ type: 'pointer', x, y, mask: pointerMask | bit });
+      sendJSON({ type: 'pointer', x, y, mask: pointerMask });
+    }, { passive: false });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     function keyToKeysym(e) {
@@ -149,11 +247,16 @@
       if (ks) { e.preventDefault(); sendJSON({ type: 'key', keysym: ks, down: false }); }
     });
 
-    document.getElementById('reconBtn').onclick = connect;
+    qualitySel.onchange = () => {
+      sendJSON({ type: 'quality', mode: qualitySel.value });
+      sendJSON({ type: 'refresh' });
+    };
+    document.getElementById('reconBtn').onclick = () => { reconAttempt = 0; connect(); };
     document.getElementById('cadBtn').onclick = () => {
       for (const ks of [0xffe3, 0xffe9, 0xffff]) sendJSON({ type: 'key', keysym: ks, down: true });
       for (const ks of [0xffff, 0xffe9, 0xffe3]) sendJSON({ type: 'key', keysym: ks, down: false });
     };
+    window.addEventListener('beforeunload', () => { manualClose = true; clearTimers(); });
 
     connect();
   </script>

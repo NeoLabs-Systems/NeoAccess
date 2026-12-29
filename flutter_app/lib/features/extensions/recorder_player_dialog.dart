@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
@@ -305,11 +307,38 @@ class _SessionReplayDialogState extends State<_SessionReplayDialog> {
     });
   }
 
+  bool get _hasVisualFrames => widget.detail.events.any(
+    (e) => e.stream == 'v' && e.data.startsWith('data:image/'),
+  );
+
+  Uint8List? _currentVisualFrameBytes() {
+    String? latest;
+    for (final ev in widget.detail.events) {
+      if (ev.offsetMs <= _positionMs) {
+        if (ev.stream == 'v' && ev.data.startsWith('data:image/')) {
+          latest = ev.data;
+        }
+      } else {
+        break;
+      }
+    }
+    if (latest == null) return null;
+    final comma = latest.indexOf(',');
+    if (comma < 0) return null;
+    try {
+      return base64Decode(latest.substring(comma + 1));
+    } catch (_) {
+      return null;
+    }
+  }
+
   String _renderedBuffer() {
     final term = _ReplayTerminalBuffer();
     for (final ev in widget.detail.events) {
       if (ev.offsetMs <= _positionMs) {
-        term.write(ev.data);
+        if (ev.stream != 'v') {
+          term.write(ev.data);
+        }
       } else {
         break;
       }
@@ -329,6 +358,7 @@ class _SessionReplayDialogState extends State<_SessionReplayDialog> {
     final p = paletteOf(context);
     final t = AppL10n.of(context);
     final summary = widget.detail.summary;
+    final visualBytes = _hasVisualFrames ? _currentVisualFrameBytes() : null;
 
     return Dialog(
       child: ConstrainedBox(
@@ -373,29 +403,47 @@ class _SessionReplayDialogState extends State<_SessionReplayDialog> {
             Expanded(
               child: Container(
                 margin: const EdgeInsets.all(16),
-                padding: const EdgeInsets.all(16),
-                alignment: Alignment.topLeft,
+                padding: EdgeInsets.all(_hasVisualFrames ? 8 : 16),
+                alignment: _hasVisualFrames
+                    ? Alignment.center
+                    : Alignment.topLeft,
                 decoration: BoxDecoration(
                   color: const Color(0xFF0E1310),
                   borderRadius: BorderRadius.circular(NeoRadius.card),
                   border: Border.all(color: p.border),
                 ),
-                child: SingleChildScrollView(
-                  controller: _scrollCtrl,
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: SelectableText(
-                      _renderedBuffer(),
-                      style: const TextStyle(
-                        fontFamily: kNeoFontMono,
-                        package: kNeoFontPackage,
-                        fontSize: 12.5,
-                        height: 1.45,
-                        color: Color(0xFFE6ECE8),
+                child: _hasVisualFrames
+                    ? (visualBytes != null
+                          ? Image.memory(
+                              visualBytes,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                            )
+                          : Text(
+                              _renderedBuffer(),
+                              style: const TextStyle(
+                                fontFamily: kNeoFontMono,
+                                package: kNeoFontPackage,
+                                fontSize: 12.5,
+                                color: Color(0xFFE6ECE8),
+                              ),
+                            ))
+                    : SingleChildScrollView(
+                        controller: _scrollCtrl,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: SelectableText(
+                            _renderedBuffer(),
+                            style: const TextStyle(
+                              fontFamily: kNeoFontMono,
+                              package: kNeoFontPackage,
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: Color(0xFFE6ECE8),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
               ),
             ),
             Padding(

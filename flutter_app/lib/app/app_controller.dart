@@ -117,9 +117,8 @@ class NeoAccessController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> probeWolHosts() async {
-    if (!isExtensionEnabled('wake-on-lan')) return;
-    final targets = _hosts.where(canWakeHost).toList();
+  Future<void> probeAllHosts() async {
+    final targets = List<HostItem>.from(_hosts);
     if (targets.isEmpty) return;
     await Future.wait(
       targets.map((h) async {
@@ -349,7 +348,7 @@ class NeoAccessController extends ChangeNotifier {
     _snippets = results[2] as List<SnippetItem>;
     _extensions = results[3] as List<ExtensionItem>;
     notifyListeners();
-    probeWolHosts();
+    probeAllHosts();
   }
 
   Future<void> toggleExtension(String id, bool enabled) async {
@@ -359,7 +358,7 @@ class NeoAccessController extends ChangeNotifier {
         .toList();
     notifyListeners();
     if (id == 'wake-on-lan' && enabled) {
-      probeWolHosts();
+      probeAllHosts();
     }
   }
 

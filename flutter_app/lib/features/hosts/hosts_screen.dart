@@ -562,18 +562,9 @@ class _HostCard extends StatelessWidget {
                   children: <Widget>[
                     for (final proto in host.enabledProtocols)
                       ProtocolBadge(protocol: proto, compact: true),
-                    if (host.tags.isNotEmpty)
-                      Text(
-                        host.tags.take(2).map((tag) => '#$tag').join(' '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: kNeoFontMono,
-                          package: kNeoFontPackage,
-                          fontSize: 11,
-                          color: p.textMuted,
-                        ),
-                      ),
+                    _LiveStatusBadge(
+                      result: controller.testResultFor(host.id),
+                    ),
                   ],
                 ),
               ),
@@ -722,7 +713,21 @@ class _HostListView extends StatelessWidget {
                 vertical: 6,
               ),
               leading: ProtocolBadge(protocol: hosts[i].protocol, compact: true),
-              title: Text(hosts[i].name, style: neoSectionTitleStyle(p)),
+              title: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      hosts[i].name,
+                      style: neoSectionTitleStyle(p),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _LiveStatusBadge(
+                    result: controller.testResultFor(hosts[i].id),
+                  ),
+                ],
+              ),
               subtitle: Text(
                 hosts[i].addressDisplay,
                 style: TextStyle(
@@ -790,6 +795,66 @@ class _HostListView extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveStatusBadge extends StatelessWidget {
+  const _LiveStatusBadge({required this.result});
+
+  final HostTestResult? result;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paletteOf(context);
+    if (result == null) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: p.textMuted.withValues(alpha: 0.45),
+            ),
+          ),
+        ],
+      );
+    }
+    final online = result!.reachable;
+    final color = online ? p.success : p.danger;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(NeoRadius.pill),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            online ? 'Online' : 'Offline',
+            style: TextStyle(
+              fontFamily: kNeoFontSans,
+              package: kNeoFontPackage,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
         ],
       ),
     );

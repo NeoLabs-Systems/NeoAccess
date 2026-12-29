@@ -8,10 +8,12 @@ import (
 	"crypto/md5"
 	"crypto/rand"
 	_ "embed"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"log/slog"
 	"math/big"
@@ -19,6 +21,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
@@ -34,7 +37,8 @@ import (
 var viewerHTML []byte
 
 // Gateway terminates VNC (RFB 3.8) and Apple Remote Desktop (RFB 3.889 / DH-Auth)
-// on the server side and streams RGBA framebuffer rectangles over WebSocket.
+// on the server side, decodes RFB updates into a server-side framebuffer, and
+// streams adaptive JPEG tiles with client-paced backpressure over WebSocket.
 type Gateway struct {
 	gate     *wsgate.Gate
 	hosts    *hosts.Service
@@ -71,12 +75,15 @@ func (g *Gateway) handleViewer(w http.ResponseWriter, r *http.Request) {
 }
 
 type clientInput struct {
-	Type   string `json:"type"`
-	X      uint16 `json:"x"`
-	Y      uint16 `json:"y"`
-	Mask   uint8  `json:"mask"`
-	Keysym uint32 `json:"keysym"`
-	Down   bool   `json:"down"`
+	Type   string  `json:"type"`
+	X      uint16  `json:"x"`
+	Y      uint16  `json:"y"`
+	Mask   uint8   `json:"mask"`
+	Keysym uint32  `json:"keysym"`
+	Down   bool    `json:"down"`
+	Ts     int64   `json:"ts"`
+	RttMs  float64 `json:"rttMs"`
+	Mode   string  `json:"mode"`
 }
 
 func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
@@ -95,6 +102,11 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	effectiveProto := hosts.ProtoVNC
+	if target.Protocol == hosts.ProtoARD || (!target.HasProtocol(hosts.ProtoVNC) && target.HasProtocol(hosts.ProtoARD)) {
+		effectiveProto = hosts.ProtoARD
+	}
+
 	ws, err := g.gate.Accept(w, r)
 	if err != nil {
 		return
@@ -103,7 +115,8 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	go ws.KeepAlive(ctx, 25*time.Second)
+	// 20s WebSocket ping keeps Cloudflare Tunnels / reverse proxies alive well below 100s idle timeout.
+	go ws.KeepAlive(ctx, 20*time.Second)
 
 	vncPort := target.ProtocolPort(hosts.ProtoVNC, 5900)
 	_ = ws.SendJSON(map[string]any{
@@ -113,11 +126,15 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	})
 
 	addr := net.JoinHostPort(target.Hostname, strconv.Itoa(vncPort))
-	tcpConn, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", addr)
+	dialer := &net.Dialer{Timeout: 12 * time.Second, KeepAlive: 15 * time.Second}
+	tcpConn, err := dialer.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		_ = ws.SendJSON(map[string]any{"type": "error", "message": fmt.Sprintf("TCP-Verbindung fehlgeschlagen: %v", err)})
 		ws.Close(websocket.StatusNormalClosure, "dial failed")
 		return
+	}
+	if tc, ok := tcpConn.(*net.TCPConn); ok {
+		_ = tc.SetNoDelay(true)
 	}
 	defer tcpConn.Close()
 
@@ -128,10 +145,32 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Request 32-bit RGBX (little-endian) pixel format & Raw encoding so the browser canvas can render directly.
 	if err := rfbSetPixelFormatAndEncodings(tcpConn); err != nil {
 		_ = ws.SendJSON(map[string]any{"type": "error", "message": err.Error()})
 		return
+	}
+
+	fb := NewFramebuffer(int(fbW), int(fbH))
+	defer fb.Close()
+	pacer := NewAdaptivePacer()
+
+	var tcpWriteMu sync.Mutex
+	writeRFB := func(b []byte) error {
+		tcpWriteMu.Lock()
+		defer tcpWriteMu.Unlock()
+		_, err := tcpConn.Write(b)
+		return err
+	}
+	requestUpdate := func(incremental bool) error {
+		wNow, hNow := fb.Size()
+		var req [10]byte
+		req[0] = 3
+		if incremental {
+			req[1] = 1
+		}
+		binary.BigEndian.PutUint16(req[6:8], uint16(wNow))
+		binary.BigEndian.PutUint16(req[8:10], uint16(hNow))
+		return writeRFB(req[:])
 	}
 
 	sessionID := uuid.NewString()
@@ -141,7 +180,7 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		UserID:     userID,
 		HostID:     target.ID,
 		HostName:   target.Name,
-		Protocol:   target.Protocol,
+		Protocol:   effectiveProto,
 		RemoteAddr: ws.RemoteAddr(),
 	})
 	defer g.registry.Untrack(context.Background(), sessionID)
@@ -152,7 +191,7 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 			UserID:    userID,
 			HostID:    target.ID,
 			HostName:  target.Name,
-			Protocol:  target.Protocol,
+			Protocol:  effectiveProto,
 			Cols:      int(fbW),
 			Rows:      int(fbH),
 		}
@@ -171,13 +210,17 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	})
 
 	viewOnly, _ := target.Config["viewOnly"].(bool)
+	ackCh := make(chan struct{}, 2)
 
-	// Request initial full framebuffer, then incremental updates.
-	_ = rfbRequestUpdate(tcpConn, false, 0, 0, fbW, fbH)
+	// Request initial full framebuffer.
+	_ = requestUpdate(false)
 
-	// Server -> Client framebuffer loop
+	// Server -> Client framebuffer loop with adaptive JPEG compression & client ACK backpressure.
 	go func() {
 		defer cancel()
+		var lastRecordSnap time.Time
+		var lastFrameSent time.Time
+
 		for {
 			msgType := make([]byte, 1)
 			if _, err := io.ReadFull(tcpConn, msgType); err != nil {
@@ -190,37 +233,87 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				numRects := int(binary.BigEndian.Uint16(hdr[1:3]))
+				var dirty image.Rectangle
+				resized := false
 				for i := 0; i < numRects; i++ {
 					var rh [12]byte
 					if _, err := io.ReadFull(tcpConn, rh[:]); err != nil {
 						return
 					}
-					rx := binary.BigEndian.Uint16(rh[0:2])
-					ry := binary.BigEndian.Uint16(rh[2:4])
-					rw := binary.BigEndian.Uint16(rh[4:6])
-					rhgt := binary.BigEndian.Uint16(rh[6:8])
+					rx := int(binary.BigEndian.Uint16(rh[0:2]))
+					ry := int(binary.BigEndian.Uint16(rh[2:4]))
+					rw := int(binary.BigEndian.Uint16(rh[4:6]))
+					rhgt := int(binary.BigEndian.Uint16(rh[6:8]))
 					enc := int32(binary.BigEndian.Uint32(rh[8:12]))
-					if enc != 0 { // Only Raw encoding requested
+
+					rect, isResize, err := fb.DecodeRect(tcpConn, rx, ry, rw, rhgt, enc)
+					if err != nil {
 						return
 					}
-					nBytes := int(rw) * int(rhgt) * 4
-					frame := make([]byte, 8+nBytes)
-					binary.BigEndian.PutUint16(frame[0:2], rx)
-					binary.BigEndian.PutUint16(frame[2:4], ry)
-					binary.BigEndian.PutUint16(frame[4:6], rw)
-					binary.BigEndian.PutUint16(frame[6:8], rhgt)
-					if _, err := io.ReadFull(tcpConn, frame[8:]); err != nil {
-						return
-					}
-					// Force alpha=255 for HTML5 Canvas ImageData.
-					for p := 8 + 3; p < len(frame); p += 4 {
-						frame[p] = 255
-					}
-					if err := ws.SendBinary(frame); err != nil {
-						return
+					if isResize {
+						resized = true
+						dirty = rect
+					} else if !rect.Empty() {
+						dirty = dirty.Union(rect)
 					}
 				}
-				_ = rfbRequestUpdate(tcpConn, true, 0, 0, fbW, fbH)
+
+				if resized {
+					nw, nh := fb.Size()
+					_ = ws.SendJSON(map[string]any{
+						"type":   "resize",
+						"width":  nw,
+						"height": nh,
+					})
+					_ = requestUpdate(false)
+					continue
+				}
+
+				quality, minInterval := pacer.Settings()
+				if !dirty.Empty() {
+					if elapsed := time.Since(lastFrameSent); elapsed < minInterval {
+						select {
+						case <-time.After(minInterval - elapsed):
+						case <-ctx.Done():
+							return
+						}
+					}
+					frame, err := fb.EncodeDirtyJPEG(dirty, quality)
+					if err == nil && len(frame) > 0 {
+						sendStart := time.Now()
+						if err := ws.SendBinary(frame); err != nil {
+							return
+						}
+						lastFrameSent = time.Now()
+
+						// Emit periodic visual keyframe for Session Recorder (ARD & VNC).
+						if g.ext != nil && time.Since(lastRecordSnap) >= 1500*time.Millisecond {
+							if snap, serr := fb.EncodeSnapshotJPEG(760, 52); serr == nil && len(snap) > 0 {
+								dataURI := "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(snap)
+								g.ext.EmitSessionChunk(context.Background(), extensions.ChunkEvent{
+									SessionID: sessionID,
+									UserID:    userID,
+									Protocol:  effectiveProto,
+									Stream:    "frame",
+									Data:      []byte(dataURI),
+								})
+								lastRecordSnap = time.Now()
+							}
+						}
+
+						// Wait for browser ACK (prevents queue buildup on slow links & slow PCs).
+						select {
+						case <-ackCh:
+							pacer.ObserveRTT(float64(time.Since(sendStart).Milliseconds()))
+						case <-time.After(2500 * time.Millisecond):
+							pacer.ObserveRTT(2500)
+						case <-ctx.Done():
+							return
+						}
+					}
+				}
+				_ = requestUpdate(true)
+
 			case 1: // SetColourMapEntries
 				var skip [5]byte
 				if _, err := io.ReadFull(tcpConn, skip[:]); err != nil {
@@ -246,35 +339,52 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	// Client -> Server input loop
+	// Client -> Server control & input loop
 	for {
 		_, data, err := ws.Read(ctx)
 		if err != nil {
 			break
-		}
-		if viewOnly {
-			continue
 		}
 		var inp clientInput
 		if json.Unmarshal(data, &inp) != nil {
 			continue
 		}
 		switch inp.Type {
+		case "ack":
+			if inp.RttMs > 0 {
+				pacer.ObserveRTT(inp.RttMs)
+			}
+			select {
+			case ackCh <- struct{}{}:
+			default:
+			}
+		case "ping":
+			_ = ws.SendJSON(map[string]any{"type": "pong", "ts": inp.Ts})
+		case "quality":
+			pacer.SetMode(inp.Mode)
+		case "refresh":
+			_ = requestUpdate(false)
 		case "pointer":
+			if viewOnly {
+				continue
+			}
 			var msg [6]byte
 			msg[0] = 5
 			msg[1] = inp.Mask
 			binary.BigEndian.PutUint16(msg[2:4], inp.X)
 			binary.BigEndian.PutUint16(msg[4:6], inp.Y)
-			_, _ = tcpConn.Write(msg[:])
+			_ = writeRFB(msg[:])
 		case "key":
+			if viewOnly {
+				continue
+			}
 			var msg [8]byte
 			msg[0] = 4
 			if inp.Down {
 				msg[1] = 1
 			}
 			binary.BigEndian.PutUint32(msg[4:8], inp.Keysym)
-			_, _ = tcpConn.Write(msg[:])
+			_ = writeRFB(msg[:])
 		}
 	}
 }
@@ -463,7 +573,7 @@ func padBigInt(n *big.Int, size int) []byte {
 }
 
 func rfbSetPixelFormatAndEncodings(c net.Conn) error {
-	// SetPixelFormat: 32bpp, depth 24, little-endian, true-color, R@0 G@8 B@16 (matches HTML5 Canvas RGBA!)
+	// SetPixelFormat: 32bpp, depth 24, little-endian, true-color, R@0 G@8 B@16
 	pf := [20]byte{
 		0, 0, 0, 0,
 		32, 24, 0, 1,
@@ -474,22 +584,14 @@ func rfbSetPixelFormatAndEncodings(c net.Conn) error {
 	if _, err := c.Write(pf[:]); err != nil {
 		return err
 	}
-	// SetEncodings: 1 encoding = Raw (0)
-	enc := [8]byte{2, 0, 0, 1, 0, 0, 0, 0}
-	_, err := c.Write(enc[:])
-	return err
-}
-
-func rfbRequestUpdate(c net.Conn, incremental bool, x, y, w, h uint16) error {
-	var req [10]byte
-	req[0] = 3
-	if incremental {
-		req[1] = 1
+	// SetEncodings: Zlib (6), CopyRect (1), Raw (0), DesktopSize (-223)
+	encs := []int32{encZlib, encCopyRect, encRaw, encDesktopSize}
+	msg := make([]byte, 4+4*len(encs))
+	msg[0] = 2
+	binary.BigEndian.PutUint16(msg[2:4], uint16(len(encs)))
+	for i, enc := range encs {
+		binary.BigEndian.PutUint32(msg[4+i*4:8+i*4], uint32(enc))
 	}
-	binary.BigEndian.PutUint16(req[2:4], x)
-	binary.BigEndian.PutUint16(req[4:6], y)
-	binary.BigEndian.PutUint16(req[6:8], w)
-	binary.BigEndian.PutUint16(req[8:10], h)
-	_, err := c.Write(req[:])
+	_, err := c.Write(msg)
 	return err
 }

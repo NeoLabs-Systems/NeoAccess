@@ -162,7 +162,7 @@ func TestFullEndToEndSSHVNCProxmox2FAAdmin(t *testing.T) {
 		if typ == websocket.MessageText && strings.Contains(string(data), `"type":"init"`) {
 			gotInit = true
 		}
-		if typ == websocket.MessageBinary && len(data) == 8+32*24*4 {
+		if typ == websocket.MessageBinary && len(data) > 10 && data[0] == 1 {
 			gotFrame = true
 		}
 	}
