@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions"
 	"github.com/NeoLabs-Systems/neoaccess/internal/hosts"
 	"github.com/NeoLabs-Systems/neoaccess/internal/sessions"
 	"github.com/NeoLabs-Systems/neoaccess/internal/vault"
@@ -41,6 +42,7 @@ type Gateway struct {
 	hosts    *hosts.Service
 	vault    *vault.Service
 	registry *sessions.Registry
+	ext      *extensions.Registry
 	log      *slog.Logger
 }
 
@@ -53,6 +55,11 @@ func NewGateway(gate *wsgate.Gate, hostsSvc *hosts.Service, vaultSvc *vault.Serv
 		registry: registry,
 		log:      log,
 	}
+}
+
+// SetExtensions attaches the extension registry for session lifecycle hooks.
+func (g *Gateway) SetExtensions(ext *extensions.Registry) {
+	g.ext = ext
 }
 
 // Register mounts the SSH WebSocket, xterm.js viewer, and quick-exec endpoints on mux.
@@ -282,6 +289,23 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	})
 	defer g.registry.Untrack(context.Background(), sessionID)
 
+	if g.ext != nil {
+		ev := extensions.SessionEvent{
+			SessionID: sessionID,
+			UserID:    userID,
+			HostID:    target.ID,
+			HostName:  target.Name,
+			Protocol:  hosts.ProtoSSH,
+			Cols:      cols,
+			Rows:      rows,
+		}
+		g.ext.EmitSessionStart(context.Background(), ev)
+		defer func() {
+			ev.Timestamp = time.Now().UTC()
+			g.ext.EmitSessionEnd(context.Background(), ev)
+		}()
+	}
+
 	_ = conn.SendJSON(map[string]any{
 		"type":        "status",
 		"status":      "connected",
@@ -289,13 +313,22 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		"fingerprint": seenFingerprint,
 	})
 
-	pipeOutput := func(src io.Reader) {
+	pipeOutput := func(streamName string, src io.Reader) {
 		buf := make([]byte, 8192)
 		for {
 			n, rerr := src.Read(buf)
 			if n > 0 {
 				chunk := make([]byte, n)
 				copy(chunk, buf[:n])
+				if g.ext != nil {
+					g.ext.EmitSessionChunk(context.Background(), extensions.ChunkEvent{
+						SessionID: sessionID,
+						UserID:    userID,
+						Protocol:  hosts.ProtoSSH,
+						Stream:    streamName,
+						Data:      chunk,
+					})
+				}
 				if err := conn.SendBinary(chunk); err != nil {
 					cancel()
 					return
@@ -307,8 +340,8 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	go pipeOutput(stdout)
-	go pipeOutput(stderr)
+	go pipeOutput("stdout", stdout)
+	go pipeOutput("stderr", stderr)
 
 	doneCh := make(chan error, 1)
 	go func() {

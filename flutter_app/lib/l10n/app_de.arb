@@ -267,6 +267,21 @@
   "statsGuestsActive": "{running} / {total} aktiv",
   "statsTcpOnlyNote": "Host ist erreichbar. Live-Werte für CPU, RAM und Speicher sind für SSH- und Proxmox-VE-Hosts verfügbar.",
 
+  "navExtensions": "Extensions",
+  "extensionsTitle": "Extensions",
+  "extensionsSubtitle": "Modulare Plugins, die NeoAccess um Sitzungsaufzeichnung, Automatisierung und Integrationen erweitern.",
+  "extensionsFilterAll": "Alle",
+  "extensionsFilterEnabled": "Aktiviert",
+  "extensionsFilterAvailable": "Verfügbar",
+  "extensionsConfigure": "Konfigurieren",
+  "extensionsOpenRecordings": "Aufnahmen",
+  "extensionsEmpty": "Keine Extensions entsprechen dem Filter.",
+  "recordingsTitle": "Sitzungsaufnahmen",
+  "recordingsEmpty": "Noch keine Aufnahmen vorhanden. Aktiviere den Session Recorder und öffne eine SSH- oder VNC-Sitzung.",
+  "recordingsPlay": "Abspielen",
+  "recordingsPause": "Pause",
+  "recordingsRestart": "Neu starten",
+
   "paletteHint": "Zu einem Server, Snippet oder einer Seite springen…",
   "paletteEmpty": "Keine passenden Ergebnisse."
 }

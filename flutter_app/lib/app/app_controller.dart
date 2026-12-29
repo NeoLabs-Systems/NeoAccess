@@ -6,7 +6,7 @@ import '../core/api_client.dart';
 import '../core/models.dart';
 import '../features/console/ssh_terminal_pane.dart';
 
-enum AppTab { servers, console, snippets, admin, settings }
+enum AppTab { servers, console, snippets, extensions, admin, settings }
 
 /// Lightweight handle for an open tab in the Console workspace.
 /// SSH (`@xterm/xterm`) and VNC/ARD (`HTML5 Canvas`) manage their own direct
@@ -69,6 +69,7 @@ class NeoAccessController extends ChangeNotifier {
   List<HostGroup> _groups = const [];
   List<HostItem> _hosts = const [];
   List<SnippetItem> _snippets = const [];
+  List<ExtensionItem> _extensions = const [];
   final Map<String, HostTestResult> _testResults = <String, HostTestResult>{};
 
   final List<ConsoleTabSession> _sessions = <ConsoleTabSession>[];
@@ -97,6 +98,9 @@ class NeoAccessController extends ChangeNotifier {
       )
       .toList();
   List<SnippetItem> get snippets => _snippets;
+  List<ExtensionItem> get extensions => _extensions;
+  int get enabledExtensionsCount =>
+      _extensions.where((e) => e.enabled).length;
   HostTestResult? testResultFor(String hostId) => _testResults[hostId];
 
   List<ConsoleTabSession> get sessions => List.unmodifiable(_sessions);
@@ -248,6 +252,7 @@ class NeoAccessController extends ChangeNotifier {
     _hosts = const [];
     _groups = const [];
     _snippets = const [];
+    _extensions = const [];
     _activeTab = AppTab.servers;
     notifyListeners();
   }
@@ -257,10 +262,31 @@ class NeoAccessController extends ChangeNotifier {
       api.listGroups(),
       api.listHosts(),
       api.listSnippets(),
+      api.listExtensions(),
     ]);
     _groups = results[0] as List<HostGroup>;
     _hosts = results[1] as List<HostItem>;
     _snippets = results[2] as List<SnippetItem>;
+    _extensions = results[3] as List<ExtensionItem>;
+    notifyListeners();
+  }
+
+  Future<void> toggleExtension(String id, bool enabled) async {
+    final updated = await api.updateExtension(id, enabled: enabled);
+    _extensions = _extensions
+        .map((e) => e.id == id ? updated : e)
+        .toList();
+    notifyListeners();
+  }
+
+  Future<void> saveExtensionConfig(
+    String id,
+    Map<String, dynamic> config,
+  ) async {
+    final updated = await api.updateExtension(id, config: config);
+    _extensions = _extensions
+        .map((e) => e.id == id ? updated : e)
+        .toList();
     notifyListeners();
   }
 

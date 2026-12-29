@@ -432,5 +432,53 @@ class NeoAccessApi {
     await _json('DELETE', '/api/snippets/$id');
   }
 
+  // Extensions
+  Future<List<ExtensionItem>> listExtensions() async {
+    final data = await _json('GET', '/api/extensions');
+    return ((data['extensions'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(ExtensionItem.fromJson)
+        .toList();
+  }
+
+  Future<ExtensionItem> updateExtension(
+    String id, {
+    bool? enabled,
+    Map<String, dynamic>? config,
+  }) async {
+    final data = await _json(
+      'PUT',
+      '/api/extensions/$id',
+      body: <String, dynamic>{
+        'enabled': ?enabled,
+        'config': ?config,
+      },
+    );
+    return ExtensionItem.fromJson(data['extension'] as Map<String, dynamic>);
+  }
+
+  Future<List<SessionRecordingSummary>> listRecordings() async {
+    final data = await _json('GET', '/api/extensions/session-recorder/recordings');
+    return ((data['recordings'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(SessionRecordingSummary.fromJson)
+        .toList();
+  }
+
+  Future<SessionRecordingDetail> getRecording(String id) async {
+    final data = await _json('GET', '/api/extensions/session-recorder/recordings/$id');
+    return SessionRecordingDetail.fromJson(
+      data['recording'] as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> deleteRecording(String id) async {
+    await _json('DELETE', '/api/extensions/session-recorder/recordings/$id');
+  }
+
+  Future<void> wakeHost(String hostId) async {
+    await _json('POST', '/api/extensions/wake-on-lan/wake/$hostId');
+  }
+
   Future<void> close() => _http.close();
 }

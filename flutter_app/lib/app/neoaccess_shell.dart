@@ -7,6 +7,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import '../core/widgets.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/console/console_screen.dart';
+import '../features/extensions/extensions_screen.dart';
 import '../features/hosts/hosts_screen.dart';
 import '../features/settings/qr_scanner_dialog.dart';
 import '../features/settings/settings_screen.dart';
@@ -66,6 +67,8 @@ class _NeoAccessShellState extends State<NeoAccessShell> {
         return ConsoleScreen(controller: controller);
       case AppTab.snippets:
         return SnippetsScreen(controller: controller);
+      case AppTab.extensions:
+        return ExtensionsScreen(controller: controller);
       case AppTab.admin:
         return controller.user?.isAdmin == true
             ? AdminScreen(controller: controller)
@@ -83,6 +86,8 @@ class _NeoAccessShellState extends State<NeoAccessShell> {
         return t.navConsole;
       case AppTab.snippets:
         return t.navSnippets;
+      case AppTab.extensions:
+        return t.navExtensions;
       case AppTab.admin:
         return t.navAdmin;
       case AppTab.settings:
@@ -133,6 +138,19 @@ class _NeoAccessShellState extends State<NeoAccessShell> {
           icon: Icons.code_rounded,
           active: controller.activeTab == AppTab.snippets,
           onTap: () => controller.setTab(AppTab.snippets),
+        ),
+        NeoSidebarButton(
+          palette: p,
+          label: t.navExtensions,
+          icon: Icons.extension_outlined,
+          active: controller.activeTab == AppTab.extensions,
+          trailing: controller.enabledExtensionsCount > 0
+              ? _SidebarCountBadge(
+                  count: controller.enabledExtensionsCount,
+                  highlight: true,
+                )
+              : null,
+          onTap: () => controller.setTab(AppTab.extensions),
         ),
         if (user?.isAdmin == true)
           NeoSidebarButton(

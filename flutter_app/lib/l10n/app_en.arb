@@ -309,6 +309,21 @@
   },
   "statsTcpOnlyNote": "Host is reachable. Live CPU, memory and storage telemetry is available for SSH and Proxmox VE hosts.",
 
+  "navExtensions": "Extensions",
+  "extensionsTitle": "Extensions",
+  "extensionsSubtitle": "Modular plugins that extend NeoAccess with session recording, automation and integrations.",
+  "extensionsFilterAll": "All",
+  "extensionsFilterEnabled": "Enabled",
+  "extensionsFilterAvailable": "Available",
+  "extensionsConfigure": "Configure",
+  "extensionsOpenRecordings": "Recordings",
+  "extensionsEmpty": "No extensions match your filter.",
+  "recordingsTitle": "Session Recordings",
+  "recordingsEmpty": "No recordings captured yet. Enable Session Recorder and open an SSH or VNC session.",
+  "recordingsPlay": "Replay",
+  "recordingsPause": "Pause",
+  "recordingsRestart": "Restart",
+
   "paletteHint": "Jump to a server, snippet or page…",
   "paletteEmpty": "No matching results."
 }

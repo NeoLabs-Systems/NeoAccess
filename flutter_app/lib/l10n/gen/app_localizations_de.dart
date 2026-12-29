@@ -814,6 +814,50 @@ class AppL10nDe extends AppL10n {
       'Host ist erreichbar. Live-Werte für CPU, RAM und Speicher sind für SSH- und Proxmox-VE-Hosts verfügbar.';
 
   @override
+  String get navExtensions => 'Extensions';
+
+  @override
+  String get extensionsTitle => 'Extensions';
+
+  @override
+  String get extensionsSubtitle =>
+      'Modulare Plugins, die NeoAccess um Sitzungsaufzeichnung, Automatisierung und Integrationen erweitern.';
+
+  @override
+  String get extensionsFilterAll => 'Alle';
+
+  @override
+  String get extensionsFilterEnabled => 'Aktiviert';
+
+  @override
+  String get extensionsFilterAvailable => 'Verfügbar';
+
+  @override
+  String get extensionsConfigure => 'Konfigurieren';
+
+  @override
+  String get extensionsOpenRecordings => 'Aufnahmen';
+
+  @override
+  String get extensionsEmpty => 'Keine Extensions entsprechen dem Filter.';
+
+  @override
+  String get recordingsTitle => 'Sitzungsaufnahmen';
+
+  @override
+  String get recordingsEmpty =>
+      'Noch keine Aufnahmen vorhanden. Aktiviere den Session Recorder und öffne eine SSH- oder VNC-Sitzung.';
+
+  @override
+  String get recordingsPlay => 'Abspielen';
+
+  @override
+  String get recordingsPause => 'Pause';
+
+  @override
+  String get recordingsRestart => 'Neu starten';
+
+  @override
   String get paletteHint =>
       'Zu einem Server, Snippet oder einer Seite springen…';
 

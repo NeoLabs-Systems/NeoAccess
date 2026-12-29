@@ -11,6 +11,9 @@ import (
 	"github.com/NeoLabs-Systems/neoaccess/internal/admin"
 	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
 	"github.com/NeoLabs-Systems/neoaccess/internal/config"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/recorder"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions/wol"
 	"github.com/NeoLabs-Systems/neoaccess/internal/hosts"
 	"github.com/NeoLabs-Systems/neoaccess/internal/integrations/proxmox"
 	sshproto "github.com/NeoLabs-Systems/neoaccess/internal/protocols/ssh"
@@ -93,12 +96,17 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	sessReg := sessions.NewRegistry(db)
 	proxmoxSvc := proxmox.New(hostsSvc)
 
+	extReg := extensions.NewRegistry(db)
+	extReg.Register(recorder.New(db))
+	extReg.Register(wol.New(hostsSvc))
+
 	sshGate := wsgate.New(wsgate.Options{
 		MaxMessage: 256 << 10,
 		TrustProxy: cfg.TrustProxy,
 		SessionKey: "userId",
 	})
 	sshGW := sshproto.NewGateway(sshGate, hostsSvc, vaultSvc, sessReg, log)
+	sshGW.SetExtensions(extReg)
 	statsSvc := stats.New(hostsSvc, sshGW)
 
 	vncGate := wsgate.New(wsgate.Options{
@@ -107,6 +115,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		SessionKey: "userId",
 	})
 	vncGW := vncproto.NewGateway(vncGate, hostsSvc, sessReg, log)
+	vncGW.SetExtensions(extReg)
 
 	webHandler, err := webclient.New(webclient.Options{
 		AppDir: cfg.AppDir,
@@ -136,6 +145,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	hostsSvc.Register(mux, authSvc)
 	snippetsSvc.Register(mux, authSvc)
 	sessReg.Register(mux, authSvc)
+	extReg.RegisterRoutes(mux, authSvc)
 	proxmoxSvc.Register(mux, authSvc)
 	sshGW.Register(mux, authSvc)
 	statsSvc.Register(mux, authSvc)

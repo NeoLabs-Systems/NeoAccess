@@ -807,6 +807,50 @@ class AppL10nEn extends AppL10n {
       'Host is reachable. Live CPU, memory and storage telemetry is available for SSH and Proxmox VE hosts.';
 
   @override
+  String get navExtensions => 'Extensions';
+
+  @override
+  String get extensionsTitle => 'Extensions';
+
+  @override
+  String get extensionsSubtitle =>
+      'Modular plugins that extend NeoAccess with session recording, automation and integrations.';
+
+  @override
+  String get extensionsFilterAll => 'All';
+
+  @override
+  String get extensionsFilterEnabled => 'Enabled';
+
+  @override
+  String get extensionsFilterAvailable => 'Available';
+
+  @override
+  String get extensionsConfigure => 'Configure';
+
+  @override
+  String get extensionsOpenRecordings => 'Recordings';
+
+  @override
+  String get extensionsEmpty => 'No extensions match your filter.';
+
+  @override
+  String get recordingsTitle => 'Session Recordings';
+
+  @override
+  String get recordingsEmpty =>
+      'No recordings captured yet. Enable Session Recorder and open an SSH or VNC session.';
+
+  @override
+  String get recordingsPlay => 'Replay';
+
+  @override
+  String get recordingsPause => 'Pause';
+
+  @override
+  String get recordingsRestart => 'Restart';
+
+  @override
   String get paletteHint => 'Jump to a server, snippet or page…';
 
   @override

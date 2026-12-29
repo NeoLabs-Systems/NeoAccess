@@ -457,3 +457,166 @@ class ServerStats {
   );
 }
 
+class ExtensionConfigField {
+  const ExtensionConfigField({
+    required this.key,
+    required this.label,
+    required this.description,
+    required this.type,
+    required this.defaultValue,
+    required this.options,
+  });
+
+  final String key;
+  final String label;
+  final String description;
+  final String type;
+  final Object? defaultValue;
+  final List<String> options;
+
+  factory ExtensionConfigField.fromJson(Map<String, dynamic> j) =>
+      ExtensionConfigField(
+        key: (j['key'] as String?) ?? '',
+        label: (j['label'] as String?) ?? '',
+        description: (j['description'] as String?) ?? '',
+        type: (j['type'] as String?) ?? 'string',
+        defaultValue: j['defaultValue'],
+        options: ((j['options'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+      );
+}
+
+class ExtensionItem {
+  const ExtensionItem({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.category,
+    required this.version,
+    required this.author,
+    required this.icon,
+    required this.hasWorkspace,
+    required this.enabled,
+    required this.capabilities,
+    required this.configSchema,
+    required this.config,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String category;
+  final String version;
+  final String author;
+  final String icon;
+  final bool hasWorkspace;
+  final bool enabled;
+  final List<String> capabilities;
+  final List<ExtensionConfigField> configSchema;
+  final Map<String, dynamic> config;
+
+  factory ExtensionItem.fromJson(Map<String, dynamic> j) => ExtensionItem(
+    id: (j['id'] as String?) ?? '',
+    name: (j['name'] as String?) ?? '',
+    description: (j['description'] as String?) ?? '',
+    category: (j['category'] as String?) ?? '',
+    version: (j['version'] as String?) ?? '1.0.0',
+    author: (j['author'] as String?) ?? 'NeoLabs',
+    icon: (j['icon'] as String?) ?? 'extension',
+    hasWorkspace: j['hasWorkspace'] == true,
+    enabled: j['enabled'] == true,
+    capabilities: ((j['capabilities'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .toList(),
+    configSchema: ((j['configSchema'] as List?) ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(ExtensionConfigField.fromJson)
+        .toList(),
+    config: (j['config'] is Map<String, dynamic>)
+        ? Map<String, dynamic>.from(j['config'] as Map<String, dynamic>)
+        : const <String, dynamic>{},
+  );
+}
+
+class SessionRecordingSummary {
+  const SessionRecordingSummary({
+    required this.id,
+    required this.hostId,
+    required this.hostName,
+    required this.protocol,
+    required this.cols,
+    required this.rows,
+    required this.startedAt,
+    required this.endedAt,
+    required this.durationMs,
+    required this.eventCount,
+    required this.sizeBytes,
+  });
+
+  final String id;
+  final String hostId;
+  final String hostName;
+  final String protocol;
+  final int cols;
+  final int rows;
+  final String startedAt;
+  final String endedAt;
+  final int durationMs;
+  final int eventCount;
+  final int sizeBytes;
+
+  factory SessionRecordingSummary.fromJson(Map<String, dynamic> j) =>
+      SessionRecordingSummary(
+        id: (j['id'] as String?) ?? '',
+        hostId: (j['hostId'] as String?) ?? '',
+        hostName: (j['hostName'] as String?) ?? '',
+        protocol: (j['protocol'] as String?) ?? 'ssh',
+        cols: (j['cols'] as num?)?.toInt() ?? 100,
+        rows: (j['rows'] as num?)?.toInt() ?? 32,
+        startedAt: (j['startedAt'] as String?) ?? '',
+        endedAt: (j['endedAt'] as String?) ?? '',
+        durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
+        eventCount: (j['eventCount'] as num?)?.toInt() ?? 0,
+        sizeBytes: (j['sizeBytes'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class SessionRecordingFrame {
+  const SessionRecordingFrame({
+    required this.offsetMs,
+    required this.stream,
+    required this.data,
+  });
+
+  final int offsetMs;
+  final String stream;
+  final String data;
+
+  factory SessionRecordingFrame.fromJson(Map<String, dynamic> j) =>
+      SessionRecordingFrame(
+        offsetMs: (j['t'] as num?)?.toInt() ?? 0,
+        stream: (j['s'] as String?) ?? 'o',
+        data: (j['d'] as String?) ?? '',
+      );
+}
+
+class SessionRecordingDetail {
+  const SessionRecordingDetail({
+    required this.summary,
+    required this.events,
+  });
+
+  final SessionRecordingSummary summary;
+  final List<SessionRecordingFrame> events;
+
+  factory SessionRecordingDetail.fromJson(Map<String, dynamic> j) =>
+      SessionRecordingDetail(
+        summary: SessionRecordingSummary.fromJson(j),
+        events: ((j['events'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(SessionRecordingFrame.fromJson)
+            .toList(),
+      );
+}
+

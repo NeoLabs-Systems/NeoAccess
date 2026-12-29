@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neoaccess/internal/auth"
+	"github.com/NeoLabs-Systems/neoaccess/internal/extensions"
 	"github.com/NeoLabs-Systems/neoaccess/internal/hosts"
 	"github.com/NeoLabs-Systems/neoaccess/internal/sessions"
 	"github.com/NeoLabs-Systems/neolabs-go/wsgate"
@@ -38,6 +39,7 @@ type Gateway struct {
 	gate     *wsgate.Gate
 	hosts    *hosts.Service
 	registry *sessions.Registry
+	ext      *extensions.Registry
 	log      *slog.Logger
 }
 
@@ -49,6 +51,11 @@ func NewGateway(gate *wsgate.Gate, hostsSvc *hosts.Service, registry *sessions.R
 		registry: registry,
 		log:      log,
 	}
+}
+
+// SetExtensions attaches the extension registry for session lifecycle hooks.
+func (g *Gateway) SetExtensions(ext *extensions.Registry) {
+	g.ext = ext
 }
 
 // Register mounts the VNC/ARD WebSocket proxy and embedded Canvas viewer.
@@ -138,6 +145,23 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 		RemoteAddr: ws.RemoteAddr(),
 	})
 	defer g.registry.Untrack(context.Background(), sessionID)
+
+	if g.ext != nil {
+		ev := extensions.SessionEvent{
+			SessionID: sessionID,
+			UserID:    userID,
+			HostID:    target.ID,
+			HostName:  target.Name,
+			Protocol:  target.Protocol,
+			Cols:      int(fbW),
+			Rows:      int(fbH),
+		}
+		g.ext.EmitSessionStart(context.Background(), ev)
+		defer func() {
+			ev.Timestamp = time.Now().UTC()
+			g.ext.EmitSessionEnd(context.Background(), ev)
+		}()
+	}
 
 	_ = ws.SendJSON(map[string]any{
 		"type":   "init",

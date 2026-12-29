@@ -15,6 +15,7 @@ func Steps() []dbx.Step {
 		migration003TotpAndAdmin,
 		migration004QrLogin,
 		migration005LoginFailures,
+		migration006Extensions,
 	}
 }
 
@@ -172,6 +173,41 @@ func migration005LoginFailures(ctx context.Context, tx *sql.Tx) error {
 			failed_at_ms INTEGER NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_login_failures_key_time ON login_failures(account_key, failed_at_ms)`,
+	}
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migration006Extensions(ctx context.Context, tx *sql.Tx) error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS extension_states (
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			extension_id TEXT NOT NULL,
+			enabled INTEGER NOT NULL DEFAULT 0,
+			config_json TEXT NOT NULL DEFAULT '{}',
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+			PRIMARY KEY (user_id, extension_id)
+		)`,
+		`CREATE TABLE IF NOT EXISTS session_recordings (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			host_id TEXT NOT NULL,
+			host_name TEXT NOT NULL,
+			protocol TEXT NOT NULL,
+			cols INTEGER NOT NULL DEFAULT 100,
+			rows INTEGER NOT NULL DEFAULT 32,
+			started_at TEXT NOT NULL,
+			ended_at TEXT NOT NULL,
+			duration_ms INTEGER NOT NULL DEFAULT 0,
+			event_count INTEGER NOT NULL DEFAULT 0,
+			size_bytes INTEGER NOT NULL DEFAULT 0,
+			events_json TEXT NOT NULL DEFAULT '[]'
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_session_recordings_user_started ON session_recordings(user_id, started_at DESC)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {

@@ -252,6 +252,35 @@ func TestFullEndToEndSSHVNCProxmox2FAAdmin(t *testing.T) {
 		t.Fatalf("claimed session /api/auth/me failed: %v", err)
 	}
 	meResp.Body.Close()
+
+	// 8. Extensions & Session Recorder API E2E
+	extResp, err := client.Get(ts.URL + "/api/extensions")
+	if err != nil || extResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/extensions failed: %v", err)
+	}
+	var extBody struct {
+		Extensions []map[string]any `json:"extensions"`
+	}
+	_ = json.NewDecoder(extResp.Body).Decode(&extBody)
+	extResp.Body.Close()
+	if len(extBody.Extensions) < 2 {
+		t.Fatalf("expected >=2 built-in extensions, got %d", len(extBody.Extensions))
+	}
+
+	// Enable Session Recorder
+	reqPut, _ := http.NewRequest(http.MethodPut, ts.URL+"/api/extensions/session-recorder", strings.NewReader(`{"enabled":true,"config":{"maxRecordings":25}}`))
+	reqPut.Header.Set("Content-Type", "application/json")
+	putResp, err := client.Do(reqPut)
+	if err != nil || putResp.StatusCode != http.StatusOK {
+		t.Fatalf("PUT /api/extensions/session-recorder failed: %v", err)
+	}
+	putResp.Body.Close()
+
+	recResp, err := client.Get(ts.URL + "/api/extensions/session-recorder/recordings")
+	if err != nil || recResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET recordings failed: %v", err)
+	}
+	recResp.Body.Close()
 }
 
 func startDummySSHServer(t *testing.T, wantUser, wantPass string) (string, func()) {

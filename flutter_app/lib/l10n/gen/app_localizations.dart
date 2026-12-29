@@ -1591,6 +1591,90 @@ abstract class AppL10n {
   /// **'Host is reachable. Live CPU, memory and storage telemetry is available for SSH and Proxmox VE hosts.'**
   String get statsTcpOnlyNote;
 
+  /// No description provided for @navExtensions.
+  ///
+  /// In en, this message translates to:
+  /// **'Extensions'**
+  String get navExtensions;
+
+  /// No description provided for @extensionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Extensions'**
+  String get extensionsTitle;
+
+  /// No description provided for @extensionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Modular plugins that extend NeoAccess with session recording, automation and integrations.'**
+  String get extensionsSubtitle;
+
+  /// No description provided for @extensionsFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get extensionsFilterAll;
+
+  /// No description provided for @extensionsFilterEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get extensionsFilterEnabled;
+
+  /// No description provided for @extensionsFilterAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get extensionsFilterAvailable;
+
+  /// No description provided for @extensionsConfigure.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure'**
+  String get extensionsConfigure;
+
+  /// No description provided for @extensionsOpenRecordings.
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings'**
+  String get extensionsOpenRecordings;
+
+  /// No description provided for @extensionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No extensions match your filter.'**
+  String get extensionsEmpty;
+
+  /// No description provided for @recordingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Recordings'**
+  String get recordingsTitle;
+
+  /// No description provided for @recordingsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No recordings captured yet. Enable Session Recorder and open an SSH or VNC session.'**
+  String get recordingsEmpty;
+
+  /// No description provided for @recordingsPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay'**
+  String get recordingsPlay;
+
+  /// No description provided for @recordingsPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get recordingsPause;
+
+  /// No description provided for @recordingsRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get recordingsRestart;
+
   /// No description provided for @paletteHint.
   ///
   /// In en, this message translates to:
