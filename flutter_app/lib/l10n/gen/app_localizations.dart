@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_de.dart';
@@ -77,8 +77,7 @@ abstract class AppL10n {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -86,9 +85,7 @@ abstract class AppL10n {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -414,6 +411,54 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Please enter your 6-digit authenticator code.'**
   String get authTotpRequired;
+
+  /// No description provided for @serverSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to your server'**
+  String get serverSetupTitle;
+
+  /// No description provided for @serverSetupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the address you open NeoAccess with in your browser.'**
+  String get serverSetupSubtitle;
+
+  /// No description provided for @serverAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address'**
+  String get serverAddress;
+
+  /// No description provided for @serverConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get serverConnect;
+
+  /// No description provided for @serverChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change server'**
+  String get serverChange;
+
+  /// No description provided for @serverAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid address, for example https://access.example.com or 192.168.1.20:8090.'**
+  String get serverAddressInvalid;
+
+  /// No description provided for @serverNotNeoAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'{address} answered, but it is not a NeoAccess server.'**
+  String serverNotNeoAccess(String address);
+
+  /// No description provided for @serverConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to {address}. Check the address and that the server is running. If it does not use HTTPS, start the address with http://.'**
+  String serverConnectFailed(String address);
 
   /// No description provided for @qrSignIn.
   ///

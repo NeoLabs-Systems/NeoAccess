@@ -31,13 +31,7 @@ class _ConnectedAppsPageState extends State<ConnectedAppsPage> {
     _load();
   }
 
-  String get _origin {
-    final base = Uri.base;
-    if (base.hasScheme && (base.scheme == 'http' || base.scheme == 'https')) {
-      return base.origin;
-    }
-    return '';
-  }
+  String get _origin => widget.controller.api.baseUrl;
 
   Future<void> _load() async {
     setState(() {

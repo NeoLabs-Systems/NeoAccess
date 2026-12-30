@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,12 +56,14 @@ class NeoAccessController extends ChangeNotifier {
     onPersist: _persistFestiveEnabled,
   );
 
+  static const String _serverPrefsKey = 'neoaccess_server_url';
   static const String _selectedSectionPrefsKey = 'ui.selectedSection';
   static const String _settingsPagePrefsKey = 'ui.settingsPage';
   static const String _adminTabPrefsKey = 'ui.adminTab';
 
   SharedPreferences? _prefs;
   bool _initializing = true;
+  String _previousServer = '';
   bool _needsSetup = false;
   bool _allowRegistration = false;
   AccessUser? _user;
@@ -91,6 +94,14 @@ class NeoAccessController extends ChangeNotifier {
 
   bool get initializing => _initializing;
   bool get needsSetup => _needsSetup;
+
+  /// Native apps have to be told which server to use before anything else.
+  bool get needsServer => api.baseUrl.isEmpty;
+  bool get canChangeServer => !kIsWeb;
+  String get serverAddress => api.baseUrl;
+
+  /// The server the user just left, offered again so a typo is easy to fix.
+  String get previousServer => _previousServer;
   bool get allowRegistration => _allowRegistration;
   AccessUser? get user => _user;
   bool get isAuthenticated => _user != null;
@@ -235,6 +246,11 @@ class NeoAccessController extends ChangeNotifier {
       _settingsPage = prefs.getString(_settingsPagePrefsKey) ?? 'profile';
       _adminTab = prefs.getString(_adminTabPrefsKey) ?? 'users';
 
+      if (!kIsWeb && needsServer) {
+        api.setBaseUrl(prefs.getString(_serverPrefsKey) ?? '');
+      }
+      if (needsServer) return;
+
       _serverVersion = await api.fetchVersion();
       final status = await api.fetchAuthStatus();
       _needsSetup = status.needsSetup;
@@ -250,6 +266,29 @@ class NeoAccessController extends ChangeNotifier {
       _initializing = false;
       notifyListeners();
     }
+  }
+
+  /// Checks that a NeoAccess server answers at [address], then remembers it and
+  /// loads its sign-in state. Throws without changing anything if it does not.
+  Future<void> connectToServer(String address) async {
+    await api.probeServer(address);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_serverPrefsKey, address);
+    api.setBaseUrl(address);
+    await init();
+  }
+
+  /// Forgets the server and returns to the server address screen.
+  Future<void> changeServer() async {
+    if (!canChangeServer) return;
+    _previousServer = api.baseUrl;
+    api.setBaseUrl('');
+    _needsSetup = false;
+    _allowRegistration = false;
+    _lastError = null;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_serverPrefsKey);
   }
 
   void _restoreSelectedSectionFromPrefs() {

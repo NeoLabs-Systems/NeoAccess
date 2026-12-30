@@ -174,6 +174,36 @@ class AppL10nDe extends AppL10n {
       'Bitte den 6-stelligen Authenticator-Code eingeben.';
 
   @override
+  String get serverSetupTitle => 'Mit deinem Server verbinden';
+
+  @override
+  String get serverSetupSubtitle =>
+      'Gib die Adresse ein, unter der du NeoAccess im Browser öffnest.';
+
+  @override
+  String get serverAddress => 'Serveradresse';
+
+  @override
+  String get serverConnect => 'Verbinden';
+
+  @override
+  String get serverChange => 'Server wechseln';
+
+  @override
+  String get serverAddressInvalid =>
+      'Gib eine gültige Adresse ein, zum Beispiel https://access.example.com oder 192.168.1.20:8090.';
+
+  @override
+  String serverNotNeoAccess(String address) {
+    return '$address hat geantwortet, ist aber kein NeoAccess-Server.';
+  }
+
+  @override
+  String serverConnectFailed(String address) {
+    return 'Verbindung zu $address fehlgeschlagen. Prüfe die Adresse und ob der Server läuft. Falls er kein HTTPS nutzt, beginne die Adresse mit http://.';
+  }
+
+  @override
   String get qrSignIn => 'Mit QR-Code anmelden';
 
   @override

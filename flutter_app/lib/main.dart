@@ -6,6 +6,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart';
 import 'app/app_controller.dart';
 import 'app/neoaccess_shell.dart';
 import 'features/auth/auth_screen.dart';
+import 'features/auth/server_setup_screen.dart';
 import 'features/oauth/connect_app_screen.dart';
 import 'l10n/gen/app_localizations.dart';
 
@@ -101,6 +102,9 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
   Widget _buildHome() {
     if (_controller.initializing) {
       return const NeoBootSplash(product: 'NeoAccess');
+    }
+    if (_controller.needsServer) {
+      return ServerSetupScreen(controller: _controller);
     }
     if (!_controller.isAuthenticated) {
       return AuthScreen(controller: _controller);
