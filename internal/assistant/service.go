@@ -84,7 +84,7 @@ func New(
 		Store: &sqlStore{db: db},
 		Log:   log,
 		Caller: func(r *http.Request, use bool) (host.Key, error) {
-			uid := auth.CurrentUserID(r)
+			uid := authSvc.ActiveUserID(r)
 			if uid <= 0 {
 				return host.Key{}, apperr.New(http.StatusUnauthorized, "Authentication required.", "UNAUTHORIZED")
 			}

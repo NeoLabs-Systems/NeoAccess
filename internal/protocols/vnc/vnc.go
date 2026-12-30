@@ -41,6 +41,7 @@ var viewerHTML []byte
 // streams adaptive JPEG tiles with client-paced backpressure over WebSocket.
 type Gateway struct {
 	gate     *wsgate.Gate
+	auth     *auth.Service
 	hosts    *hosts.Service
 	registry *sessions.Registry
 	ext      *extensions.Registry
@@ -64,6 +65,7 @@ func (g *Gateway) SetExtensions(ext *extensions.Registry) {
 
 // Register mounts the VNC/ARD WebSocket proxy and embedded Canvas viewer.
 func (g *Gateway) Register(mux *http.ServeMux, authSvc *auth.Service) {
+	g.auth = authSvc
 	mux.HandleFunc("GET /ws/vnc/{hostId}", g.handleWS)
 	mux.HandleFunc("GET /viewer/vnc/{hostId}", authSvc.RequireAuth(g.handleViewer))
 }
@@ -91,6 +93,10 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if g.auth.ActiveUserID(r) != userID {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
 	hostID := r.PathValue("hostId")
 	target, err := g.hosts.ResolveByID(r.Context(), userID, hostID)
 	if err != nil {
@@ -115,6 +121,7 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	go g.auth.WatchSession(ctx, r, cancel)
 	// 20s WebSocket ping keeps Cloudflare Tunnels / reverse proxies alive well below 100s idle timeout.
 	go ws.KeepAlive(ctx, 20*time.Second)
 

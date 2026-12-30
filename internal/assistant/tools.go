@@ -553,7 +553,7 @@ func (s *Service) buildTools() *agent.Registry {
 			name := strings.TrimSpace(strArg(args, "name"))
 			var resErr error
 			if id != "" {
-				_, resErr = s.db.W.ExecContext(ctx, `DELETE FROM snippets WHERE id = ? AND user_id = ?`, id, uid)
+				_, resErr = s.db.W.ExecContext(ctx, `DELETE FROM snippets WHERE id = ? AND user_id = ? AND (? = '' OR LOWER(name) = LOWER(?))`, id, uid, name, name)
 			} else if name != "" {
 				_, resErr = s.db.W.ExecContext(ctx, `DELETE FROM snippets WHERE LOWER(name) = LOWER(?) AND user_id = ?`, name, uid)
 			} else {
@@ -621,7 +621,12 @@ func (s *Service) findUserHost(ctx context.Context, userID int64, hostID, hostNa
 	hostID = strings.TrimSpace(hostID)
 	hostName = strings.TrimSpace(hostName)
 	if hostID != "" {
-		return s.hostsSvc.GetByID(ctx, userID, hostID)
+		h, err := s.hostsSvc.GetByID(ctx, userID, hostID)
+		// The approval card shows hostName, so it must name the server hostId selects.
+		if err == nil && hostName != "" && !strings.EqualFold(h.Name, hostName) && !strings.EqualFold(h.Hostname, hostName) {
+			return hosts.Host{}, fmt.Errorf("hostId and hostName %q refer to different servers", hostName)
+		}
+		return h, err
 	}
 	if hostName == "" {
 		return hosts.Host{}, errors.New("hostId or hostName is required")

@@ -39,6 +39,7 @@ var xtermAssets embed.FS
 // and supports one-shot quick-exec for Snippets without an interactive shell.
 type Gateway struct {
 	gate     *wsgate.Gate
+	auth     *auth.Service
 	hosts    *hosts.Service
 	vault    *vault.Service
 	registry *sessions.Registry
@@ -64,6 +65,7 @@ func (g *Gateway) SetExtensions(ext *extensions.Registry) {
 
 // Register mounts the SSH WebSocket, xterm.js viewer, and quick-exec endpoints on mux.
 func (g *Gateway) Register(mux *http.ServeMux, authSvc *auth.Service) {
+	g.auth = authSvc
 	mux.HandleFunc("GET /ws/ssh/{hostId}", g.handleWS)
 	mux.HandleFunc("GET /viewer/ssh/assets/{file}", g.handleAsset)
 	mux.HandleFunc("GET /viewer/ssh/{hostId}", authSvc.RequireAuth(g.handleViewer))
@@ -257,6 +259,10 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if g.auth.ActiveUserID(r) != userID {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
 
 	hostID := r.PathValue("hostId")
 	target, err := g.hosts.ResolveByID(r.Context(), userID, hostID)
@@ -280,6 +286,7 @@ func (g *Gateway) handleWS(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	go g.auth.WatchSession(ctx, r, cancel)
 	go conn.KeepAlive(ctx, 25*time.Second)
 
 	sshPort := resolveSSHPort(target)

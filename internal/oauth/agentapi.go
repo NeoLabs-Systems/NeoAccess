@@ -61,18 +61,29 @@ func (s *Service) requireKey(scope string, next func(http.ResponseWriter, *http.
 			return
 		}
 		if scope != "" && !key.HasScope(scope) {
-			httpx.WriteJSON(w, http.StatusForbidden, map[string]any{
-				"error": map[string]any{
-					"code":     "INSUFFICIENT_SCOPE",
-					"message":  "This API key does not have the required scope: " + scope,
-					"required": scope,
-					"granted":  key.Scopes,
-				},
-			})
+			writeMissingScope(w, key, scope)
 			return
 		}
 		next(w, r, key)
 	}
+}
+
+func writeMissingScope(w http.ResponseWriter, key APIKey, scope string) {
+	httpx.WriteJSON(w, http.StatusForbidden, map[string]any{
+		"error": map[string]any{
+			"code":     "INSUFFICIENT_SCOPE",
+			"message":  "This API key does not have the required scope: " + scope,
+			"required": scope,
+			"granted":  key.Scopes,
+		},
+	})
+}
+
+// setsStartupCommand reports whether cfg carries a command that runs in every
+// terminal session, which makes it equivalent to ssh:exec.
+func setsStartupCommand(cfg map[string]any) bool {
+	v, ok := cfg["startupCommand"].(string)
+	return ok && strings.TrimSpace(v) != ""
 }
 
 func (s *Service) v1Me(w http.ResponseWriter, r *http.Request, key APIKey) {
@@ -181,6 +192,10 @@ func (s *Service) v1CreateServer(w http.ResponseWriter, r *http.Request, key API
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	if setsStartupCommand(body.Config) && !key.HasScope("ssh:exec") {
+		writeMissingScope(w, key, "ssh:exec")
 		return
 	}
 	body.Name = strings.TrimSpace(body.Name)
@@ -292,6 +307,15 @@ func (s *Service) v1UpdateServer(w http.ResponseWriter, r *http.Request, key API
 	username := existing.Username
 	if body.Username != nil {
 		username = strings.TrimSpace(*body.Username)
+	}
+	// Repointing a server sends its stored password or token to the new address,
+	// so with saved credentials that takes the scope that may already use them.
+	hasCredentials := existing.HasAuthSecret || existing.CredentialID != nil
+	repointed := hostname != existing.Hostname || port != existing.Port || proto != existing.Protocol ||
+		username != existing.Username || len(body.Config) > 0
+	if ((hasCredentials && repointed) || setsStartupCommand(body.Config)) && !key.HasScope("ssh:exec") {
+		writeMissingScope(w, key, "ssh:exec")
+		return
 	}
 	notes := existing.Notes
 	if body.Notes != nil {

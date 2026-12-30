@@ -160,7 +160,9 @@
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const params = new URLSearchParams(window.location.search);
       const wsParams = new URLSearchParams({ cols: String(term.cols), rows: String(term.rows) });
-      if (params.get('cmd')) wsParams.set('cmd', params.get('cmd'));
+      // Run a command from the URL only inside the app's own frame (framing is
+      // same-origin only), so a plain link cannot run commands on a server.
+      if (window.top !== window.self && params.get('cmd')) wsParams.set('cmd', params.get('cmd'));
       ws = new WebSocket(`${proto}//${window.location.host}/ws/ssh/${hostId}?${wsParams.toString()}`);
       ws.binaryType = 'arraybuffer';
 

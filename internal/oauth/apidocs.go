@@ -145,7 +145,7 @@ All §/api/v1/*§ endpoints accept and return JSON (with open CORS for browser-b
 | §GET§ | §/api/v1/me§ | any valid key | Authenticated owner profile, key metadata, and granted scopes |
 | §GET§ | §/api/v1/servers§ | §servers:read§ | List all servers (without secrets) |
 | §POST§ | §/api/v1/servers§ | §servers:write§ | Create a server (§name§, §hostname§, optional §port§, §protocol§, §protocols§, §username§, §groupId§, §tags§, §notes§) |
-| §PUT§ | §/api/v1/servers/{id}§ | §servers:write§ | Update a server's fields |
+| §PUT§ | §/api/v1/servers/{id}§ | §servers:write§ | Update a server's fields. Changing the address, port, protocol, username, or §config§ of a server with saved credentials, or setting a §startupCommand§, also needs §ssh:exec§ |
 | §DELETE§ | §/api/v1/servers/{id}§ | §servers:write§ | Delete a server |
 | §POST§ | §/api/v1/servers/{id}/test§ | §servers:read§ | Check TCP reachability and latency in milliseconds |
 | §POST§ | §/api/v1/servers/{id}/exec§ | §ssh:exec§ | Execute an SSH command (§{"command": "...", "timeoutSeconds": 30}§) → §stdout§, §stderr§, §exitCode§, §durationMs§ |
