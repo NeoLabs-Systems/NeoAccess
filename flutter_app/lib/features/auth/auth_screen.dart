@@ -372,6 +372,19 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
                 ],
+                if (widget.controller.canChangeServer &&
+                    !_requiresTotp) ...<Widget>[
+                  const SizedBox(height: 14),
+                  Text(
+                    widget.controller.serverAddress,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: p.textSecondary, fontSize: 12.5),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : widget.controller.changeServer,
+                    child: Text(t.serverChange),
+                  ),
+                ],
               ],
             ),
           ),

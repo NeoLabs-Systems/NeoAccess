@@ -20,13 +20,54 @@ class AuthStatus {
   final AccessUser? user;
 }
 
+/// The address answered, but not like a NeoAccess server.
+class NotNeoAccessServerException implements Exception {
+  const NotNeoAccessServerException();
+}
+
 class NeoAccessApi implements NeoAccountTransport {
   NeoAccessApi({String? baseUrl})
     : _http = createNeoHttpClient(sessionCookieName: 'neoaccess.sid'),
       _baseUrl = _resolveBaseUrl(baseUrl);
 
   final NeoHttpClient _http;
-  final String _baseUrl;
+  String _baseUrl;
+
+  /// Server origin; empty on native apps until the user has chosen a server.
+  String get baseUrl => _baseUrl;
+
+  /// Points the client at [url]. A session never follows to another server.
+  void setBaseUrl(String url) {
+    final next = url.trim().replaceAll(RegExp(r'/+$'), '');
+    if (next == _baseUrl) return;
+    _http.clearSession();
+    _baseUrl = next;
+  }
+
+  /// Throws unless a NeoAccess server answers at [url]. Uses its own client so
+  /// the current session cookie is not sent to an address that is only typed.
+  Future<void> probeServer(String url) async {
+    final client = createNeoHttpClient();
+    try {
+      final resp = await client
+          .send('GET', Uri.parse('$url/api/auth/status'))
+          .timeout(const Duration(seconds: 12));
+      Object? decoded;
+      try {
+        decoded = jsonDecode(resp.body);
+      } on FormatException {
+        decoded = null;
+      }
+      if (resp.statusCode != 200 ||
+          decoded is! Map ||
+          decoded['needsSetup'] is! bool ||
+          decoded['allowRegistration'] is! bool) {
+        throw const NotNeoAccessServerException();
+      }
+    } finally {
+      await client.close();
+    }
+  }
 
   late final NeoAccountApi accountApi = NeoAccountApi(this);
 
@@ -37,7 +78,7 @@ class NeoAccessApi implements NeoAccountTransport {
     if (kIsWeb) {
       return Uri.base.origin;
     }
-    return 'http://127.0.0.1:8090';
+    return '';
   }
 
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
