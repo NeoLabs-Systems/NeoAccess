@@ -311,4 +311,3 @@ func migration011SnippetHost(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, `ALTER TABLE snippets ADD COLUMN host_id TEXT REFERENCES hosts(id) ON DELETE SET NULL`)
 	return err
 }
-
