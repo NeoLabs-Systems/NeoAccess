@@ -83,18 +83,19 @@ class NeoAccessApi implements NeoAccountTransport {
 
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
 
-  Uri sshWebSocketUri(String hostId, {int cols = 100, int rows = 32}) {
-    final base = Uri.parse(_baseUrl);
-    final wsScheme = base.scheme == 'https' ? 'wss' : 'ws';
-    return base.replace(
-      scheme: wsScheme,
-      path: '/ws/ssh/$hostId',
-      queryParameters: <String, String>{
-        'cols': cols.toString(),
-        'rows': rows.toString(),
-      },
+  /// Address of a server WebSocket, for native apps that speak it directly.
+  Uri socketUri(String path, [Map<String, String>? query]) {
+    final uri = _uri(path);
+    return uri.replace(
+      scheme: uri.scheme == 'https' ? 'wss' : 'ws',
+      queryParameters: query,
     );
   }
+
+  /// Session cookie held by native apps; always null on web.
+  String? get sessionCookie => _http.sessionCookie;
+
+  void restoreSession(String? cookie) => _http.restoreSession(cookie);
 
   @override
   Future<Map<String, dynamic>> json(

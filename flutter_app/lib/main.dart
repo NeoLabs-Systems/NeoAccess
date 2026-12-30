@@ -103,7 +103,7 @@ class _NeoAccessAppState extends State<NeoAccessApp> {
     if (_controller.initializing) {
       return const NeoBootSplash(product: 'NeoAccess');
     }
-    if (_controller.needsServer) {
+    if (_controller.needsServer || _controller.serverUnreachable) {
       return ServerSetupScreen(controller: _controller);
     }
     if (!_controller.isAuthenticated) {

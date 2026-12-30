@@ -3,10 +3,18 @@ import 'dart:js_interop';
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
+import '../../core/api_client.dart';
+
 final Map<String, web.HTMLIFrameElement> _sshFrames =
     <String, web.HTMLIFrameElement>{};
 
-Widget buildPlatformSshTerminal(String viewerUrl, String sessionKey) {
+Widget buildPlatformSshTerminal({
+  required NeoAccessApi api,
+  required String hostId,
+  required String sessionKey,
+  String? initialCommand,
+}) {
+  final viewerUrl = api.sshViewerUrl(hostId, cmd: initialCommand);
   return HtmlElementView.fromTagName(
     tagName: 'iframe',
     onElementCreated: (Object element) {

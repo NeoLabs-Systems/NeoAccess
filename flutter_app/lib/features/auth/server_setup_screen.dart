@@ -20,10 +20,22 @@ class ServerSetupScreen extends StatefulWidget {
 
 class _ServerSetupScreenState extends State<ServerSetupScreen> {
   late final TextEditingController _addressCtrl = TextEditingController(
-    text: widget.controller.previousServer,
+    text: widget.controller.serverUnreachable
+        ? widget.controller.serverAddress
+        : widget.controller.previousServer,
   );
   bool _busy = false;
   String? _error;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_error == null && widget.controller.serverUnreachable) {
+      _error = AppL10n.of(
+        context,
+      ).serverConnectFailed(widget.controller.serverAddress);
+    }
+  }
 
   @override
   void dispose() {

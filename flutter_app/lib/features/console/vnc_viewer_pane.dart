@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'vnc_viewer_pane_stub.dart'
+import '../../core/api_client.dart';
+import 'vnc_viewer_pane_native.dart'
     if (dart.library.js_interop) 'vnc_viewer_pane_web.dart';
 
-/// Embeds the server-hosted HTML5 Canvas VNC/ARD viewer (`/viewer/vnc/{hostId}`)
-/// on Web, and falls back gracefully on non-web platforms.
+/// A VNC/ARD desktop: the server's HTML5 Canvas viewer on Web, a native canvas
+/// on the same WebSocket everywhere else.
 class VncViewerPane extends StatelessWidget {
-  const VncViewerPane({super.key, required this.viewerUrl});
+  const VncViewerPane({super.key, required this.api, required this.hostId});
 
-  final String viewerUrl;
+  final NeoAccessApi api;
+  final String hostId;
 
   @override
-  Widget build(BuildContext context) => buildPlatformVncViewer(viewerUrl);
+  Widget build(BuildContext context) =>
+      buildPlatformVncViewer(api: api, hostId: hostId);
 }

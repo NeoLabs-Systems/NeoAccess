@@ -1,25 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'ssh_terminal_pane_stub.dart'
+import '../../core/api_client.dart';
+import 'ssh_terminal_pane_native.dart'
     if (dart.library.js_interop) 'ssh_terminal_pane_web.dart';
 
-/// Embeds the industry-standard `@xterm/xterm` SSH terminal viewer
-/// (`/viewer/ssh/{hostId}`) on Web, with a clean postMessage bridge for snippets.
+/// An interactive SSH session: the server's `@xterm/xterm` viewer on Web, a
+/// native terminal on the same WebSocket everywhere else.
 class SshTerminalPane extends StatelessWidget {
   const SshTerminalPane({
     super.key,
-    required this.viewerUrl,
+    required this.api,
+    required this.hostId,
     required this.sessionKey,
+    this.initialCommand,
   });
 
-  final String viewerUrl;
+  final NeoAccessApi api;
+  final String hostId;
   final String sessionKey;
+  final String? initialCommand;
 
   static void sendToSession(String sessionKey, String text) {
     sendTextToSshSession(sessionKey, text);
   }
 
   @override
-  Widget build(BuildContext context) =>
-      buildPlatformSshTerminal(viewerUrl, sessionKey);
+  Widget build(BuildContext context) => buildPlatformSshTerminal(
+    api: api,
+    hostId: hostId,
+    sessionKey: sessionKey,
+    initialCommand: initialCommand,
+  );
 }

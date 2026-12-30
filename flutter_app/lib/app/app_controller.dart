@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart';
@@ -5,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api_client.dart';
 import '../core/models.dart';
+import '../core/session_store.dart';
 import '../features/console/ssh_terminal_pane.dart';
 
 enum AppTab { servers, console, snippets, extensions, admin, settings }
@@ -46,9 +49,12 @@ class ConsoleTabSession {
 
 /// Single root ChangeNotifier for NeoAccess following NeoLabs Flutter conventions.
 class NeoAccessController extends ChangeNotifier {
-  NeoAccessController({NeoAccessApi? api}) : api = api ?? NeoAccessApi();
+  NeoAccessController({NeoAccessApi? api, SessionStore? sessionStore})
+    : api = api ?? NeoAccessApi(),
+      _sessionStore = sessionStore ?? const SessionStore();
 
   final NeoAccessApi api;
+  final SessionStore _sessionStore;
   late final NeoThemeModeController themeController = NeoThemeModeController(
     onPersist: _persistThemeMode,
   );
@@ -64,6 +70,7 @@ class NeoAccessController extends ChangeNotifier {
   SharedPreferences? _prefs;
   bool _initializing = true;
   String _previousServer = '';
+  bool _serverUnreachable = false;
   bool _needsSetup = false;
   bool _allowRegistration = false;
   AccessUser? _user;
@@ -98,6 +105,10 @@ class NeoAccessController extends ChangeNotifier {
   /// Native apps have to be told which server to use before anything else.
   bool get needsServer => api.baseUrl.isEmpty;
   bool get canChangeServer => !kIsWeb;
+
+  /// The saved server did not answer at startup. The session is kept, so
+  /// connecting again continues where the user left off.
+  bool get serverUnreachable => _serverUnreachable;
   String get serverAddress => api.baseUrl;
 
   /// The server the user just left, offered again so a typo is easy to fix.
@@ -226,6 +237,7 @@ class NeoAccessController extends ChangeNotifier {
 
   Future<void> init() async {
     _initializing = true;
+    _serverUnreachable = false;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -250,12 +262,22 @@ class NeoAccessController extends ChangeNotifier {
         api.setBaseUrl(prefs.getString(_serverPrefsKey) ?? '');
       }
       if (needsServer) return;
+      if (!kIsWeb && (api.sessionCookie ?? '').isEmpty) {
+        api.restoreSession(await _sessionStore.read(api.baseUrl));
+      }
 
       _serverVersion = await api.fetchVersion();
-      final status = await api.fetchAuthStatus();
+      final AuthStatus status;
+      try {
+        status = await api.fetchAuthStatus();
+      } catch (_) {
+        _serverUnreachable = !kIsWeb;
+        rethrow;
+      }
       _needsSetup = status.needsSetup;
       _allowRegistration = status.allowRegistration;
       _user = status.user;
+      await _persistSession();
       if (_user != null) {
         _restoreSelectedSectionFromPrefs();
         await refreshWorkspace();
@@ -265,6 +287,17 @@ class NeoAccessController extends ChangeNotifier {
     } finally {
       _initializing = false;
       notifyListeners();
+    }
+  }
+
+  /// Keeps the signed-in session on this device, or forgets it once signed out.
+  Future<void> _persistSession() async {
+    if (kIsWeb) return;
+    final cookie = api.sessionCookie ?? '';
+    if (isAuthenticated && cookie.isNotEmpty) {
+      await _sessionStore.write(api.baseUrl, cookie);
+    } else {
+      await _sessionStore.clear();
     }
   }
 
@@ -286,7 +319,9 @@ class NeoAccessController extends ChangeNotifier {
     _needsSetup = false;
     _allowRegistration = false;
     _lastError = null;
+    _serverUnreachable = false;
     notifyListeners();
+    await _sessionStore.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_serverPrefsKey);
   }
@@ -369,6 +404,7 @@ class NeoAccessController extends ChangeNotifier {
     }
     _user = AccessUser.fromJson(data['user'] as Map<String, dynamic>);
     _needsSetup = false;
+    await _persistSession();
     await refreshWorkspace();
     notifyListeners();
     return false;
@@ -378,6 +414,7 @@ class NeoAccessController extends ChangeNotifier {
     try {
       _user = await api.qrChallengeClaim(challengeId, pollToken);
       _needsSetup = false;
+      await _persistSession();
       await refreshWorkspace();
       notifyListeners();
       return true;
@@ -398,6 +435,8 @@ class NeoAccessController extends ChangeNotifier {
 
   void setCurrentUser(AccessUser updated) {
     _user = updated;
+    // A password change issues a new session cookie.
+    unawaited(_persistSession());
     notifyListeners();
   }
 
@@ -406,6 +445,7 @@ class NeoAccessController extends ChangeNotifier {
     final options = await api.beginPasskeyLogin(username: username);
     final assertion = await client.getAssertion(options);
     _user = await api.finishPasskeyLogin(assertion);
+    await _persistSession();
     await refreshWorkspace();
     notifyListeners();
   }
@@ -421,6 +461,7 @@ class NeoAccessController extends ChangeNotifier {
       password: password,
     );
     _needsSetup = false;
+    await _persistSession();
     await refreshWorkspace();
     notifyListeners();
   }
@@ -430,6 +471,7 @@ class NeoAccessController extends ChangeNotifier {
     _activeSessionId = null;
     await api.logout();
     _user = null;
+    await _persistSession();
     _hosts = const [];
     _groups = const [];
     _snippets = const [];
