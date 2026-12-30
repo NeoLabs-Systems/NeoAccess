@@ -3,7 +3,7 @@ module github.com/NeoLabs-Systems/neoaccess
 go 1.27
 
 require (
-	github.com/NeoLabs-Systems/neolabs-go v0.3.5-0.20261227223815-450cf0d5cdda
+	github.com/NeoLabs-Systems/neolabs-go v0.3.5-0.20261230151847-bef55a1e8bb8
 	github.com/coder/websocket v1.8.15
 	github.com/google/uuid v1.6.0
 	github.com/pkg/sftp v1.13.9
