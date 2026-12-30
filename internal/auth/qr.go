@@ -73,7 +73,7 @@ func (s *Service) handleQRChallenge(w http.ResponseWriter, r *http.Request) {
 	baseURL := requestBaseURL(r)
 	created, err := s.qr().Create(r.Context(), qrlogin.Request{
 		UserAgent: r.UserAgent(),
-		IPAddress: r.RemoteAddr,
+		IPAddress: s.clientIP(r),
 		Metadata:  body.RequestMetadata,
 	})
 	if err != nil {
@@ -172,6 +172,7 @@ func (s *Service) handleQRClaim(w http.ResponseWriter, r *http.Request) {
 	if sess := sessionx.FromContext(r.Context()); sess != nil {
 		sess.Regenerate()
 		sess.Set(sessionUserKey, u.ID)
+		s.recordSessionMeta(r, sess, true)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": u})
 }

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -39,7 +38,7 @@ func (s *Service) recordSessionMeta(r *http.Request, sess *sessionx.Session, fre
 		sess.Set("createdAt", now)
 	}
 	sess.Set("lastSeenAt", now)
-	sess.Set("ipAddress", clientIP(r))
+	sess.Set("ipAddress", s.clientIP(r))
 	if ua := strings.TrimSpace(r.UserAgent()); ua != "" {
 		if len(ua) > 256 {
 			ua = ua[:256]
@@ -48,19 +47,10 @@ func (s *Service) recordSessionMeta(r *http.Request, sess *sessionx.Session, fre
 	}
 }
 
-func clientIP(r *http.Request) string {
-	if fwd := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); fwd != "" {
-		if parts := strings.Split(fwd, ","); len(parts) > 0 {
-			if ip := strings.TrimSpace(parts[0]); ip != "" {
-				return ip
-			}
-		}
-	}
-	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
-	if err == nil && host != "" {
-		return host
-	}
-	return strings.TrimSpace(r.RemoteAddr)
+// clientIP is the caller's address; forwarding headers count only behind a
+// trusted proxy.
+func (s *Service) clientIP(r *http.Request) string {
+	return httpx.ClientIP(r, s.trustProxy)
 }
 
 func (s *Service) verifySensitiveIdentity(ctx context.Context, w http.ResponseWriter, u User, password, code string) bool {

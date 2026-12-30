@@ -105,6 +105,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	authLimiter := ratelimit.New(ratelimit.Config{
 		Window: 15 * time.Minute,
 		Max:    60,
+		Key:    s.clientIP,
 		Message: map[string]string{
 			"error": "Too many authentication attempts. Please try again later.",
 			"code":  "RATE_LIMITED",
@@ -155,6 +156,10 @@ func (s *Service) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 				return
 			}
 			httpx.Error(w, http.StatusInternalServerError, "Failed to load account")
+			return
+		}
+		if u.MustChangePassword && !passwordChangeAllowed[r.Method+" "+r.URL.Path] {
+			httpx.ErrorCode(w, http.StatusForbidden, "Change your temporary password first", "PASSWORD_CHANGE_REQUIRED")
 			return
 		}
 		ctx := context.WithValue(r.Context(), userCtxKey{}, u)
@@ -230,7 +235,8 @@ func (s *Service) handleRegister(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to check users")
 		return
 	}
-	if count > 0 && !s.AllowRegistration(r.Context()) {
+	allowed := s.AllowRegistration(r.Context())
+	if count > 0 && !allowed {
 		httpx.ErrorCode(w, http.StatusForbidden, "Registration is disabled", "REGISTRATION_DISABLED")
 		return
 	}
@@ -240,14 +246,13 @@ func (s *Service) handleRegister(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to secure password")
 		return
 	}
-	isAdmin := 0
-	if count == 0 {
-		isAdmin = 1
-	}
-
+	// The insert itself decides who is first, so parallel sign-ups during setup
+	// cannot both become administrator.
 	res, err := s.db.W.ExecContext(r.Context(),
-		`INSERT INTO users (username, email, password_hash, is_admin) VALUES (?, ?, ?, ?)`,
-		body.Username, body.Email, hash, isAdmin,
+		`INSERT INTO users (username, email, password_hash, is_admin)
+		 SELECT ?, ?, ?, NOT EXISTS (SELECT 1 FROM users)
+		 WHERE ? OR NOT EXISTS (SELECT 1 FROM users)`,
+		body.Username, body.Email, hash, allowed,
 	)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
@@ -255,6 +260,10 @@ func (s *Service) handleRegister(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		httpx.Error(w, http.StatusInternalServerError, "Failed to create account")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		httpx.ErrorCode(w, http.StatusForbidden, "Registration is disabled", "REGISTRATION_DISABLED")
 		return
 	}
 	id, _ := res.LastInsertId()
@@ -299,13 +308,19 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	var u User
 	var hash, totpSecretEnc string
-	var isAdmin, totpEnabled, disabled int
+	var isAdmin, totpEnabled, disabled, mustChange int
+	// A username match wins over an email match, so nobody can shadow an account
+	// by registering its username as their email address.
 	err := s.db.R.QueryRowContext(r.Context(),
-		`SELECT id, username, display_name, email, password_hash, is_admin, totp_secret_enc, totp_enabled, disabled, created_at
-		 FROM users WHERE username = ? OR (email != '' AND lower(email) = lower(?))`,
-		body.Username, body.Username,
-	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &hash, &isAdmin, &totpSecretEnc, &totpEnabled, &disabled, &u.CreatedAt)
-	if err != nil || !passhash.Verify(hash, body.Password) {
+		`SELECT id, username, display_name, email, password_hash, is_admin, totp_secret_enc, totp_enabled, disabled, must_change_password, created_at
+		 FROM users WHERE username = ? OR (email != '' AND lower(email) = lower(?))
+		 ORDER BY username = ? DESC, id LIMIT 1`,
+		body.Username, body.Username, body.Username,
+	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &hash, &isAdmin, &totpSecretEnc, &totpEnabled, &disabled, &mustChange, &u.CreatedAt)
+	if err != nil {
+		hash = dummyHash()
+	}
+	if valid := passhash.Verify(hash, body.Password); err != nil || !valid {
 		httpx.ErrorCode(w, http.StatusUnauthorized, "Invalid username or password", "INVALID_CREDENTIALS")
 		return
 	}
@@ -315,10 +330,12 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	u.IsAdmin = isAdmin != 0
 	u.TotpEnabled = totpEnabled != 0
+	u.MustChangePassword = mustChange != 0
 
 	if u.TotpEnabled {
 		if strings.TrimSpace(body.TotpCode) == "" {
-			_ = s.lockout.Clear(r.Context(), lockKey, "login")
+			// The failure count stays until the code is right too; clearing it here
+			// would let a known password reset the limit on guessing codes.
 			httpx.WriteJSON(w, http.StatusOK, map[string]any{
 				"requiresTotp": true,
 			})
@@ -354,6 +371,11 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handle2FASetup(w http.ResponseWriter, r *http.Request) {
 	u, _ := UserFromContext(r.Context())
+	if u.TotpEnabled {
+		// Setup replaces the secret and switches 2FA off until it is confirmed.
+		httpx.ErrorCode(w, http.StatusConflict, "Disable 2FA with a current code before setting it up again", "TOTP_ALREADY_ENABLED")
+		return
+	}
 	var body struct {
 		Password string `json:"password"`
 	}

@@ -125,6 +125,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	limiter := ratelimit.New(ratelimit.Config{
 		Window: 15 * time.Minute,
 		Max:    120,
+		Key:    func(r *http.Request) string { return httpx.ClientIP(r, s.trustProxy) },
 		Message: map[string]string{
 			"error":             "too_many_requests",
 			"error_description": "Too many OAuth requests, try again later.",
@@ -137,7 +138,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// OAuth 2.0 Discovery & Flows (matching NeoRouter's exact contract)
 	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.handleMetadata)
 	mux.HandleFunc("OPTIONS /.well-known/oauth-authorization-server", s.handlePreflight)
-	mux.HandleFunc("GET /oauth/authorize", s.handleAuthorize)
+	mux.HandleFunc("GET /oauth/authorize", limit(s.handleAuthorize))
 	mux.HandleFunc("POST /oauth/device/code", limit(s.handleDeviceCode))
 	mux.HandleFunc("OPTIONS /oauth/device/code", s.handlePreflight)
 	mux.HandleFunc("POST /oauth/token", limit(s.handleToken))
@@ -559,6 +560,11 @@ func (s *Service) handleApproveRequest(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt string   `json:"expiresAt"`
 	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body)
+	expiresAt, err := normalizeExpiry(body.ExpiresAt, s.now())
+	if err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, err.Error(), "INVALID_EXPIRY")
+		return
+	}
 
 	s.mu.Lock()
 	req := s.lookupRequestLocked(ref)
@@ -574,7 +580,7 @@ func (s *Service) handleApproveRequest(w http.ResponseWriter, r *http.Request) {
 	} else {
 		req.approvedScopes = req.scopes
 	}
-	req.approvedExpiry = strings.TrimSpace(body.ExpiresAt)
+	req.approvedExpiry = expiresAt
 
 	var redirectTarget *string
 	if req.kind == "code" {

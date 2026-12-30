@@ -67,6 +67,22 @@ func normalizeScopes(requested []string) []string {
 	return out
 }
 
+// normalizeExpiry accepts an empty value (no expiry) or a future RFC 3339 time.
+func normalizeExpiry(raw string, now time.Time) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	exp, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return "", errors.New("expiresAt must be an RFC 3339 time, e.g. 2030-01-31T00:00:00Z")
+	}
+	if !exp.After(now) {
+		return "", errors.New("expiresAt must be in the future")
+	}
+	return exp.UTC().Format(time.RFC3339), nil
+}
+
 func hashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
@@ -146,7 +162,7 @@ func (s *Service) authenticateAPIKey(r *http.Request) (APIKey, error) {
 		return APIKey{}, err
 	}
 	if k.ExpiresAt != "" {
-		if exp, parseErr := time.Parse(time.RFC3339, k.ExpiresAt); parseErr == nil && s.now().After(exp) {
+		if exp, parseErr := time.Parse(time.RFC3339, k.ExpiresAt); parseErr != nil || !s.now().Before(exp) {
 			return APIKey{}, errors.New("API key expired")
 		}
 	}
@@ -202,7 +218,12 @@ func (s *Service) handleCreateKey(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusBadRequest, "Invalid request body", "BAD_REQUEST")
 		return
 	}
-	key, token, err := s.issueKey(r.Context(), u.ID, body.Name, "", body.Scopes, body.ExpiresAt)
+	expiresAt, err := normalizeExpiry(body.ExpiresAt, s.now())
+	if err != nil {
+		httpx.ErrorCode(w, http.StatusBadRequest, err.Error(), "INVALID_EXPIRY")
+		return
+	}
+	key, token, err := s.issueKey(r.Context(), u.ID, body.Name, "", body.Scopes, expiresAt)
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to create API key")
 		return

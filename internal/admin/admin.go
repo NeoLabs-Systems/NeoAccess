@@ -207,6 +207,10 @@ func (s *Service) handleResetPassword(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusNotFound, "User not found", "NOT_FOUND")
 		return
 	}
+	if err := s.authSvc.RevokeSessions(r.Context(), targetID); err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "Password reset, but existing sessions could not be signed out")
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"temporaryPassword": temp,
 	})
@@ -246,23 +250,58 @@ func (s *Service) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var newHash string
+	if body.Password != nil && *body.Password != "" {
+		var username, email string
+		if err := s.db.R.QueryRowContext(r.Context(), `SELECT username, email FROM users WHERE id = ?`, targetID).Scan(&username, &email); err != nil {
+			httpx.ErrorCode(w, http.StatusNotFound, "User not found", "NOT_FOUND")
+			return
+		}
+		strength := pwpolicy.Evaluate(*body.Password, pwpolicy.Context{Username: username, Email: email, AppName: "neoaccess"})
+		if !strength.IsAcceptable {
+			msg := "Password does not meet security requirements"
+			if len(strength.Feedback) > 0 {
+				msg = strength.Feedback[0]
+			}
+			httpx.ErrorCode(w, http.StatusBadRequest, msg, "WEAK_PASSWORD")
+			return
+		}
+		if newHash, err = passhash.Hash(*body.Password, passhash.DefaultCost); err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to hash password")
+			return
+		}
+	}
+
 	if body.IsAdmin != nil {
 		v := 0
 		if *body.IsAdmin {
 			v = 1
 		}
-		_, _ = s.db.W.ExecContext(r.Context(), `UPDATE users SET is_admin = ? WHERE id = ?`, v, targetID)
+		if _, err := s.db.W.ExecContext(r.Context(), `UPDATE users SET is_admin = ? WHERE id = ?`, v, targetID); err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to update user")
+			return
+		}
 	}
 	if body.Disabled != nil {
 		v := 0
 		if *body.Disabled {
 			v = 1
 		}
-		_, _ = s.db.W.ExecContext(r.Context(), `UPDATE users SET disabled = ? WHERE id = ?`, v, targetID)
+		if _, err := s.db.W.ExecContext(r.Context(), `UPDATE users SET disabled = ? WHERE id = ?`, v, targetID); err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to update user")
+			return
+		}
 	}
-	if body.Password != nil && len(*body.Password) >= 8 {
-		if hash, err := passhash.Hash(*body.Password, passhash.DefaultCost); err == nil {
-			_, _ = s.db.W.ExecContext(r.Context(), `UPDATE users SET password_hash = ? WHERE id = ?`, hash, targetID)
+	if newHash != "" {
+		if _, err := s.db.W.ExecContext(r.Context(), `UPDATE users SET password_hash = ? WHERE id = ?`, newHash, targetID); err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "Failed to update password")
+			return
+		}
+	}
+	if targetID != actor.ID && (newHash != "" || (body.Disabled != nil && *body.Disabled)) {
+		if err := s.authSvc.RevokeSessions(r.Context(), targetID); err != nil {
+			httpx.Error(w, http.StatusInternalServerError, "User updated, but existing sessions could not be signed out")
+			return
 		}
 	}
 
@@ -297,6 +336,7 @@ func (s *Service) handleDeleteUser(w http.ResponseWriter, r *http.Request) {
 		httpx.ErrorCode(w, http.StatusNotFound, "User not found", "NOT_FOUND")
 		return
 	}
+	_ = s.authSvc.RevokeSessions(r.Context(), targetID)
 	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
