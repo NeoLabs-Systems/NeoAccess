@@ -24,6 +24,8 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           path: dist
+          # Not the .dockerbuild record of the image build, which cannot be unpacked.
+          pattern: neoaccess-*
           merge-multiple: true
 
       - name: Generate SHA-256 checksums
