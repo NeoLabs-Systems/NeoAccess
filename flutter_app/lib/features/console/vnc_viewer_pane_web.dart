@@ -1,7 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
-Widget buildPlatformVncViewer(String viewerUrl) {
+import '../../core/api_client.dart';
+
+Widget buildPlatformVncViewer({
+  required NeoAccessApi api,
+  required String hostId,
+}) {
+  final viewerUrl = api.vncViewerUrl(hostId);
   return HtmlElementView.fromTagName(
     tagName: 'iframe',
     onElementCreated: (Object element) {

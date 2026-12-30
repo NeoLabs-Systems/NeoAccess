@@ -23,6 +23,12 @@ dependencies:
   qr_flutter: ^4.1.0
   web: ^1.1.0
   flutter_markdown_plus: ^1.0.12
+  flutter_secure_storage: ^10.3.1
+  xterm: ^4.0.0
+
+dependency_overrides:
+  flutter_secure_storage_linux:
+    path: third_party/flutter_secure_storage_linux
 
 dev_dependencies:
   flutter_test:

@@ -439,6 +439,51 @@ class AppL10nDe extends AppL10n {
   String get consoleQuickOpen => 'Server öffnen';
 
   @override
+  String get consoleConnecting => 'Verbinde…';
+
+  @override
+  String get consoleConnected => 'Verbunden';
+
+  @override
+  String get consoleDisconnected => 'Verbindung getrennt';
+
+  @override
+  String get consoleConnectFailed => 'Verbindung zum Server fehlgeschlagen';
+
+  @override
+  String get consoleReconnect => 'Neu verbinden';
+
+  @override
+  String get consoleCopy => 'Auswahl kopieren';
+
+  @override
+  String get consolePaste => 'Einfügen';
+
+  @override
+  String get consoleKeyboard => 'Tastatur anzeigen';
+
+  @override
+  String get consoleScrollUp => 'Nach oben scrollen';
+
+  @override
+  String get consoleScrollDown => 'Nach unten scrollen';
+
+  @override
+  String get consoleQuality => 'Bildqualität';
+
+  @override
+  String get consoleQualityAuto => 'Auto';
+
+  @override
+  String get consoleQualityHigh => 'Hoch';
+
+  @override
+  String get consoleQualityMedium => 'Mittel';
+
+  @override
+  String get consoleQualityLow => 'Sparsam';
+
+  @override
   String get consoleRunSnippet => 'Snippet ausführen';
 
   @override

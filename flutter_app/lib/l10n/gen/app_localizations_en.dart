@@ -437,6 +437,51 @@ class AppL10nEn extends AppL10n {
   String get consoleQuickOpen => 'Open server';
 
   @override
+  String get consoleConnecting => 'Connecting…';
+
+  @override
+  String get consoleConnected => 'Connected';
+
+  @override
+  String get consoleDisconnected => 'Disconnected';
+
+  @override
+  String get consoleConnectFailed => 'Could not connect to the server';
+
+  @override
+  String get consoleReconnect => 'Reconnect';
+
+  @override
+  String get consoleCopy => 'Copy selection';
+
+  @override
+  String get consolePaste => 'Paste';
+
+  @override
+  String get consoleKeyboard => 'Show keyboard';
+
+  @override
+  String get consoleScrollUp => 'Scroll up';
+
+  @override
+  String get consoleScrollDown => 'Scroll down';
+
+  @override
+  String get consoleQuality => 'Image quality';
+
+  @override
+  String get consoleQualityAuto => 'Auto';
+
+  @override
+  String get consoleQualityHigh => 'High';
+
+  @override
+  String get consoleQualityMedium => 'Medium';
+
+  @override
+  String get consoleQualityLow => 'Low';
+
+  @override
   String get consoleRunSnippet => 'Run snippet';
 
   @override

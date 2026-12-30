@@ -228,10 +228,9 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
       case HostProtocol.ssh:
         return SshTerminalPane(
           key: ValueKey<String>('ssh-${session.id}'),
-          viewerUrl: widget.controller.api.sshViewerUrl(
-            session.host.id,
-            cmd: session.initialCommand,
-          ),
+          api: widget.controller.api,
+          hostId: session.host.id,
+          initialCommand: session.initialCommand,
           sessionKey: session.id,
         );
       case HostProtocol.sftp:
@@ -244,7 +243,8 @@ class _ConsoleScreenState extends State<ConsoleScreen> {
       case HostProtocol.ard:
         return VncViewerPane(
           key: ValueKey<String>('vnc-${session.id}'),
-          viewerUrl: widget.controller.api.vncViewerUrl(session.host.id),
+          api: widget.controller.api,
+          hostId: session.host.id,
         );
       case HostProtocol.proxmox:
         return ProxmoxPane(

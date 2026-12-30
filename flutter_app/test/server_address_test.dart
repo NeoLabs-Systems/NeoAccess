@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neoaccess/app/app_controller.dart';
 import 'package:neoaccess/core/api_client.dart';
+import 'package:neoaccess/core/models.dart';
 import 'package:neoaccess/core/server_address.dart';
+import 'package:neoaccess/core/session_store.dart';
 import 'package:neoaccess/features/auth/auth_screen.dart';
 import 'package:neoaccess/features/auth/server_setup_screen.dart';
 import 'package:neoaccess/main.dart';
@@ -24,12 +27,20 @@ class _FakeApi extends NeoAccessApi {
   @override
   Future<String> fetchVersion() async => 'test';
 
+  bool offline = false;
+
   @override
-  Future<AuthStatus> fetchAuthStatus() async => const AuthStatus(
-    needsSetup: false,
-    allowRegistration: false,
-    authenticated: false,
-  );
+  Future<AuthStatus> fetchAuthStatus() async {
+    if (offline) throw const SocketException('offline');
+    return AuthStatus(
+      needsSetup: false,
+      allowRegistration: false,
+      authenticated: sessionCookie != null,
+      user: sessionCookie == null
+          ? null
+          : AccessUser.fromJson(<String, dynamic>{'id': 1, 'username': 'neo'}),
+    );
+  }
 
   @override
   Future<Map<String, dynamic>> createQrChallenge({
@@ -106,6 +117,7 @@ void main() {
       'neoaccess_locale': 'en',
       'neoaccess_festive_enabled': false,
     });
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
     final api = _FakeApi();
     final controller = NeoAccessController(api: api);
     Future<void> settle() async {
@@ -148,5 +160,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
     restarted.dispose();
+  });
+
+  test('a saved session survives a restart and an unreachable server', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const server = 'https://access.example.com';
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'neoaccess_server_url': server,
+    });
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    await const SessionStore().write(server, 'neoaccess.sid=abc');
+
+    final api = _FakeApi()..offline = true;
+    final controller = NeoAccessController(api: api);
+    await controller.init();
+    expect(controller.serverUnreachable, isTrue);
+    expect(await const SessionStore().read(server), 'neoaccess.sid=abc');
+
+    api.offline = false;
+    await controller.connectToServer(server);
+    expect(controller.serverUnreachable, isFalse);
+    expect(controller.isAuthenticated, isTrue);
+
+    await controller.changeServer();
+    expect(await const SessionStore().read(server), isNull);
+    expect(api.sessionCookie, isNull);
+    controller.dispose();
   });
 }

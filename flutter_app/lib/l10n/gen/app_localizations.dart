@@ -898,6 +898,96 @@ abstract class AppL10n {
   /// **'Open server'**
   String get consoleQuickOpen;
 
+  /// No description provided for @consoleConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get consoleConnecting;
+
+  /// No description provided for @consoleConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get consoleConnected;
+
+  /// No description provided for @consoleDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get consoleDisconnected;
+
+  /// No description provided for @consoleConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to the server'**
+  String get consoleConnectFailed;
+
+  /// No description provided for @consoleReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get consoleReconnect;
+
+  /// No description provided for @consoleCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy selection'**
+  String get consoleCopy;
+
+  /// No description provided for @consolePaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get consolePaste;
+
+  /// No description provided for @consoleKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Show keyboard'**
+  String get consoleKeyboard;
+
+  /// No description provided for @consoleScrollUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll up'**
+  String get consoleScrollUp;
+
+  /// No description provided for @consoleScrollDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll down'**
+  String get consoleScrollDown;
+
+  /// No description provided for @consoleQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Image quality'**
+  String get consoleQuality;
+
+  /// No description provided for @consoleQualityAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get consoleQualityAuto;
+
+  /// No description provided for @consoleQualityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get consoleQualityHigh;
+
+  /// No description provided for @consoleQualityMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get consoleQualityMedium;
+
+  /// No description provided for @consoleQualityLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get consoleQualityLow;
+
   /// No description provided for @consoleRunSnippet.
   ///
   /// In en, this message translates to:
