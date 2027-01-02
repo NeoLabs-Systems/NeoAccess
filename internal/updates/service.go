@@ -57,6 +57,9 @@ type Service struct {
 	mu       sync.Mutex
 	last     lastCheck
 	override string
+
+	listMu sync.Mutex
+	list   releaseList
 }
 
 type apiError struct {
@@ -159,10 +162,7 @@ func (s *Service) Check(ctx context.Context) Status {
 	if s.BlockedReason() != nil {
 		return s.Status()
 	}
-	client := s.Releases
-	if client == nil {
-		client = defaultReleaseClient(s.Version)
-	}
+	client := s.releaseClient()
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
 	latest, err := Latest(ctx, client, channel)

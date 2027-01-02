@@ -27,9 +27,12 @@ func Latest(ctx context.Context, client *release.Client, channel string) (string
 	return strings.TrimPrefix(rel.Tag, "v"), nil
 }
 
-func defaultReleaseClient(version string) *release.Client {
+func (s *Service) releaseClient() *release.Client {
+	if s.Releases != nil {
+		return s.Releases
+	}
 	return &release.Client{
 		HTTP:      ssrf.NewClient(ssrf.Options{Timeout: checkTimeout}),
-		UserAgent: "NeoAccess " + version,
+		UserAgent: "NeoAccess " + s.Version,
 	}
 }

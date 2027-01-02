@@ -135,6 +135,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		SignedIn: func(r *http.Request) bool {
 			return auth.CurrentUserID(r) > 0
 		},
+		// The landing pages load the storage notice themselves, because GitHub
+		// Pages serves them without this server. The app gets the same file here.
+		InjectAppHead: func(*http.Request) string {
+			return `<script src="/js/cookie-notice.js" defer></script>`
+		},
 	})
 	if err != nil {
 		_ = db.Close()
@@ -165,6 +170,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	authSvc.Register(mux)
 	adminSvc.Register(mux)
 	updatesSvc.Routes(mux, authSvc.RequireAdmin)
+	updatesSvc.PublicRoutes(mux)
 	vaultSvc.Register(mux, authSvc)
 	hostsSvc.Register(mux, authSvc)
 	snippetsSvc.Register(mux, authSvc)

@@ -1,83 +1,53 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Page not found · NeoAccess</title>
-  <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#0e1511" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)">
-  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
-  <link rel="icon" type="image/png" href="/assets/favicon.png">
-  <link rel="stylesheet" href="/css/fonts.css">
-  <link rel="stylesheet" href="/css/styles.css">
-  <style>
-    body { min-height: 100vh; display: flex; flex-direction: column; }
-    .nav { position: relative; }
-    .brand-mark img { width: 100%; height: 100%; display: block; }
-    .lost { flex: 1; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 80px); align-items: center; padding-block: clamp(32px, 8vh, 96px); }
-    .lost h1 { font-size: clamp(40px, 6vw, 72px); margin: 18px 0 20px; }
-    .lost .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
-    .route-log { border: 1px solid var(--line-2); border-radius: 22px; background: var(--surface); backdrop-filter: blur(16px) saturate(140%); box-shadow: var(--shadow-md); overflow: hidden; }
-    .route-log header { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 13px; color: var(--ink-2); }
-    .route-log header b { color: var(--ink); font-weight: 600; }
-    .route-log .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .route-log ol { list-style: none; margin: 0; padding: 8px 0; }
-    .route-log li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 11px 20px; opacity: 0; transform: translateY(4px); animation: hop .5s var(--ease) forwards; }
-    .route-log li:nth-child(2) { animation-delay: .45s; }
-    .route-log li:nth-child(3) { animation-delay: .9s; }
-    .route-log li:nth-child(4) { animation-delay: 1.35s; }
-    .route-log .who { font-weight: 600; letter-spacing: -0.01em; }
-    .route-log .code { font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
-    .route-log .why { grid-column: 1 / -1; color: var(--ink-3); font-size: 14px; }
-    .route-log footer { display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 14px; opacity: 0; animation: hop .5s var(--ease) 1.9s forwards; }
-    .route-log footer::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: var(--gold); flex: 0 0 auto; }
-    @keyframes hop { to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .route-log li, .route-log footer { animation: none; opacity: 1; transform: none; } }
-    @media (max-width: 860px) { .lost { grid-template-columns: 1fr; } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found – NeoAccess</title>
+<meta name="theme-color" content="#0b100d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/favicon.png">
+<link rel="preload" href="/fonts/geist-variable-latin.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/lost.css">
 </head>
 <body>
-  <header class="nav">
-    <div class="nav-inner">
-      <a class="brand" href="/" aria-label="NeoAccess home">
-        <span class="brand-mark" aria-hidden="true"><img src="/assets/logo.svg" alt=""></span>
-        NeoAccess
-      </a>
-      <div class="nav-actions">
-        <a class="btn btn-ghost" href="/app">Open app</a>
-      </div>
-    </div>
-  </header>
+<div class="grid-bg" aria-hidden="true"></div>
 
-  <main class="wrap lost">
-    <div>
-      <span class="eyebrow">Error 404 · Host unreachable</span>
-      <h1>We tried every protocol. <em>None go here.</em></h1>
-      <p class="lede">NeoAccess can reach SSH, VNC, Proxmox VE, and JetKVM on your network — but this page does not exist on this server.</p>
-      <div class="actions">
-        <a class="btn btn-primary btn-lg" href="/">
-          Back to the start
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </a>
-        <a class="btn btn-secondary btn-lg" href="/app">Open NeoAccess</a>
-      </div>
-    </div>
+<nav class="top" id="nav" aria-label="Primary">
+  <div class="wrap nav-in">
+    <a class="brand" href="/" aria-label="NeoAccess home">
+      <svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22.5" fill="#364d52"></rect><g transform="rotate(-42 50 50)"><circle cx="50" cy="50" r="17" fill="none" stroke="#ecefe5" stroke-width="5" stroke-linecap="round" stroke-dasharray="78 29" transform="rotate(-35 50 50)"></circle><g class="orb"><circle cx="50" cy="50" r="30" fill="none" stroke="#ecefe5" stroke-width="5" stroke-linecap="round" stroke-dasharray="150 39" transform="rotate(70 50 50)"></circle><circle cx="50" cy="20" r="5.6" fill="#e1b052"></circle></g><circle cx="50" cy="50" r="7" fill="#ecefe5"></circle></g></svg>
+      NeoAccess
+    </a>
+    <div class="links" id="links"><a href="/#how">How it works</a><a href="/#privacy">Privacy</a><a href="/#setup">Setup</a><a href="/downloads.html">Downloads</a><a href="/status" data-server>Status</a><a class="only-m" href="https://github.com/NeoLabs-Systems/NeoAccess">GitHub</a></div>
+    <div class="nav-r"><a class="hide-m" href="https://github.com/NeoLabs-Systems/NeoAccess" style="padding:9px 12px">GitHub</a><a class="btn btn-p" href="/app" data-server>Sign in</a><button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="links"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16"></path><path d="M4 16h16"></path></svg></button></div>
+  </div>
+</nav>
 
-    <section class="route-log" aria-label="Connection attempts for this page">
-      <header><b>GET</b> <span class="path" data-path>/this-page</span></header>
-      <ol>
-        <li><span class="who">SSH (port 22)</span><span class="code">404</span><span class="why">No shell listening at this path.</span></li>
-        <li><span class="who">VNC / ARD (port 5900)</span><span class="code">404</span><span class="why">Blank framebuffer. Nothing rendered here.</span></li>
-        <li><span class="who">Proxmox VE (port 8006)</span><span class="code">404</span><span class="why">No VM or LXC container matches this route.</span></li>
-        <li><span class="who">Wake-on-LAN</span><span class="code">404</span><span class="why">Magic packet sent; page still refuses to exist.</span></li>
-      </ol>
-      <footer>All protocols checked. Head back to the workspace or landing page.</footer>
-    </section>
-  </main>
+<main class="page lost"><div class="wrap">
+  <div>
+    <h1 class="rise">We connected.<br><span class="dim">Nothing is here.</span></h1>
+    <p class="sub rise" style="--i:1">This address has no page. Maybe the link is old, or there is a typo in it. Your servers are fine.</p>
+    <div class="actions rise" style="--i:2"><a class="btn btn-p" href="/">Back to the start</a><a class="btn btn-s" href="/app" data-server>Open NeoAccess</a></div>
+  </div>
+  <div class="lost-set" role="img" aria-label="A screen without a signal"><div class="lost-screen"><div class="lost-x"><div class="lost-y"><b>No signal</b><span id="lost-path"></span></div></div></div><i></i></div>
+</div></main>
 
-  <script>
-    document.querySelector('[data-path]').textContent = location.pathname;
-  </script>
+<footer><div class="wrap fgrid">
+  <div style="max-width:320px;display:flex;flex-direction:column;gap:10px"><span style="color:var(--ink);font-weight:500">NeoAccess</span><span style="line-height:1.6">All your servers in one window, on a machine you own. Open source under AGPL-3.0. Still in beta, so expect changes.</span><span>© 2027 NeoLabs Systems</span></div>
+  <div class="fcols">
+    <nav aria-label="Product"><span>Product</span><a href="/#how">How it works</a><a href="/#privacy">Privacy</a><a href="/downloads.html">Downloads</a><a href="/status" data-server>Status</a></nav>
+    <nav aria-label="Resources"><span>Resources</span><a href="https://github.com/NeoLabs-Systems/NeoAccess#-install">Install</a><a href="/api/docs">API reference</a><a href="https://github.com/NeoLabs-Systems/NeoAccess">GitHub</a></nav>
+    <nav aria-label="Trust"><span>Trust</span><a href="https://github.com/NeoLabs-Systems/NeoAccess/blob/main/SECURITY.md">Security</a><a href="https://github.com/NeoLabs-Systems/NeoAccess/blob/main/LICENSE">AGPL-3.0 license</a><a href="https://discord.gg/f59rg2RwUT">Community</a></nav>
+  </div>
+</div></footer>
+
+<script src="/js/site.js"></script>
+<script>document.getElementById('lost-path').textContent = location.pathname;</script>
+<script src="/js/cookie-notice.js" defer></script>
 </body>
 </html>

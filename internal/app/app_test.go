@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/NeoLabs-Systems/neoaccess/internal/app"
@@ -108,4 +111,39 @@ func postJSON(t *testing.T, client *http.Client, url string, payload any, wantSt
 		t.Fatalf("POST %s: got %d want %d (body=%v)", url, resp.StatusCode, wantStatus, out)
 	}
 	return out
+}
+
+// The Flutter app shows the same storage notice as the landing pages.
+func TestAppLoadsStorageNotice(t *testing.T) {
+	cfg := config.Config{
+		Addr:          "127.0.0.1:0",
+		DataDir:       t.TempDir(),
+		AppDir:        t.TempDir(),
+		LandingDir:    "../../landing",
+		SessionSecret: "test-session-secret-0123456789abcdef",
+		VaultKey:      "test-vault-key-0123456789abcdef",
+		Version:       "test",
+	}
+	if err := os.WriteFile(filepath.Join(cfg.AppDir, "index.html"), []byte("<html><head></head><body></body></html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	application, err := app.New(context.Background(), cfg, nil)
+	if err != nil {
+		t.Fatalf("app.New: %v", err)
+	}
+	defer application.Close()
+
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		application.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: %d", path, rec.Code)
+		}
+		return rec
+	}
+	const tag = `<script src="/js/cookie-notice.js" defer></script>`
+	if n := strings.Count(get("/app/").Body.String(), tag); n != 1 {
+		t.Fatalf("notice tags in the app = %d, want 1", n)
+	}
+	get("/js/cookie-notice.js")
 }
